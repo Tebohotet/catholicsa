@@ -423,7 +423,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                             onSaved: () => setState(_load),
                             child: _ReadingRow(label: 'First Reading', citation: en.firstReading),
                           ),
-                          if (en.psalm != null)
+                          if (en.psalm != null) ...[
                             _EditableField(
                               editMode: _editMode,
                               dateKey: _dateKey,
@@ -434,11 +434,28 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                               onSaved: () => setState(_load),
                               child: _ReadingRow(label: 'Responsorial Psalm', citation: en.psalm!),
                             ),
-                          if ((en.psalmResponse ?? '').isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 16, bottom: 8),
-                              child: Text('℟. ${en.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
+                            // Was display-only (plain Text, only ever shown once
+                            // already filled in) - project owner's own screenshot
+                            // of this exact page: "I want to be able to edit it
+                            // here also." Same _EditableField every other optional
+                            // field on this page already uses, so this also picks
+                            // up the "+ Add Psalm Response" placeholder in edit
+                            // mode for free when it's empty, same as Communion
+                            // Antiphon etc. already do.
+                            _EditableField(
+                              editMode: _editMode,
+                              dateKey: _dateKey,
+                              fieldKey: 'psalmResponse',
+                              label: 'Psalm Response',
+                              value: en.psalmResponse ?? '',
+                              isHidden: en.hiddenFields.contains('psalmResponse'),
+                              onSaved: () => setState(_load),
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 16, bottom: 8),
+                                child: Text('℟. ${en.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
+                              ),
                             ),
+                          ],
                           if (en.vigilReadings.isNotEmpty || _editMode) ...[
                             const SizedBox(height: 8),
                             const Text('Vigil Readings', style: TextStyle(fontSize: 11, color: AppColors.brass, fontWeight: FontWeight.w700, letterSpacing: 0.4)),

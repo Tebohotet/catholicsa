@@ -177,6 +177,19 @@ class _UserResultTileState extends State<_UserResultTile> {
         'phone': _phoneCtrl.text.trim(),
       });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved.')));
+    } catch (e) {
+      // This save previously had no catch at all - a thrown error (a
+      // permission-denied from the Firestore rules, a dropped connection,
+      // anything) just vanished with nothing shown on screen. Investigated
+      // 2026-12-03 after "editing a user on the app gives an error" was
+      // reported with no further detail - the users/{uid} rules and this
+      // screen's own fields were checked and look correctly aligned for a
+      // Super Admin editing someone else's name/phone, so this exact save
+      // couldn't be reproduced tonight. Added real error handling either
+      // way, so if it fails again for any reason, the project owner (or
+      // whoever's testing) actually sees why instead of a silent nothing -
+      // that detail is exactly what's needed to go further on this.
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save: $e')));
     } finally {
       if (mounted) setState(() { _saving = false; });
     }

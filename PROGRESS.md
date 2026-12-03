@@ -335,6 +335,14 @@ by definition, regardless of what its own status says.
   Flagging first because, unlike a citation, this line is itself a short
   quote of the actual Lectionary wording - the same copyright concern as
   the "no RSV/NRSV" rule, just one short line instead of a whole reading.
+  **Also fixed**, from your screenshot of this exact page ("I want to be
+  able to edit it here also"): Psalm Response can now be added/edited
+  right on the Readings page itself, in edit mode, the same way Communion
+  Antiphon and the others already work - no more need to go to the
+  separate Super Admin Panel just for this one field. **To test**: open
+  Readings in edit mode on a day with no psalm response yet, confirm a
+  tappable "+ Add Psalm Response" shows up under the psalm, and that
+  saving it shows the "℟." line for everyone afterward.
 - 🟡 **New "Know Your Stuff" section**, built 2026-12-03 at your request
   (the "Hi mr T" message with 3 attached PDFs), placed per your own
   answer - a banner at the top of the Readings tab, above the day's
