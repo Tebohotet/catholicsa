@@ -306,6 +306,42 @@ by definition, regardless of what its own status says.
   mini-player bar below, the same way minimizing a music app's "now
   playing" screen doesn't quit it. Not yet tried live.
 
+## Readings & Know Your Stuff
+
+- 🟡 **Daily Gospel Acclamation ("Alleluia") now actually gets filled in by
+  the USCCB sync**, fixed 2026-12-03 after the project owner relayed a
+  remark: "one thing is missing the alleluia." Real bug, not a missing
+  feature - the data model, admin editor, and on-screen display for
+  `gospelAcclamation` all already existed and worked; the USCCB scrape in
+  `functions/index.js` just never looked for USCCB's "Alleluia" heading
+  (or "Verse Before the Gospel," its Lent-only alternate wording) at all,
+  so this field was never once auto-filled, only ever typed in by hand.
+  **To test**: as a Developer/Super Admin, open a day missing its Gospel
+  Acclamation and re-run "Sync Citations from USCCB" (safe to re-run on
+  already-synced days - it only fills in blanks, never overwrites a real
+  entry) - the Alleluia line should now appear between the readings and
+  the Gospel. Needs tonight's push deployed first.
+- ⚠️ **"Words that repeat" on the psalm - raised in the same message,
+  still unclear what it's pointing at.** Checked the code: the psalm
+  response renders exactly once per day, no duplication bug found. Likely
+  a specific day's actual psalm text (typed in by hand) has a real typo -
+  needs you to point at which day/psalm, or ask whoever gave you that
+  remark for the exact one, before this can be looked at further.
+- 🟡 **New "Know Your Stuff" section**, built 2026-12-03 at your request
+  (the "Hi mr T" message with 3 attached PDFs), placed per your own
+  answer - a banner at the top of the Readings tab, above the day's
+  readings, opening a new screen with three expandable sections: Basic
+  Catholic Prayers, Tour of the Church, and Proper Etiquette in Church
+  and at Holy Mass. Content is the real text from your 3 PDFs, with one
+  deliberate change worth knowing about: the etiquette handout's intro
+  named one specific parish by name ("Our Lady of Fatima Church") - that
+  was generalised to "your parish church" since this app serves every
+  parish, not just that one. **To test**: open Readings, tap the new
+  "Know Your Stuff" card near the top, confirm all three sections expand
+  and the text reads right on a phone-sized screen. This is static
+  content built into the app, not something you can edit per-parish from
+  the Admin Panel - flag it if you ever want that to change.
+
 ## Notifications (FCM)
 
 - ✅ Notice broadcasts and Mass/Event reminders - **rebuilt as a unified

@@ -1487,6 +1487,12 @@ exports.syncDailyReadingsCitations = functions.runWith({ timeoutSeconds: 540, me
  * genuine "Or" alternates) into vigilReadings when a day has more
  * sections than the standard 4-reading structure - confirmed directly
  * against the real April 4, 2026 page before this was written.
+ *
+ * Also captures the Gospel Acclamation (the "Alleluia" verse between
+ * the readings and the Gospel, headed "Verse Before the Gospel" instead
+ * during Lent) into gospelAcclamation - fixed 2026-12-03, after the
+ * project owner reported it missing. It had been on the page all along;
+ * this function just never looked for either heading.
  */
 exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "512MB" }).https.onCall(async (data, context) => {
   if (!context.auth) {
@@ -1588,7 +1594,16 @@ exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "5
   }
 
   // Step 2: for each real URL, extract citations only.
-  const SECTION_NAMES = ["reading i", "reading ii", "reading iii", "reading iv", "reading v", "reading vi", "reading vii", "epistle", "gospel", "responsorial psalm", "or"];
+  //
+  // "alleluia" / "verse before the gospel" added 2026-12-03 - the real,
+  // confirmed bug behind the project owner's own report ("one thing is
+  // missing the alleluia"). USCCB's page headers this section
+  // "Alleluia" most of the year but "Verse Before the Gospel" in Lent
+  // (Alleluia isn't sung then) - this function was silently skipping
+  // both, since neither was in this list at all, so gospelAcclamation
+  // was never once filled in by this sync, only ever by hand in the
+  // admin editor. Both map to the same gospelAcclamation field below.
+  const SECTION_NAMES = ["reading i", "reading ii", "reading iii", "reading iv", "reading v", "reading vi", "reading vii", "epistle", "gospel", "responsorial psalm", "alleluia", "verse before the gospel", "or"];
 
   let created = 0;
   let filled = 0;
@@ -1666,6 +1681,9 @@ exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "5
     const psalmSections = sections.filter((s) => s.label === "responsorial psalm");
     const epistle = sections.find((s) => s.label === "epistle");
     const gospel = sections.find((s) => s.label === "gospel");
+    // Whichever of the two headings this page actually used (see the
+    // SECTION_NAMES comment above) - never both at once on a real page.
+    const alleluia = sections.find((s) => s.label === "alleluia" || s.label === "verse before the gospel");
 
     const docRef = db.collection("liturgicalReadings").doc(dateStr);
     const existing = await docRef.get();
@@ -1686,12 +1704,14 @@ exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "5
         psalmResponse: null,
       }));
       if (gospel) patch.gospel = gospel.citation;
+      if (alleluia) patch.gospelAcclamation = alleluia.citation;
     } else {
       if (readingLabels[0] && !existingEn.firstReading) patch.firstReading = readingLabels[0].citation;
       if (psalmSections[0] && !existingEn.psalm) patch.psalm = psalmSections[0].citation;
       const secondReadingSource = readingLabels[1] || epistle;
       if (secondReadingSource && !existingEn.secondReading) patch.secondReading = secondReadingSource.citation;
       if (gospel && !existingEn.gospel) patch.gospel = gospel.citation;
+      if (alleluia && !existingEn.gospelAcclamation) patch.gospelAcclamation = alleluia.citation;
     }
 
     if (!existing.exists) {
