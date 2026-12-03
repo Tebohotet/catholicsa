@@ -49,6 +49,13 @@ class SuperAdminDesignerScreen extends StatelessWidget {
                     subtitle: 'Server-driven pages assembled from blocks - no app update needed to publish one.',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(title: 'Custom Pages', child: CustomPagesSection()))),
                   ),
+                  const SizedBox(height: 8),
+                  AdminMenuCard(
+                    icon: Icons.auto_stories_outlined,
+                    title: 'Know Your Stuff',
+                    subtitle: 'Prayers, a church tour, and Mass etiquette, shown under Readings.',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(title: 'Know Your Stuff', child: KnowYourStuffAdminSection()))),
+                  ),
                 ],
               ),
             ),

@@ -321,12 +321,20 @@ by definition, regardless of what its own status says.
   already-synced days - it only fills in blanks, never overwrites a real
   entry) - the Alleluia line should now appear between the readings and
   the Gospel. Needs tonight's push deployed first.
-- ⚠️ **"Words that repeat" on the psalm - raised in the same message,
-  still unclear what it's pointing at.** Checked the code: the psalm
-  response renders exactly once per day, no duplication bug found. Likely
-  a specific day's actual psalm text (typed in by hand) has a real typo -
-  needs you to point at which day/psalm, or ask whoever gave you that
-  remark for the exact one, before this can be looked at further.
+- 🟡 **Psalm response ("R.") - now understood, not yet fixed for today.**
+  You clarified what you meant, with today's own example: "R. (26a)
+  Blessed is he who comes in the name of the Lord." Checked the live
+  site directly - today's psalm really does jump straight from the
+  verses to the Gospel with no "℟." line. Not a bug: there's already a
+  "Psalm Response" field in the admin editor for exactly this, it's just
+  empty for today. **To fix today**: Super Admin Panel -> today's date ->
+  type `(26a) Blessed is he who comes in the name of the Lord.` into
+  "Psalm Response" (leave off the leading "R." - the app adds "℟." for
+  you). Open question for you, not done yet: want the USCCB sync to grab
+  this automatically going forward, like it now does for the Alleluia?
+  Flagging first because, unlike a citation, this line is itself a short
+  quote of the actual Lectionary wording - the same copyright concern as
+  the "no RSV/NRSV" rule, just one short line instead of a whole reading.
 - 🟡 **New "Know Your Stuff" section**, built 2026-12-03 at your request
   (the "Hi mr T" message with 3 attached PDFs), placed per your own
   answer - a banner at the top of the Readings tab, above the day's
@@ -336,11 +344,18 @@ by definition, regardless of what its own status says.
   deliberate change worth knowing about: the etiquette handout's intro
   named one specific parish by name ("Our Lady of Fatima Church") - that
   was generalised to "your parish church" since this app serves every
-  parish, not just that one. **To test**: open Readings, tap the new
-  "Know Your Stuff" card near the top, confirm all three sections expand
-  and the text reads right on a phone-sized screen. This is static
-  content built into the app, not something you can edit per-parish from
-  the Admin Panel - flag it if you ever want that to change.
+  parish, not just that one. **Now admin-editable, and new topics can be
+  added, per your follow-up ask** ("Please make know your stuff editable
+  by admin, Remember these can be added") - Super Admin Panel -> Designer
+  -> Know Your Stuff, with its own "Seed Default Content" button to copy
+  these same 3 topics into Firestore whenever you're ready to start
+  editing them there (not required - the screen shows them either way
+  until you do). Also added the sign-in/out menu to this screen's header,
+  which you caught was missing from your own screenshot. **To test**:
+  open Readings, tap the "Know Your Stuff" card near the top, confirm all
+  three sections expand and the text reads right on a phone-sized screen;
+  separately, as an admin, try adding a 4th topic from the new editor and
+  confirm it shows up on the live screen too.
 
 ## Notifications (FCM)
 

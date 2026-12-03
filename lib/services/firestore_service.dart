@@ -24,6 +24,7 @@ export 'community_search_service.dart';
 export 'church_checkin_service.dart';
 export 'messaging_service.dart';
 export 'marketplace_payment_service.dart';
+export 'know_your_stuff_service.dart';
 
 /// "Where to look" for search - national is the original full scan,
 /// everything else resolves to a real scoped query rather than filtering

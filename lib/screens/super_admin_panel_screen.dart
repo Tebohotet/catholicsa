@@ -927,6 +927,96 @@ class _EditBlocksDialogState extends State<_EditBlocksDialog> {
   }
 }
 
+// Admin editor for the "Know Your Stuff" reference section under
+// Readings - added 2026-12-03 at the project owner's own request:
+// "Please make know your stuff editable by admin, Remember these can be
+// added." Reuses GenericAdminCrudSection (same widget every other simple
+// admin collection in this panel already uses) rather than a bespoke
+// dialog, so this is almost entirely wiring, not new UI code. Each
+// "Topic" is one card on the live screen (know_your_stuff_screen.dart);
+// its `body` field uses a tiny plain-text convention explained in the
+// hint text below and parsed in models/know_your_stuff.dart.
+class KnowYourStuffAdminSection extends StatefulWidget {
+  const KnowYourStuffAdminSection();
+
+  @override
+  State<KnowYourStuffAdminSection> createState() => _KnowYourStuffAdminSectionState();
+}
+
+class _KnowYourStuffAdminSectionState extends State<KnowYourStuffAdminSection> {
+  // Bumped to force GenericAdminCrudSection to re-fetch after seeding -
+  // same "fresh Key" pattern already used elsewhere in this file (see the
+  // comment at the top of _SuperAdminPanelScreenState), since that widget
+  // keeps its own fetch state private and has no public refresh method.
+  int _refreshKey = 0;
+
+  Future<void> _seed() async {
+    await FirestoreService().seedDefaultKnowYourStuffContent();
+    if (mounted) {
+      setState(() => _refreshKey++);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seeded the 3 original topics (only runs if this list was still empty).')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Text(
+            'Shown as expandable topics under Readings. In Body: start a line with "## " for a sub-heading, "- " for a bullet '
+            'point - any other line is a plain paragraph. Blank lines are ignored.',
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+        ),
+        GenericAdminCrudSection(
+          key: ValueKey(_refreshKey),
+          spec: AdminCollectionSpec(
+            title: 'Topic',
+            icon: Icons.menu_book_outlined,
+            fields: const [
+              AdminFieldSpec(key: 'title', label: 'Title', required: true),
+              AdminFieldSpec(key: 'subtitle', label: 'Subtitle'),
+              AdminFieldSpec(
+                key: 'icon',
+                label: 'Icon',
+                type: AdminFieldType.dropdown,
+                options: ['heart', 'church', 'checklist', 'book', 'article'],
+                defaultValue: 'article',
+              ),
+              AdminFieldSpec(
+                key: 'body',
+                label: 'Body',
+                type: AdminFieldType.multiline,
+                required: true,
+                hint: '## Sub-heading\nA plain paragraph.\n- A bullet point\n- Another bullet point',
+              ),
+            ],
+            titleBuilder: (item) => item['title'] ?? '',
+            subtitleBuilder: (item) => item['subtitle'] ?? '',
+            fetchAll: () => FirestoreService().getKnowYourStuffSections(),
+            onAdd: (data) => FirestoreService().addKnowYourStuffSection(data),
+            onEdit: (id, data) => FirestoreService().updateKnowYourStuffSection(id, data),
+            onDelete: (id) => FirestoreService().deleteKnowYourStuffSection(id),
+            idOf: (item) => item['id'],
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
+          onPressed: _seed,
+          icon: const Icon(Icons.auto_fix_high, size: 16),
+          label: const Text('Seed Default Content', style: TextStyle(fontSize: 12)),
+        ),
+      ],
+    );
+  }
+}
+
 class DesignTokensSection extends StatefulWidget {
   const DesignTokensSection();
 

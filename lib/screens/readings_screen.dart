@@ -340,7 +340,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _KnowYourStuffBanner(),
+                      const KnowYourStuffBanner(),
                       const SizedBox(height: 16),
                       FutureBuilder<LiturgicalDay?>(
                     future: _future,
@@ -646,48 +646,6 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// Entry point to the "Know Your Stuff" reference screen (prayers to
-// memorise, a tour of the church, Mass etiquette) - added 2026-12-03 at
-// the project owner's own request, placed here under Readings per his
-// own answer ("A new section under Readings") rather than as a new
-// bottom-nav tab.
-class _KnowYourStuffBanner extends StatelessWidget {
-  const _KnowYourStuffBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KnowYourStuffScreen())),
-        child: const Padding(
-          padding: EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Icon(Icons.auto_stories, color: AppColors.brass, size: 22),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Know Your Stuff', style: TextStyle(fontFamily: appSerif, fontSize: 15, fontWeight: FontWeight.w600)),
-                    SizedBox(height: 2),
-                    Text(
-                      'Prayers to memorise, a tour of the church, and Mass etiquette.',
-                      style: TextStyle(fontSize: 11.5, color: Colors.black54),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: Colors.black38),
-            ],
-          ),
         ),
       ),
     );
