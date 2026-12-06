@@ -194,11 +194,16 @@ by definition, regardless of what its own status says.
   2. Christmas Eve/Day and New Year's Eve/Day 2026/2027 show up
      correctly on each listed church's Mass Times, overriding the
      regular weekly pattern just for those dates.
-  3. Two things I couldn't confirm from the bulletin alone, so please
-     check them: whether Laingville is really off every Tuesday (the
-     bulletin said "No Mass" with no time, so nothing was added there),
-     and that using the newer bulletin's times (over an older one with
-     different times for the same days) was the right call.
+  3. ~~Whether Laingville is really off every Tuesday~~ **answered
+     2026-12-06: it was just that one week, not a standing day off.**
+     Added at 09:00 and already in the script - re-run
+     `node seed_st_jude_mass_schedule.js` to write it (safe to re-run,
+     won't duplicate anything already there). While confirming this you
+     also mentioned Langebaan has a Monday 09:00 Mass too - that one
+     wasn't in the original bulletin photos at all, so it's been added
+     to the same script. The same re-run picks up both at once. Still
+     open: whether using the newer bulletin's times (over an older one
+     sent with different times for the same days) was the right call.
 
 ## Courses
 
