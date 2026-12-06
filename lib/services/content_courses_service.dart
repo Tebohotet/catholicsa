@@ -8,6 +8,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/liturgical_day.dart';
 import 'firestore_service.dart';
+import 'shared_content_service.dart'; // for getSharedPrayers/getSharedNotices, merged into the rollups below
 
 /// Split out of firestore_service.dart specifically to reduce the size
 /// of that file - it had grown large enough that it was the direct
@@ -1094,6 +1095,14 @@ extension ContentCoursesService on FirestoreService {
         results.add({...n, 'parishId': parishId, 'churchId': c.id, 'churchName': c.name});
       }
     }
+    // This parish's own shared notices (see shared_content_service.dart) -
+    // added once here, not per-church, so they show on this parish's own
+    // rollup exactly once rather than once per church underneath it
+    // (every individual church's own page already shows these too, via
+    // getNoticesForChurch, which is the church-facing cascade-down path).
+    for (final n in await getSharedNotices('parish', parishId)) {
+      results.add({...n, 'parishId': parishId, 'churchName': 'Whole parish'});
+    }
     return results;
   }
 
@@ -1106,6 +1115,9 @@ extension ContentCoursesService on FirestoreService {
       for (final p in prayers) {
         results.add({...p, 'parishId': parishId, 'churchId': c.id, 'churchName': c.name});
       }
+    }
+    for (final p in await getSharedPrayers('parish', parishId)) {
+      results.add({...p, 'parishId': parishId, 'churchName': 'Whole parish'});
     }
     return results;
   }
@@ -1157,6 +1169,11 @@ extension ContentCoursesService on FirestoreService {
         results.add({...n, 'parishId': p['id'], 'parishName': p['name']});
       }
     }
+    // This diocese's own shared notices - added once here, see the same
+    // note on getParishNotices above.
+    for (final n in await getSharedNotices('diocese', dioceseId)) {
+      results.add({...n, 'parishName': 'Whole diocese'});
+    }
     return results;
   }
 
@@ -1169,6 +1186,9 @@ extension ContentCoursesService on FirestoreService {
       for (final pr in prayers) {
         results.add({...pr, 'parishId': p['id'], 'parishName': p['name']});
       }
+    }
+    for (final p in await getSharedPrayers('diocese', dioceseId)) {
+      results.add({...p, 'parishName': 'Whole diocese'});
     }
     return results;
   }
@@ -1209,6 +1229,11 @@ extension ContentCoursesService on FirestoreService {
         results.add({...n, 'dioceseId': d['id'], 'dioceseName': d['name']});
       }
     }
+    // This province's own shared notices - added once here, see the same
+    // note on getParishNotices above.
+    for (final n in await getSharedNotices('province', provinceId)) {
+      results.add({...n, 'dioceseName': 'Whole province'});
+    }
     return results;
   }
 
@@ -1220,6 +1245,9 @@ extension ContentCoursesService on FirestoreService {
       for (final pr in prayers) {
         results.add({...pr, 'dioceseId': d['id'], 'dioceseName': d['name']});
       }
+    }
+    for (final p in await getSharedPrayers('province', provinceId)) {
+      results.add({...p, 'dioceseName': 'Whole province'});
     }
     return results;
   }

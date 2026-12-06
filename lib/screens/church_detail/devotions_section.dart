@@ -10,8 +10,12 @@ class DevotionsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // getDevotionsForChurch (not the plain getDevotions) - also brings in
+    // any devotion added once at this church's Parish/Diocese/Province
+    // level instead of directly on this church. See shared_content_
+    // service.dart.
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: FirestoreService().getDevotions(parishId, churchId),
+      future: FirestoreService().getDevotionsForChurch(parishId, churchId),
       builder: (context, snap) {
         if (snap.hasError) return Text('Error: ${snap.error}');
         if (!snap.hasData) return const LinearProgressIndicator();
@@ -23,13 +27,23 @@ class DevotionsSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: devotions.map((d) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.watch_later_outlined, size: 14, color: AppColors.brass),
-                const SizedBox(width: 8),
-                Text('${d['dayOfWeek']} ${d['time']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(width: 8),
-                Expanded(child: Text('— ${d['name']}', style: const TextStyle(fontSize: 13, color: Colors.black87))),
+                Row(
+                  children: [
+                    const Icon(Icons.watch_later_outlined, size: 14, color: AppColors.brass),
+                    const SizedBox(width: 8),
+                    Text('${d['dayOfWeek']} ${d['time']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('— ${d['name']}', style: const TextStyle(fontSize: 13, color: Colors.black87))),
+                  ],
+                ),
+                if (d['source'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 22),
+                    child: Text('Shared from ${d['source']}', style: const TextStyle(fontSize: 10, color: Colors.black45, fontStyle: FontStyle.italic)),
+                  ),
               ],
             ),
           )).toList(),

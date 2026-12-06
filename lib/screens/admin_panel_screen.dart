@@ -7,11 +7,14 @@ import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../models/church.dart';
 import '../models/parish.dart';
+import '../models/mass_schedule_template.dart';
 import '../theme/app_theme.dart';
+import '../widgets/admin_crud_section.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/location_picker_map.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/shared_content_admin_section.dart';
 import 'payment_gateway_settings_screen.dart';
 import 'lesson_editor_screen.dart';
 import 'pdf_viewer_screen.dart';
@@ -174,6 +177,23 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                             churchId: _selectedChurchId!,
                             onChanged: () => setState(() => _servicesKey = UniqueKey()),
                           ),
+                        if (_selectedChurchId != null) ...[
+                          const SizedBox(height: 16),
+                          const Divider(),
+                          const SizedBox(height: 8),
+                          const Text('Recurring Mass Times', style: TextStyle(fontFamily: appSerif, fontSize: 15)),
+                          const Text(
+                            'A pattern that repeats every week on its own, without re-adding it by hand - e.g. "Mass every Sunday at 07:30." Give it a season (e.g. 1 Nov - 28 Feb) so a Summer and a Winter pattern can both exist for the same day without conflicting - leave season blank for one that applies all year. Any date above with something added by hand (including marking it Cancelled) always wins over what a template would otherwise generate for that date.',
+                            style: TextStyle(fontSize: 11, color: Colors.black45),
+                          ),
+                          const SizedBox(height: 8),
+                          _RecurringScheduleAdminSection(
+                            key: ValueKey('schedule-$_selectedChurchId'),
+                            parishId: widget.parishId,
+                            churchId: _selectedChurchId!,
+                            onChanged: () => setState(() => _servicesKey = UniqueKey()),
+                          ),
+                        ],
 
                         const SizedBox(height: 32),
                         const SectionLabel(numeral: 'II', title: 'Finances'),
@@ -338,6 +358,10 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                         ),
                         const SizedBox(height: 10),
                         _CatechistApplicationsAdminSection(parishId: widget.parishId),
+
+                        const SizedBox(height: 32),
+                        const SectionLabel(numeral: 'XIX', title: 'Shared Content (Parish-Wide)'),
+                        SharedContentAdminSection(level: 'parish', levelId: widget.parishId),
                       ],
                     ),
                   ),
@@ -655,7 +679,10 @@ class _ServiceEditor extends StatelessWidget {
                   final picked = await showDatePicker(
                     context: context, initialDate: date ?? DateTime.now(),
                     firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                    lastDate: DateTime.now().add(const Duration(days: 90)),
+                    // Was 90 days - too tight for adding Christmas/New Year's
+                    // Mass times well ahead of time, or anything else further
+                    // out (next Easter, a wedding booked months in advance).
+                    lastDate: DateTime.now().add(const Duration(days: 400)),
                   );
                   if (picked != null) setDialogState(() => date = picked);
                 },
@@ -667,6 +694,13 @@ class _ServiceEditor extends StatelessWidget {
                 items: const [
                   DropdownMenuItem(value: 'Mass', child: Text('Mass')),
                   DropdownMenuItem(value: 'CommunionService', child: Text('Communion Service')),
+                  // Added alongside the Recurring Mass Times feature below -
+                  // lets one date be marked "no Mass this week" without
+                  // deleting anything, including overriding what a
+                  // recurring template would otherwise generate for that
+                  // date. Project owner's own words: "Sometimes the
+                  // churches changes, or have no mass."
+                  DropdownMenuItem(value: 'Cancelled', child: Text('Cancelled - no Mass this time')),
                 ],
                 onChanged: (v) => setDialogState(() => type = v!),
               ),
@@ -713,33 +747,68 @@ class _ServiceEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // getUpcomingServicesWithTemplates (not the plain getUpcomingServices)
+        // - also shows what the Recurring Mass Times templates below
+        // generate for this window, so the admin sees exactly what
+        // visitors will see, not just one-off entries.
         AsyncSection<List<ServiceEntry>>(
-          future: FirestoreService().getUpcomingServices(parishId, churchId, daysAhead: 14, hidePast: false),
+          future: FirestoreService().getUpcomingServicesWithTemplates(parishId, churchId, daysAhead: 14, hidePast: false),
           isEmpty: (l) => l.isEmpty,
           emptyMessage: 'No services scheduled for this church yet.',
           builder: (context, services) => Column(
-            children: services.map((s) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Text(s.time, style: const TextStyle(fontFamily: appSerif, fontSize: 15)),
-              title: Text(DateFormat('EEEE, d MMM').format(s.date)),
-              subtitle: Text('${s.type == 'CommunionService' ? 'Communion Service' : 'Mass'} · ${s.language}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, color: AppColors.stone, size: 20),
-                    onPressed: () => _showServiceDialog(context, existing: s),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-                    onPressed: () async {
-                      await FirestoreService().deleteService(parishId, churchId, s.id);
-                      onChanged();
-                    },
-                  ),
-                ],
-              ),
-            )).toList(),
+            children: services.map((s) {
+              // A row synthesized from a Recurring Mass Times template
+              // (see mass_schedule_service.dart) rather than a real saved
+              // document - id is 'template_...', never a real Firestore
+              // doc id (those are '{date}_{time}'). Edit still works
+              // normally on one of these (it writes a real entry for just
+              // that date, which from then on overrides the template for
+              // that date specifically) - but Delete needs its own
+              // handling below, since there's no real document here to
+              // delete.
+              final isFromTemplate = s.id.startsWith('template_');
+              final typeLabel = s.type == 'CommunionService' ? 'Communion Service' : (s.type == 'Cancelled' ? 'Cancelled - no Mass' : 'Mass');
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Text(s.time, style: const TextStyle(fontFamily: appSerif, fontSize: 15)),
+                title: Text(DateFormat('EEEE, d MMM').format(s.date)),
+                subtitle: Text('$typeLabel · ${s.language}${isFromTemplate ? ' · from recurring schedule' : ''}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, color: AppColors.stone, size: 20),
+                      tooltip: isFromTemplate ? 'Change just this one date' : null,
+                      onPressed: () => _showServiceDialog(context, existing: s),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                      tooltip: isFromTemplate ? 'Cancel just this one date' : null,
+                      onPressed: () async {
+                        if (isFromTemplate) {
+                          // Nothing real to delete - this row only exists
+                          // because the template generates it. Writing a
+                          // real "Cancelled" entry for this exact date is
+                          // what actually suppresses it (see
+                          // getUpcomingServicesWithTemplates's "any real
+                          // entry overrides the template for that date"
+                          // rule) - a plain delete would silently do
+                          // nothing and the row would just reappear next
+                          // time this list loads.
+                          await FirestoreService().addService(
+                            parishId: parishId, churchId: churchId,
+                            date: s.date, time: s.time, type: 'Cancelled', language: s.language,
+                          );
+                        } else {
+                          await FirestoreService().deleteService(parishId, churchId, s.id);
+                        }
+                        onChanged();
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
         ),
         const SizedBox(height: 8),
@@ -750,6 +819,120 @@ class _ServiceEditor extends StatelessWidget {
           label: const Text('Add Service'),
         ),
       ],
+    );
+  }
+}
+
+/// Add/edit/delete UI for this church's recurring Mass Times templates
+/// (mass_schedule_template.dart / mass_schedule_service.dart) - the
+/// project owner's own ask: "How do I make the mass times be kept
+/// Constant and repeat unless they are off, like if the mass is always
+/// at 7:30 during Summer but during winter it starts at 11:00."
+///
+/// Season start/end are plain "MM-DD" text fields (the generic admin
+/// form widget has no dedicated month/day picker) rather than two
+/// separate month+day dropdowns each - simpler to build correctly and
+/// just as fast to type as picking from a list, with a worked example
+/// right in the hint text.
+class _RecurringScheduleAdminSection extends StatefulWidget {
+  final String parishId;
+  final String churchId;
+  final VoidCallback onChanged;
+  const _RecurringScheduleAdminSection({super.key, required this.parishId, required this.churchId, required this.onChanged});
+
+  @override
+  State<_RecurringScheduleAdminSection> createState() => _RecurringScheduleAdminSectionState();
+}
+
+class _RecurringScheduleAdminSectionState extends State<_RecurringScheduleAdminSection> {
+  static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  Future<List<Map<String, dynamic>>> _fetchAll() async {
+    final templates = await FirestoreService().getScheduleTemplates(widget.parishId, widget.churchId);
+    return templates.map((t) => {
+          'id': t.id,
+          'dayOfWeek': _days[t.dayOfWeek - 1],
+          'time': t.time,
+          'type': t.type,
+          'language': t.language,
+          'seasonStart': t.seasonStartMonth != null ? '${t.seasonStartMonth!.toString().padLeft(2, '0')}-${(t.seasonStartDay ?? 1).toString().padLeft(2, '0')}' : '',
+          'seasonEnd': t.seasonEndMonth != null ? '${t.seasonEndMonth!.toString().padLeft(2, '0')}-${(t.seasonEndDay ?? 31).toString().padLeft(2, '0')}' : '',
+          'active': t.active,
+          'notes': t.notes ?? '',
+          'seasonLabel': t.seasonLabel,
+        }).toList();
+  }
+
+  /// Parses "MM-DD" into (month, day), or null if blank/unparseable -
+  /// blank on both ends means "applies all year", the common case.
+  (int, int)? _parseMonthDay(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return null;
+    final parts = s.split('-');
+    if (parts.length != 2) return null;
+    final month = int.tryParse(parts[0]);
+    final day = int.tryParse(parts[1]);
+    if (month == null || day == null || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return (month, day);
+  }
+
+  MassScheduleTemplate _fromFormData(String id, Map<String, dynamic> data) {
+    final start = _parseMonthDay((data['seasonStart'] ?? '').toString());
+    final end = _parseMonthDay((data['seasonEnd'] ?? '').toString());
+    return MassScheduleTemplate(
+      id: id,
+      churchId: widget.churchId,
+      dayOfWeek: _days.indexOf(data['dayOfWeek']) + 1,
+      time: (data['time'] ?? '09:00').toString().trim(),
+      type: data['type'] ?? 'Mass',
+      language: data['language'] ?? 'EN',
+      seasonStartMonth: start?.$1,
+      seasonStartDay: start?.$2,
+      seasonEndMonth: end?.$1,
+      seasonEndDay: end?.$2,
+      active: data['active'] == true,
+      notes: (data['notes'] ?? '').toString().trim().isEmpty ? null : (data['notes'] as String).trim(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GenericAdminCrudSection(
+      spec: AdminCollectionSpec(
+        title: 'Recurring Mass Time',
+        icon: Icons.repeat,
+        fields: const [
+          AdminFieldSpec(key: 'dayOfWeek', label: 'Day of week', type: AdminFieldType.dropdown, options: _days, defaultValue: 'Sunday'),
+          AdminFieldSpec(key: 'time', label: 'Time (24h, e.g. 07:30)', required: true),
+          AdminFieldSpec(key: 'type', label: 'Type', type: AdminFieldType.dropdown, options: ['Mass', 'CommunionService'], defaultValue: 'Mass'),
+          AdminFieldSpec(key: 'language', label: 'Language', type: AdminFieldType.dropdown, options: ['EN', 'AF'], defaultValue: 'EN'),
+          AdminFieldSpec(key: 'seasonStart', label: 'Season starts (MM-DD, optional)', hint: 'e.g. 11-01 for 1 Nov - leave blank for all year'),
+          AdminFieldSpec(key: 'seasonEnd', label: 'Season ends (MM-DD, optional)', hint: 'e.g. 02-28 for 28 Feb'),
+          AdminFieldSpec(key: 'active', label: 'Active', type: AdminFieldType.switchBool, defaultValue: true),
+          AdminFieldSpec(key: 'notes', label: 'Notes (optional)', hint: 'e.g. Summer schedule'),
+        ],
+        titleBuilder: (t) => '${t['dayOfWeek']} ${t['time']}',
+        subtitleBuilder: (t) => [
+          t['type'] == 'CommunionService' ? 'Communion Service' : 'Mass',
+          t['language'],
+          if ((t['seasonLabel'] as String).isNotEmpty) t['seasonLabel'],
+          if (t['active'] != true) 'OFF',
+        ].join(' · '),
+        fetchAll: _fetchAll,
+        onAdd: (data) async {
+          await FirestoreService().addScheduleTemplate(widget.parishId, widget.churchId, _fromFormData('', data));
+          widget.onChanged();
+        },
+        onEdit: (id, data) async {
+          await FirestoreService().updateScheduleTemplate(widget.parishId, widget.churchId, id, _fromFormData(id, data));
+          widget.onChanged();
+        },
+        onDelete: (id) async {
+          await FirestoreService().deleteScheduleTemplate(widget.parishId, widget.churchId, id);
+          widget.onChanged();
+        },
+        idOf: (t) => t['id'],
+      ),
     );
   }
 }

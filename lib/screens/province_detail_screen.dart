@@ -5,6 +5,9 @@ import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/shared_content_admin_section.dart';
+import '../widgets/super_admin_menu_widgets.dart';
+import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
 
 /// Same concept one level up again - Province -> Dioceses, same four
@@ -100,6 +103,32 @@ class ProvinceDetailScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // No Province-level admin role exists in this app
+                          // (only Super Admin/Developer manage this level,
+                          // same as creating it in Super Admin -> Directory)
+                          // - project owner's own ask: "if the province has
+                          // a prayer, it shows in all the churches under
+                          // that province." See shared_content_service.dart.
+                          FutureBuilder<bool>(
+                            future: AuthService().isSuperAdminOrDeveloper(),
+                            builder: (context, canManageSnap) {
+                              if (canManageSnap.data != true) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                  onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                    builder: (_) => AdminSectionHost(
+                                      title: 'Shared Content — ${province['name']}',
+                                      child: SharedContentAdminSection(level: 'province', levelId: provinceId),
+                                    ),
+                                  )),
+                                  icon: const Icon(Icons.share_outlined, size: 16),
+                                  label: const Text('Manage shared content for this whole province'),
+                                ),
+                              );
+                            },
+                          ),
                           const SectionLabel(numeral: 'I', title: 'Archdiocese & Dioceses'),
                           AsyncSection<List<Map<String, dynamic>>>(
                             future: FirestoreService().getDioceses(provinceId),

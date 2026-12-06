@@ -122,6 +122,23 @@ service cloud.firestore {
     match /provinces/{provinceId} {
       allow read: if true;
       allow write: if isSuperAdmin();
+
+      // Same "shared" Prayers/Notices/Devotions as parishes/{id} below,
+      // one level higher - no Province-level admin role exists in this
+      // app, so only Super Admin can write these (matches the "Manage
+      // shared content" button's own gate on ProvinceDetailScreen).
+      match /sharedPrayers/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
+      match /sharedNotices/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
+      match /sharedDevotions/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
     }
 
     match /dioceses/{dioceseId} {
@@ -129,6 +146,21 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
 
       match /leadership/{doc} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
+
+      // Same reasoning as provinces/{id}'s own sharedPrayers/sharedNotices/
+      // sharedDevotions above, one level down.
+      match /sharedPrayers/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
+      match /sharedNotices/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin();
+      }
+      match /sharedDevotions/{docId} {
         allow read: if true;
         allow write: if isSuperAdmin();
       }
@@ -303,6 +335,26 @@ service cloud.firestore {
       // Parish-wide default associations - a church uses these if it
       // hasn't defined its own more specific list.
       match /associations/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin() || isParishAdmin(parishId);
+      }
+
+      // "Shared" Prayers/Notices/Devotions - entered once at the Parish
+      // level instead of separately on every church underneath it. See
+      // shared_content_service.dart for the full reasoning (project
+      // owner's own ask, 2026-12-06: "if the province has a prayer, it
+      // shows in all the churches under that province"). Same read/write
+      // policy as the per-church prayers/notices/devotions below -
+      // public read, parish admin or Super Admin can write.
+      match /sharedPrayers/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin() || isParishAdmin(parishId);
+      }
+      match /sharedNotices/{docId} {
+        allow read: if true;
+        allow write: if isSuperAdmin() || isParishAdmin(parishId);
+      }
+      match /sharedDevotions/{docId} {
         allow read: if true;
         allow write: if isSuperAdmin() || isParishAdmin(parishId);
       }

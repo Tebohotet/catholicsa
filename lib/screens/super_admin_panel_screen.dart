@@ -277,6 +277,14 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                     value: _selectedRole, isExpanded: true,
                                     items: const [
                                       DropdownMenuItem(value: 'priest', child: Text('Priest (full admin, incl. finances & approvals)')),
+                                      // Same access tier as Secretary below - nothing in
+                                      // firestore.rules or in this app special-cases any
+                                      // role string except 'priest' (see isPriestForParish),
+                                      // so this is purely a clearer label for the project
+                                      // owner's own team, not a new permission level. Added
+                                      // after a direct ask ("how do I add other Priests,
+                                      // deacons, and let them have access to the app").
+                                      DropdownMenuItem(value: 'deacon', child: Text('Deacon (edit content, no finance/approval access)')),
                                       DropdownMenuItem(value: 'secretary', child: Text('Secretary (edit content, no finance/approval access)')),
                                     ],
                                     onChanged: (v) => setState(() => _selectedRole = v!),

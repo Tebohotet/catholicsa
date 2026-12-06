@@ -175,7 +175,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       final gpsFiltered = allChurches.where((c) => c.isActive && !(c.geopoint.latitude == 0 && c.geopoint.longitude == 0)).toList();
       final upcomingResults = await Future.wait(
         gpsFiltered.map((c) async {
-          final upcoming = await service.getUpcomingServices(c.parishId, c.id, daysAhead: 7);
+          final upcoming = await service.getUpcomingServicesWithTemplates(c.parishId, c.id, daysAhead: 7);
           return MapEntry(c.id, upcoming);
         }),
       );
@@ -337,7 +337,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     final candidates = <Map<String, dynamic>>[];
 
     await Future.wait((_churches ?? []).map((c) async {
-      final services = await service.getUpcomingServices(c.parishId, c.id, daysAhead: 1, hidePast: true);
+      final services = await service.getUpcomingServicesWithTemplates(c.parishId, c.id, daysAhead: 1, hidePast: true);
       if (services.isEmpty) return;
       final next = services.first;
       // Only consider it if it's genuinely today, not spilling into tomorrow.
@@ -371,7 +371,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       final tomorrowCandidates = <Map<String, dynamic>>[];
       final tomorrowDate = now.add(const Duration(days: 1));
       await Future.wait((_churches ?? []).map((c) async {
-        final services = await service.getUpcomingServices(c.parishId, c.id, daysAhead: 2, hidePast: true);
+        final services = await service.getUpcomingServicesWithTemplates(c.parishId, c.id, daysAhead: 2, hidePast: true);
         final tomorrowService = services.where((s) => DateUtils.isSameDay(s.date, tomorrowDate)).toList();
         if (tomorrowService.isNotEmpty) {
           tomorrowCandidates.add({'church': c, 'service': tomorrowService.first});
@@ -741,13 +741,23 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                     ),
 
                     if (_selectedChurch != null)
+                      // Deliberately compact - the project owner reported this
+                      // card (previously padded(12), with its own full-size
+                      // name/address/time rows and a tall full-width button)
+                      // was eating too much of the small 320px map, leaving
+                      // barely any actual map/location visible underneath it.
+                      // Everything below is the same information, just tighter:
+                      // smaller padding, single-line address (was unbounded -
+                      // a long address could wrap to 2 lines and grow the
+                      // card unpredictably), less space between rows, and a
+                      // shorter button.
                       Positioned(
-                        top: 12, left: 12, right: 12,
+                        top: 8, left: 8, right: 8,
                         child: Material(
                           elevation: 4,
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,51 +765,56 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                 Row(
                                   children: [
                                     Icon(_iconForBuildingType(_selectedChurch!.buildingType),
-                                        color: _colorForBuildingType(_selectedChurch!.buildingType), size: 18),
-                                    const SizedBox(width: 6),
+                                        color: _colorForBuildingType(_selectedChurch!.buildingType), size: 16),
+                                    const SizedBox(width: 5),
                                     Expanded(
                                       child: Text(_selectedChurch!.name,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.close, size: 16),
+                                      icon: const Icon(Icons.close, size: 15),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       onPressed: () => setState(() { _selectedChurchId = null; _routePoints = null; }),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    const Icon(Icons.location_on, size: 13, color: Colors.black54),
+                                    const Icon(Icons.location_on, size: 12, color: Colors.black54),
                                     const SizedBox(width: 4),
-                                    Expanded(child: Text(_selectedChurch!.address, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+                                    Expanded(child: Text(_selectedChurch!.address,
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 10, color: Colors.black54))),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 3),
                                 Row(
                                   children: [
-                                    const Icon(Icons.access_time, size: 13, color: Colors.black87),
+                                    const Icon(Icons.access_time, size: 12, color: Colors.black87),
                                     const SizedBox(width: 4),
                                     Expanded(
                                       child: Text(
                                         _nextFor(_selectedChurch!.id) != null
                                             ? _formatNext(_nextFor(_selectedChurch!.id)!)
                                             : 'No upcoming service listed',
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 5),
                                 SizedBox(
                                   width: double.infinity,
+                                  height: 28,
                                   child: FilledButton.icon(
-                                    style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(vertical: 8)),
+                                    style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(vertical: 4)),
                                     onPressed: () => _openDirections(_selectedChurch!),
-                                    icon: const Icon(Icons.directions, size: 15),
-                                    label: const Text('Get Directions', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(Icons.directions, size: 13),
+                                    label: const Text('Get Directions', style: TextStyle(fontSize: 11)),
                                   ),
                                 ),
                               ],

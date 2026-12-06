@@ -29,8 +29,13 @@ class PrayersDialog extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Flexible(
+                // getPrayersForChurch (not the plain getPrayers) - also
+                // brings in any prayer added once at this church's Parish/
+                // Diocese/Province level instead of directly on this
+                // church, tagged below with exactly where it came from.
+                // See shared_content_service.dart.
                 child: AsyncSection<List<Map<String, dynamic>>>(
-                  future: FirestoreService().getPrayers(parishId, churchId),
+                  future: FirestoreService().getPrayersForChurch(parishId, churchId),
                   isEmpty: (l) => l.isEmpty,
                   emptyMessage: 'No prayers added for this church yet.',
                   builder: (context, prayers) => ListView.builder(
@@ -51,6 +56,10 @@ class PrayersDialog extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(p['text'] ?? '', style: const TextStyle(fontSize: 13)),
+                            if (p['source'] != null) ...[
+                              const SizedBox(height: 4),
+                              Text('Shared from ${p['source']}', style: const TextStyle(fontSize: 10, color: Colors.black45, fontStyle: FontStyle.italic)),
+                            ],
                           ],
                         ),
                       );

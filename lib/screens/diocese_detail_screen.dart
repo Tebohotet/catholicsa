@@ -6,6 +6,9 @@ import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/shared_content_admin_section.dart';
+import '../widgets/super_admin_menu_widgets.dart';
+import '../services/auth_service.dart';
 import 'parish_detail_screen.dart';
 
 /// Same concept as ParishDetailScreen, one level up - header, quick actions,
@@ -135,6 +138,31 @@ class DioceseDetailScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Same reasoning as ProvinceDetailScreen's own
+                          // button - see that file. Project owner's ask:
+                          // "if the province has a prayer, it shows in all
+                          // the churches under that province" applies the
+                          // same way one level down, for a Diocese.
+                          FutureBuilder<bool>(
+                            future: AuthService().isSuperAdminOrDeveloper(),
+                            builder: (context, canManageSnap) {
+                              if (canManageSnap.data != true) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                  onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                    builder: (_) => AdminSectionHost(
+                                      title: 'Shared Content — ${diocese['name']}',
+                                      child: SharedContentAdminSection(level: 'diocese', levelId: dioceseId),
+                                    ),
+                                  )),
+                                  icon: const Icon(Icons.share_outlined, size: 16),
+                                  label: const Text('Manage shared content for this whole diocese'),
+                                ),
+                              );
+                            },
+                          ),
                           const SectionLabel(numeral: 'I', title: 'Parishes'),
                           AsyncSection<List<Map<String, dynamic>>>(
                             future: FirestoreService().getParishes(dioceseId),

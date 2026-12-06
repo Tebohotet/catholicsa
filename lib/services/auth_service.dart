@@ -270,4 +270,18 @@ class AuthService {
     if (data?['isSuperAdmin'] == true || data?['isDeveloper'] == true) return true;
     return isAdminForParish(parishId);
   }
+
+  /// There's no Diocese- or Province-level admin role in this app (only
+  /// Super Admin/Developer manage those, same as creating/editing them
+  /// in Super Admin -> Directory) - used to gate the "Manage shared
+  /// content" button added to DioceseDetailScreen/ProvinceDetailScreen
+  /// for the Parish/Diocese/Province-wide Prayers/Notices/Devotions
+  /// feature (see shared_content_service.dart).
+  Future<bool> isSuperAdminOrDeveloper() async {
+    final uid = currentUser?.uid;
+    if (uid == null) return false;
+    final userDoc = await _db.collection('users').doc(uid).get();
+    final data = userDoc.data();
+    return data?['isSuperAdmin'] == true || data?['isDeveloper'] == true;
+  }
 }

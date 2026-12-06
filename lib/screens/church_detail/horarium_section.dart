@@ -20,8 +20,12 @@ class HorariumSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // getUpcomingServicesWithTemplates (not the plain getUpcomingServices)
+    // - this is the public Mass Times display, so it needs to show
+    // whatever a recurring Mass Times template generates too, not just
+    // one-off entries. See mass_schedule_service.dart.
     return FutureBuilder<List<ServiceEntry>>(
-      future: FirestoreService().getUpcomingServices(parishId, churchId, daysAhead: 7, hidePast: false),
+      future: FirestoreService().getUpcomingServicesWithTemplates(parishId, churchId, daysAhead: 7, hidePast: false),
       builder: (context, snap) {
         if (snap.hasError) return Text('Error: ${snap.error}');
         if (!snap.hasData) return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LinearProgressIndicator());
@@ -31,6 +35,7 @@ class HorariumSection extends StatelessWidget {
         }
         return Column(
           children: services.map((s) {
+            final isCancelled = s.type == 'Cancelled';
             final isCommunion = s.type == 'CommunionService';
             final isToday = _isToday(s.date);
             return Container(
@@ -44,11 +49,13 @@ class HorariumSection extends StatelessWidget {
                 children: [
                   SizedBox(width: 90, child: Text(_dayLabel(s.date).toUpperCase(),
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.4, color: isToday ? AppColors.brass : AppColors.stone))),
-                  SizedBox(width: 64, child: Text(s.time, style: const TextStyle(fontFamily: appSerif, fontSize: 18))),
-                  Pill(isCommunion ? 'Communion Service' : 'Mass', tone: isCommunion ? 'outline' : 'sage'),
+                  SizedBox(width: 64, child: Text(isCancelled ? '—' : s.time, style: const TextStyle(fontFamily: appSerif, fontSize: 18))),
+                  isCancelled
+                      ? const Pill('No Mass', tone: 'outline')
+                      : Pill(isCommunion ? 'Communion Service' : 'Mass', tone: isCommunion ? 'outline' : 'sage'),
                   const Spacer(),
                   if (isToday) ...[const Pill('Today', tone: 'brass'), const SizedBox(width: 6)],
-                  Pill(s.language, tone: 'outline'),
+                  if (!isCancelled) Pill(s.language, tone: 'outline'),
                 ],
               ),
             );

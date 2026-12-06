@@ -9,7 +9,10 @@ import '../../widgets/share_button.dart';
 
 Future<List<Map<String, dynamic>>> _mergedNoticesAndEvents(String parishId, String churchId) async {
   final service = FirestoreService();
-  final notices = await service.getNotices(parishId, churchId);
+  // getNoticesForChurch (not the plain getNotices) - also brings in any
+  // notice added once at this church's Parish/Diocese/Province level
+  // instead of directly on this church. See shared_content_service.dart.
+  final notices = await service.getNoticesForChurch(parishId, churchId);
   final events = await service.getEvents(parishId, churchId);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
@@ -18,6 +21,7 @@ Future<List<Map<String, dynamic>>> _mergedNoticesAndEvents(String parishId, Stri
         'title': n['title'],
         'body': n['body'],
         'isEvent': false,
+        'source': n['source'],
       }).toList();
 
   for (final e in events) {
@@ -28,6 +32,7 @@ Future<List<Map<String, dynamic>>> _mergedNoticesAndEvents(String parishId, Stri
       'title': e['title'],
       'body': '${DateFormat('d MMM').format(date)}${e['time'] != null ? ' · ${e['time']}' : ''} — ${e['description'] ?? ''}',
       'isEvent': true,
+      'source': null,
     });
   }
   return merged;
@@ -86,6 +91,8 @@ class _NoticesSectionState extends State<NoticesSection> {
                           ),
                           const SizedBox(height: 2),
                           Text(n['body'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                          if (n['source'] != null)
+                            Text('Shared from ${n['source']}', style: const TextStyle(fontSize: 10, color: Colors.black45, fontStyle: FontStyle.italic)),
                         ],
                       ),
                     )).toList(),
@@ -250,6 +257,8 @@ class _NoticesPopup extends StatelessWidget {
                                   ],
                                 ),
                                 Text(n['body'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                                if (n['source'] != null)
+                                  Text('Shared from ${n['source']}', style: const TextStyle(fontSize: 10, color: Colors.black45, fontStyle: FontStyle.italic)),
                               ],
                             ),
                           );

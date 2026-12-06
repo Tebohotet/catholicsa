@@ -120,12 +120,53 @@ by definition, regardless of what its own status says.
      photo - the Save button now shows a spinner. Try adding a photo to
      a church and confirm it visibly says it's working instead of
      looking stuck.
-  - **Not done yet, needs your decision first**: making this map
-    reusable inside Ilapha too - the location picker (`location_picker_
-    map.dart`) was written with no CatholicSA-specific code in it so it
-    can be copied over, but nothing's been touched in the Ilapha repo
-    itself since that's a separate, bigger piece of work with its own
-    deadline.
+  - **Ilapha map reuse - you said "Start now", so folder access to
+    `C:\iLapha\elapha-repo` is being requested this round** - the location
+    picker (`location_picker_map.dart`) was written with no
+    CatholicSA-specific code in it so it can be copied over, but the
+    actual cross-repo work (copying the file in, wiring up Ilapha's own
+    pickup/destination pins, routing/ETA) is a separate, bigger piece of
+    work with its own December deadline and hasn't started yet - this
+    round only gets the folder reachable.
+- 🟡 **Six fixes/features from your "How do I make the mass times be kept
+  Constant..." message, added 2026-12-06** - please test all of these for
+  real, this is the biggest batch yet:
+  1. **Recurring weekly Mass times with seasons** - open a church in the
+     Admin Panel and scroll to the new "Recurring Mass Times" section.
+     Add a template (e.g. Sunday, 07:30, no season = all year), then try
+     the Summer/Winter case you described: add a second template for the
+     same day with a season window (e.g. Sunday 11:00, season 1 May - 31
+     Aug) and confirm only one of the two ever shows for a given date.
+     Check the church's own Mass Times page and the Map tab both pick it
+     up automatically.
+  2. **Cancel just one week** - with a recurring template active, go to
+     that church's regular service list (not the template list) and add
+     a "Cancelled - no Mass this time" entry for one specific upcoming
+     date. Confirm that date shows "No Mass" everywhere, but every other
+     date still follows the template normally.
+  3. **Change just one week** - same idea, but add a normal (non-
+     cancelled) entry for one date with a different time. Confirm that
+     date shows the new time and every other date is untouched.
+  4. **Christmas/New Year's dates** - try adding a service dated several
+     months out (the date picker used to stop you well short of
+     Christmas). Should now let you pick any date up to just over a year
+     out.
+  5. **Map popup smaller** - open the Map tab and tap a church pin;
+     confirm the popup card is smaller now and the map underneath it is
+     still visible.
+  6. **Deacon role** - Users screen -> search for a signed-up deacon ->
+     Grant Role -> confirm "Deacon" now appears as an option.
+- 🟡 **Province/Diocese/Parish shared content, added 2026-12-06 - your own
+  example: "Lesotho has prayers in Sesotho, I do not have to add them in
+  every church."** New "Manage shared content" areas: inside the Admin
+  Panel at the bottom, for a Parish; a new button on a Diocese page and a
+  Province page, for those levels. Please test the actual example you
+  gave: add a Shared Prayer at a Province level (e.g. Lesotho), then open
+  any church under that province and confirm the prayer shows on that
+  church's own Prayers list, labelled with where it came from (e.g.
+  "Lesotho (Province)") so it's clear it wasn't added there directly.
+  Same should work for Notices and Devotions, and at the Diocese level
+  too.
 
 ## Courses
 
@@ -447,6 +488,10 @@ by definition, regardless of what its own status says.
   knowing before this ships with real users.
 - ✅ Verified tick (`VerifiedName`) on Course catechist names and
   Marketplace seller names
+- 🟡 **Deacon added as a grantable role, added 2026-12-06** - see the
+  testing note under Church Directory above (item 6 of the big batch);
+  it's the same Grant Role flow priests/admins already use, just with a
+  new option in the dropdown.
 
 ## Admin Tooling
 
