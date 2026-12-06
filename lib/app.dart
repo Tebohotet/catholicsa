@@ -114,6 +114,23 @@ final GoRouter appRouter = GoRouter(
       branches: [
         StatefulShellBranch(
           navigatorKey: homeBranchNavigatorKeys[0],
+          // preload: true - 2026-12-06 bugfix. Without this, go_router only
+          // builds a branch's own Navigator the first time that tab becomes
+          // active, so if you land straight on Browse/Readings/Hymns (e.g.
+          // after a refresh that kept you on a different tab) without ever
+          // switching to Map, homeBranchNavigatorKeys[0] has no mounted
+          // Navigator yet. The `/church/:parishId/:churchId` route above
+          // pushes onto exactly that key (so the bottom nav/mini-player
+          // stays visible under the church page) - every one of
+          // ChurchDetailScreen.open's in-app callers hit a real
+          // "GoException: no routes for location: /church/..." crash this
+          // way whenever Map wasn't the tab you happened to already be on.
+          // Confirmed live on catholicsa.co.za (screenshot: /church/
+          // st-jude-parish/laingville). Forcing Map's Navigator to build
+          // immediately, alongside whichever tab actually starts active,
+          // fixes it for all 6 entry points without changing the route
+          // itself or losing the bottom-nav-stays-visible behaviour.
+          preload: true,
           routes: [GoRoute(path: '/map', builder: (context, state) => const MapScreen())],
         ),
         StatefulShellBranch(

@@ -180,6 +180,25 @@ by definition, regardless of what its own status says.
      Google/Apple Maps automatically. There's still a small "Open in
      Maps app instead" link for anyone who wants full external
      turn-by-turn, but it's no longer the only option.
+- 🟡 **A real crash from the "refresh stays on the church" fix above, found from your own screenshot within minutes of it going live, now fixed - added 2026-12-06.** Tapping a church from Browse, Account, Events, or anywhere other than the Map tab - without having visited Map yet that session - threw "Page Not Found" / `GoException: no routes for location`, instead of opening the church. Fixed with one line in `app.dart` (go_router now always builds the Map tab's navigator up front, instead of waiting for you to tap it). Please specifically test the exact sequence that broke: close/reopen the app (or do a hard refresh) so you land on a tab that isn't Map, then tap straight into a church from there *without tapping the Map tab first* - it should open normally now. Also worth a quick re-check of the 6 entry points from the "refresh stays on the church" item above, now that this is fixed.
+- 🟡 **St Jude Parish Mass-schedule script, added 2026-12-06** - from the
+  real bulletin photos. On your PC, in `lib/seed/`:
+  `node seed_st_jude_mass_schedule.js` (same credentials as the existing
+  `seed.js` - see its own header if you need a reminder how to set
+  those). It checks the 5 churches' ids are real before writing
+  anything and tells you plainly if any don't match, so it can't
+  silently write data nowhere. Please check, after running it:
+  1. Each church's "Recurring Mass Times" in the Admin Panel shows the
+     right weekly pattern, including Holy Cross Convent's Wednesday
+     09:00 (the asterisked one from the bulletin).
+  2. Christmas Eve/Day and New Year's Eve/Day 2026/2027 show up
+     correctly on each listed church's Mass Times, overriding the
+     regular weekly pattern just for those dates.
+  3. Two things I couldn't confirm from the bulletin alone, so please
+     check them: whether Laingville is really off every Tuesday (the
+     bulletin said "No Mass" with no time, so nothing was added there),
+     and that using the newer bulletin's times (over an older one with
+     different times for the same days) was the right call.
 
 ## Courses
 
