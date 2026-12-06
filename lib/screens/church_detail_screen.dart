@@ -70,25 +70,21 @@ class ChurchDetailScreen extends StatefulWidget {
   // already used by the Hymns PDF viewer route for its own url/title.
   static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
     final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
-    // context.go(), not context.push() - 2026-12-06 bugfix (2nd attempt;
-    // the preload:true fix above wasn't enough on its own - confirmed
-    // live, still crashing after that deployed). This route's
-    // parentNavigatorKey targets the Map tab's own branch Navigator, not
-    // the root one - go_router's push() only knows how to graft a new
-    // match onto whichever branch is CURRENTLY active, so pushing this
-    // route from any tab other than Map (Browse, Account, Events, every
-    // entry point except the Map tab's own "More Info" button) failed
-    // with "GoException: no routes for location" every time, regardless
-    // of whether Map's Navigator existed yet. go() sidesteps this
-    // entirely - it's the exact same mechanism a cold-start/share-link
-    // open already uses (proven working all along), since it rebuilds
-    // the whole route match from the URL instead of trying to graft onto
-    // whatever tab you happened to be on. One real, known trade-off:
-    // tapping "back" on the church page now returns to the Map tab
-    // specifically, not back to whichever tab you actually opened it
-    // from - worth confirming this is an acceptable trade next to a page
-    // that no longer crashes.
-    context.go(uri.toString());
+    // context.push(), back again - 2026-12-06, 3rd fix attempt for the
+    // same crash. Was go() briefly (2nd attempt), on the theory that
+    // push() couldn't graft onto a different tab's Navigator - deployed
+    // clean, still crashed live. Tested directly in a real browser rather
+    // than guessing again: the actual cause was the route's own
+    // `parentNavigatorKey` in app.dart, which go_router couldn't resolve
+    // for ANY entry path, not just push() - confirmed by hand-loading the
+    // bare URL cold and watching it fail the exact same way. That's
+    // removed now (see app.dart's own long comment on this route), which
+    // makes this a plain top-level push like any other screen in this
+    // app - back to push() specifically because it's the better default
+    // once the route itself is just a normal root-level route: "back"
+    // correctly returns to whichever tab you actually opened this from,
+    // instead of go()'s side effect of always landing back on Map.
+    context.push(uri.toString());
   }
 
   @override

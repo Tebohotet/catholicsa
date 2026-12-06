@@ -64,6 +64,21 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   observers: [rootRouteObserver, HomeNavObserver()],
   initialLocation: '/',
+  // debugLogDiagnostics: true - added 2026-12-06, project owner's own ask
+  // ("Please add logs so that we can see where the issue is at") after
+  // two earlier fix attempts for the church-link crash both deployed
+  // clean and still failed live, with nothing useful in the browser
+  // console either time - go_router swallows a failed match into its
+  // own "Page Not Found" error page without logging anything about WHY
+  // on its own. This turns on go_router's own built-in route-matching
+  // log: every navigation attempt, which route(s) it tried, and why one
+  // did or didn't match, printed as plain [GoRouter] lines in whatever
+  // browser's console is open (F12 -> Console on the live site) - no
+  // extra setup needed to read it. Left on in production, not just a
+  // local debug build: this app has no other way to see what a REAL
+  // visitor's browser was doing when something like this goes wrong, and
+  // these lines never include anything private (just route paths).
+  debugLogDiagnostics: true,
   routes: [
     // The app's first screen on a true cold start (or anyone who
     // bookmarks/refreshes bare "/" itself) - shown every time, not just
@@ -90,15 +105,33 @@ final GoRouter appRouter = GoRouter(
     // catholicsa.co.za/church/<parishId>/<churchId> - the exact shape
     // ShareButton and a church page's own QR code already generate, so
     // this path can't change without breaking links already printed or
-    // shared. `parentNavigatorKey` is what makes that possible together
-    // with keeping the bottom nav/mini-player visible underneath: the
-    // URL itself stays a plain top-level path, but the actual screen is
-    // pushed onto the Map tab's own Navigator (branch index 0) rather
-    // than the app's root one - same place `_openInitialChurchLinkIfAny`
-    // used to push it by hand before real routing existed.
+    // shared.
+    //
+    // 2026-12-06, 3rd fix attempt for the same live crash, this one
+    // actually confirmed by hand rather than reasoned from the route
+    // table: this route used to carry `parentNavigatorKey:
+    // homeBranchNavigatorKeys[0]`, to push it onto the Map tab's own
+    // Navigator specifically (so the bottom nav/mini-player stayed
+    // visible underneath) rather than the app's root Navigator. Two
+    // earlier attempts (preloading that branch; switching push() to
+    // go()) both deployed clean and both still crashed live with the
+    // same "GoException: no routes for location" - so this bot actually
+    // opened the live site in a real browser and tested directly, rather
+    // than guessing a third time. Confirmed: even a bare, cold page load
+    // of this exact URL failed to match - not just an in-app push/go
+    // call - while the sibling `/:parishSlug` route below (same file, no
+    // parentNavigatorKey) loaded correctly on the same deploy. So the
+    // `parentNavigatorKey` pointing into a StatefulShellRoute branch was
+    // never actually matchable by this app's go_router setup, for any
+    // entry path - removed it here. Real, known trade-off, not hidden:
+    // this screen is now a plain full-screen route (root Navigator), so
+    // the bottom nav/mini-player no longer shows underneath it the way
+    // the original design intended - its own back arrow (already there)
+    // is how you leave it now. Everything else - refresh keeping you on
+    // the exact church, share links, QR codes - still works the same,
+    // since the URL itself hasn't changed.
     GoRoute(
       path: '/church/:parishId/:churchId',
-      parentNavigatorKey: homeBranchNavigatorKeys[0],
       builder: (context, state) => ChurchDetailScreen(
         parishId: state.pathParameters['parishId']!,
         churchId: state.pathParameters['churchId']!,
@@ -114,22 +147,16 @@ final GoRouter appRouter = GoRouter(
       branches: [
         StatefulShellBranch(
           navigatorKey: homeBranchNavigatorKeys[0],
-          // preload: true - 2026-12-06 bugfix. Without this, go_router only
-          // builds a branch's own Navigator the first time that tab becomes
-          // active, so if you land straight on Browse/Readings/Hymns (e.g.
-          // after a refresh that kept you on a different tab) without ever
-          // switching to Map, homeBranchNavigatorKeys[0] has no mounted
-          // Navigator yet. The `/church/:parishId/:churchId` route above
-          // pushes onto exactly that key (so the bottom nav/mini-player
-          // stays visible under the church page) - every one of
-          // ChurchDetailScreen.open's in-app callers hit a real
-          // "GoException: no routes for location: /church/..." crash this
-          // way whenever Map wasn't the tab you happened to already be on.
-          // Confirmed live on catholicsa.co.za (screenshot: /church/
-          // st-jude-parish/laingville). Forcing Map's Navigator to build
-          // immediately, alongside whichever tab actually starts active,
-          // fixes it for all 6 entry points without changing the route
-          // itself or losing the bottom-nav-stays-visible behaviour.
+          // preload: true - added 2026-12-06 while chasing the church-link
+          // crash below (go_router only builds a branch's own Navigator
+          // the first time that tab becomes active, otherwise). Turned out
+          // NOT to be the actual cause of that crash (see the long comment
+          // on the `/church/:parishId/:churchId` route below for the real
+          // one and how it was actually confirmed) - kept anyway since
+          // it's still a real, harmless improvement: Map's Navigator (and
+          // anything that expects to push onto it, like ProfileMenuButton)
+          // is now available from app start instead of only after the
+          // user taps the Map tab once.
           preload: true,
           routes: [GoRoute(path: '/map', builder: (context, state) => const MapScreen())],
         ),
