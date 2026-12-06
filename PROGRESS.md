@@ -167,6 +167,19 @@ by definition, regardless of what its own status says.
   "Lesotho (Province)") so it's clear it wasn't added there directly.
   Same should work for Notices and Devotions, and at the Diocese level
   too.
+- 🟡 **Two fixes from "Link issue... when I click get directions, I get
+  out of the app", added 2026-12-06** - please test both:
+  1. **Refresh stays on the church now** - open a church any way you
+     normally would (Map pin, Browse, a parish's church list, a
+     favourite on Account, an Event) and refresh the page. You should
+     land back on that exact church, not wherever you started from.
+  2. **Get Directions stays in the app** - tap "Get Directions" on a
+     church's own page, on the Map tab, or in the "Can I make it today"
+     results. It should ask for your location (if it hasn't already) and
+     show the route right there on the map - no more being dropped into
+     Google/Apple Maps automatically. There's still a small "Open in
+     Maps app instead" link for anyone who wants full external
+     turn-by-turn, but it's no longer the only option.
 
 ## Courses
 

@@ -239,9 +239,7 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                 title: Text(c.name),
                                 subtitle: Text(c.address, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 trailing: const Icon(Icons.chevron_right, size: 18),
-                                onTap: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => ChurchDetailScreen(parishId: widget.parishId, churchId: c.id, backLabel: parish.name),
-                                )),
+                                onTap: () => ChurchDetailScreen.open(context, parishId: widget.parishId, churchId: c.id, backLabel: parish.name),
                               )).toList(),
                             ),
                           ),

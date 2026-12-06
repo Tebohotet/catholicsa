@@ -23,6 +23,24 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   bool _locating = false;
   bool _routeUnavailable = false;
 
+  // Project owner's own ask (2026-12-06): "when I click get directions,
+  // I get out of the app, I need to be in the app to do everything, is
+  // that possible?" This dialog already had everything needed to show a
+  // real road-following route right here on an embedded map - it just
+  // used to sit one tap behind "Use my location", while the much more
+  // prominent "Get Directions" button (in every place this dialog is
+  // opened from) skipped straight to launching Google/Apple Maps
+  // instead. Fetching location - and the route - automatically the
+  // moment this dialog opens means staying in the app is now the
+  // default, not an extra step; the external map is still one tap away
+  // below, for whoever genuinely wants full turn-by-turn/live traffic,
+  // just no longer the only obvious option.
+  @override
+  void initState() {
+    super.initState();
+    _useMyLocation();
+  }
+
   double? get _distanceKm {
     if (_userPosition == null) return null;
     return Geolocator.distanceBetween(
@@ -144,29 +162,27 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
-                      onPressed: _locating ? null : _useMyLocation,
-                      icon: _locating
-                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.my_location, size: 17),
-                      label: Text(_userPosition != null ? 'Location on' : 'Use my location'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-                      onPressed: _openDirections,
-                      icon: const Icon(Icons.directions, size: 17),
-                      label: const Text('Get Directions'),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.stone),
+                  onPressed: _locating ? null : _useMyLocation,
+                  icon: _locating
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.my_location, size: 17),
+                  label: Text(_locating ? 'Finding your location…' : (_userPosition != null ? 'Route shown above - tap to refresh' : 'Show route here in the app')),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: _openDirections,
+                  icon: const Icon(Icons.open_in_new, size: 15),
+                  label: const Text('Open in Maps app instead (leaves CatholicSA)', style: TextStyle(fontSize: 12)),
+                ),
               ),
             ),
           ],

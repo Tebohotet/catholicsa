@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
@@ -53,6 +54,24 @@ class ChurchDetailScreen extends StatefulWidget {
   final String? parishName;
   final String backLabel;
   const ChurchDetailScreen({super.key, required this.parishId, required this.churchId, this.parishName, this.backLabel = 'Home'});
+
+  // Navigates to this church through the real go_router route
+  // (/church/:parishId/:churchId, registered in app.dart) instead of a
+  // plain Navigator.push - project owner's own bug report: refreshing
+  // while viewing a church dropped back to whichever screen you'd
+  // drilled in from (Map, Browse, Parish, a favourite on Account, an
+  // Event), not the exact church, because none of those entry points
+  // ever actually routed through the one real church URL that already
+  // existed - it was only ever used for share links/QR codes and a
+  // cold-start deep link until now. Every place that used to push
+  // ChurchDetailScreen directly now calls this instead, so the URL (and
+  // therefore a refresh) is correct no matter which screen you came
+  // from. `backLabel` travels as a query parameter, the same pattern
+  // already used by the Hymns PDF viewer route for its own url/title.
+  static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
+    final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
+    context.push(uri.toString());
+  }
 
   @override
   State<ChurchDetailScreen> createState() => _ChurchDetailScreenState();
@@ -272,7 +291,12 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             children: [
                               FilledButton.icon(
                                 style: FilledButton.styleFrom(backgroundColor: AppColors.brass, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
-                                onPressed: () => _openDirections(church),
+                                // Opens the in-app map/route dialog instead of
+                                // leaving straight for Google/Apple Maps - see
+                                // MapPopupDialog's own doc comment for the
+                                // project owner's ask this answers ("I need
+                                // to be in the app to do everything").
+                                onPressed: () => _showMapPopup(context, church),
                                 icon: const Icon(Icons.directions, size: 17),
                                 label: const Text('Get Directions'),
                               ),
@@ -517,11 +541,6 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
         },
       ),
     );
-  }
-
-  Future<void> _openDirections(Church church) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${church.geopoint.latitude},${church.geopoint.longitude}';
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
   void _showMapPopup(BuildContext context, Church church) {

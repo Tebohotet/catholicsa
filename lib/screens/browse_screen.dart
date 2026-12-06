@@ -541,9 +541,7 @@ class ChurchListScreen extends StatelessWidget {
                           final c = churches[i];
                           return _ChurchCard(
                             church: c,
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ChurchDetailScreen(parishId: parishId, churchId: c.id, parishName: parishName, backLabel: parishName),
-                            )),
+                            onTap: () => ChurchDetailScreen.open(context, parishId: parishId, churchId: c.id, backLabel: parishName),
                           );
                         },
                       ),

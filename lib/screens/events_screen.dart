@@ -41,9 +41,7 @@ class EventsScreen extends StatelessWidget {
                         color: AppColors.paperDark,
                         elevation: 0,
                         child: ListTile(
-                          onTap: () => Navigator.push(context, MaterialPageRoute(
-                            builder: (_) => ChurchDetailScreen(parishId: e['parishId'], churchId: e['churchId']),
-                          )),
+                          onTap: () => ChurchDetailScreen.open(context, parishId: e['parishId'], churchId: e['churchId']),
                           title: Text(e['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(
                             '${DateFormat('EEEE, d MMM').format(date)}${e['time'] != null ? ' · ${e['time']}' : ''}${e['category'] != null ? ' · ${e['category']}' : ''}\n${e['churchName'] ?? ''}',

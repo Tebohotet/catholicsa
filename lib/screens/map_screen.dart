@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/firestore_service.dart';
 import '../models/church.dart';
 import 'church_detail_screen.dart';
+import 'church_detail/map_popup.dart';
 import 'bible_screen.dart';
 import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
@@ -477,9 +477,32 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     }
   }
 
-  Future<void> _openDirections(Church c) async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${c.geopoint.latitude},${c.geopoint.longitude}';
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  // Project owner's own ask (2026-12-06): "when I click get directions, I
+  // get out of the app, I need to be in the app to do everything, is
+  // that possible?" This screen already draws a real road-following
+  // route on its own embedded map the moment a selected church has both
+  // a user location and a church pin (_refreshRoute, called from
+  // _selectChurch/_useMyLocation above) - "Get Directions" used to skip
+  // straight past all of that and launch Google/Apple Maps externally
+  // instead. Now it just asks for location if that hasn't happened yet
+  // (the exact same prompt "Use my location" already shows), or, if it
+  // has, zooms the existing map to frame both points - the route itself
+  // is already drawn on screen either way, no need to ever leave the app.
+  Future<void> _showRouteFor(Church c) async {
+    if (_userPosition == null) {
+      await _useMyLocation();
+      return;
+    }
+    final points = [
+      LatLng(_userPosition!.latitude, _userPosition!.longitude),
+      LatLng(c.geopoint.latitude, c.geopoint.longitude),
+    ];
+    final bounds = LatLngBounds.fromPoints(points);
+    if (bounds.north == bounds.south && bounds.east == bounds.west) {
+      _mapController.move(points.first, 14);
+    } else {
+      _mapController.fitCamera(CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(48)));
+    }
   }
 
   @override
@@ -631,11 +654,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                     ),
                                   ),
                                   IconButton(
+                                    // In-app directions dialog instead of
+                                    // launching an external maps app - see
+                                    // MapPopupDialog's own doc comment.
                                     icon: const Icon(Icons.directions, size: 18, color: _brass),
-                                    onPressed: () => launchUrl(
-                                      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${c.geopoint.latitude},${c.geopoint.longitude}'),
-                                      mode: LaunchMode.externalApplication,
-                                    ),
+                                    onPressed: () => showDialog(context: context, builder: (_) => MapPopupDialog(church: c)),
                                   ),
                                 ],
                               ),
@@ -812,7 +835,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                   height: 28,
                                   child: FilledButton.icon(
                                     style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(vertical: 4)),
-                                    onPressed: () => _openDirections(_selectedChurch!),
+                                    onPressed: () => _showRouteFor(_selectedChurch!),
                                     icon: const Icon(Icons.directions, size: 13),
                                     label: const Text('Get Directions', style: TextStyle(fontSize: 11)),
                                   ),
@@ -966,7 +989,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                 children: [
                                   Expanded(
                                     child: OutlinedButton.icon(
-                                      onPressed: () => _openDirections(c),
+                                      onPressed: () => showDialog(context: context, builder: (_) => MapPopupDialog(church: c)),
                                       icon: const Icon(Icons.directions, size: 16),
                                       label: const Text('Get Directions'),
                                     ),
@@ -975,9 +998,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                   Expanded(
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(backgroundColor: _stone),
-                                      onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                        builder: (_) => ChurchDetailScreen(parishId: c.parishId, churchId: c.id),
-                                      )),
+                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
                                       child: const Text('More Info'),
                                     ),
                                   ),

@@ -500,9 +500,7 @@ class _SignedInView extends ConsumerWidget {
                 leading: const Icon(Icons.favorite, color: Colors.redAccent, size: 20),
                 title: Text(c.name),
                 subtitle: Text(c.address, maxLines: 1, overflow: TextOverflow.ellipsis),
-                onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => ChurchDetailScreen(parishId: c.parishId, churchId: c.id),
-                )),
+                onTap: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
               )).toList(),
             ),
           ),

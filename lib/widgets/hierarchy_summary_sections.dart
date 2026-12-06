@@ -26,9 +26,7 @@ void _openChurchFor(BuildContext context, Map<String, dynamic> item) {
   final parishId = item['parishId'] as String?;
   final churchId = item['churchId'] as String?;
   if (parishId == null || churchId == null) return;
-  Navigator.push(context, MaterialPageRoute(
-    builder: (_) => ChurchDetailScreen(parishId: parishId, churchId: churchId, parishName: item['parishName'] as String?),
-  ));
+  ChurchDetailScreen.open(context, parishId: parishId, churchId: churchId, backLabel: item['parishName'] as String?);
 }
 
 class NoticesSummarySection extends StatelessWidget {

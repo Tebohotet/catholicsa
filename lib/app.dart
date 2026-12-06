@@ -102,6 +102,11 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => ChurchDetailScreen(
         parishId: state.pathParameters['parishId']!,
         churchId: state.pathParameters['churchId']!,
+        // Optional, cosmetic only (the small "Back to X" caption near the
+        // top of the page) - see ChurchDetailScreen.open, now used by
+        // every in-app entry point to this screen so a refresh always
+        // keeps you on the exact church you were viewing.
+        backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
       ),
     ),
     StatefulShellRoute.indexedStack(
