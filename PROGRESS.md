@@ -100,6 +100,32 @@ by definition, regardless of what its own status says.
   these were the only two summary types anywhere in the app with no
   tap target; tapping one now opens the church it belongs to, same as
   Courses/Marketplace already did. Not yet tried live.
+- 🟡 **Four fixes from your "1stly my url is not working..." report, added
+  2026-12-06** - please test all four for real:
+  1. **Shared church links** - the Share button and QR code on a church's
+     page were missing a `#` in the URL (this app's web links all use
+     `catholicsa.co.za/#/...`). Fixed - share a church's link again and
+     open it to confirm it lands on that exact church, not the home page.
+  2. **Dim the photo** - open Edit Church on one with a photo and you'll
+     see a new "Darken photo" slider with a live before/after preview.
+     Move it, save, then check the church's own page looks right.
+  3. **Wrong location / "Is it possible to check the location entered?"**
+     - Add/Edit Church, and the Admin Panel's Church Verification
+     section, now both show the church's location on an actual small
+     map, with a pin you can tap to move. Please check a few real
+     churches (especially any you're unsure about) and correct any that
+     are off - there was previously no way to see or fix this at all,
+     only to blindly re-tap "I'm here now."
+  4. **Add Church / Edit Church no longer looks frozen** while saving a
+     photo - the Save button now shows a spinner. Try adding a photo to
+     a church and confirm it visibly says it's working instead of
+     looking stuck.
+  - **Not done yet, needs your decision first**: making this map
+    reusable inside Ilapha too - the location picker (`location_picker_
+    map.dart`) was written with no CatholicSA-specific code in it so it
+    can be copied over, but nothing's been touched in the Ilapha repo
+    itself since that's a separate, bigger piece of work with its own
+    deadline.
 
 ## Courses
 

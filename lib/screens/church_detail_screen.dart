@@ -133,7 +133,12 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                               children: [
                                 Image.network(church.photoUrl!, fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                                Container(color: Colors.black.withValues(alpha: 0.35)),
+                                // Admin-adjustable (see "Darken photo" slider
+                                // in showChurchFormDialog) - was a fixed 0.35
+                                // for every church until the project owner
+                                // reported some photos still washed out the
+                                // white name/address text on top of them.
+                                Container(color: Colors.black.withValues(alpha: church.photoOverlayOpacity)),
                               ],
                             ),
                           )
@@ -326,7 +331,18 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           Row(
                             children: [
                               FavouriteButton(churchId: church.id, parishId: parishId),
-                              ShareButton(title: church.name, url: 'https://catholicsa.co.za/church/$parishId/${church.id}'),
+                              // The '#' here is not decorative - this app has no
+                              // usePathUrlStrategy() call in main.dart, so it runs
+                              // on Flutter Web's default HASH url strategy. Found
+                              // 2026-12-06 after the project owner reported a
+                              // shared link "not taking a person to a specific
+                              // link" - without the '#', a recipient's browser
+                              // requested a bare path the app's own router (which
+                              // only ever looks at the URL fragment) never sees,
+                              // so it silently fell back to the landing page
+                              // instead of this church. See the same fix just
+                              // below in _showQrDialog's QR/copy-link url.
+                              ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
                               IconButton(
                                 tooltip: 'Show QR code',
                                 icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
@@ -521,7 +537,7 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
 
 
 void _showQrDialog(BuildContext context, String parishId, String churchId, String name) {
-  final url = 'https://catholicsa.co.za/church/$parishId/$churchId';
+  final url = 'https://catholicsa.co.za/#/church/$parishId/$churchId'; // see the comment on the ShareButton above
   final qrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(url)}';
   showDialog(
     context: context,

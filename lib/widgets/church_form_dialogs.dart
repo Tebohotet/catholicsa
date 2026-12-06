@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import '../models/church.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import 'location_picker_map.dart';
 
 /// The "Add Church" / "Edit Church" dialog - originally lived only inside
 /// AdminPanelScreen, pulled out here so it can ALSO open directly from
@@ -46,6 +47,12 @@ Future<void> showChurchFormDialog(
       ? existing.geopoint
       : null;
   bool gettingLocation = false;
+  // How much the header photo gets darkened on the church's own page, so
+  // the white name/address text on top of it stays readable - some
+  // photos are already dark and barely need it, some are bright and
+  // wash the text out without it. Live-previewed on the thumbnail below.
+  double overlayOpacity = existing?.photoOverlayOpacity ?? 0.35;
+  bool saving = false;
 
   await showDialog(
     context: context,
@@ -80,11 +87,34 @@ Future<void> showChurchFormDialog(
                     ),
                     child: (pickedPhotoBytes == null && existingPhotoUrl == null)
                         ? const Icon(Icons.add_a_photo_outlined, color: AppColors.stone)
-                        : null,
+                        // Live preview of the "Darken photo" slider below -
+                        // same idea as the real header on the church's own
+                        // page, just small, so the admin can see straight
+                        // away whether the text on top would stay readable.
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              alignment: Alignment.bottomCenter,
+                              color: Colors.black.withValues(alpha: overlayOpacity),
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: const Text('Aa', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                            ),
+                          ),
                   ),
                 ),
               ),
               const Center(child: Padding(padding: EdgeInsets.only(top: 4, bottom: 10), child: Text('Tap to add/change photo (optional)', style: TextStyle(fontSize: 11, color: Colors.black45)))),
+              if (pickedPhotoBytes != null || existingPhotoUrl != null) ...[
+                const Text('Darken photo (so the name/address text stays readable)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                Slider(
+                  value: overlayOpacity,
+                  min: 0.0, max: 0.7, divisions: 14,
+                  activeColor: AppColors.brass,
+                  label: '${(overlayOpacity * 100).round()}%',
+                  onChanged: (v) => setDialogState(() => overlayOpacity = v),
+                ),
+                const SizedBox(height: 6),
+              ],
               TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Church name', hintText: 'e.g. St Jude Catholic Church')),
               TextField(controller: addressCtrl, decoration: const InputDecoration(labelText: 'Address')),
               TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Contact phone (optional)')),
@@ -150,6 +180,23 @@ Future<void> showChurchFormDialog(
                   ],
                 ],
               ),
+              // Shows the point that's about to be saved on an actual map,
+              // right here, instead of just trusting whatever the device's
+              // GPS returned - the project owner reported a church saved
+              // with a location that sent visitors' "Get Directions" to
+              // the wrong building entirely. Also doubles as a manual way
+              // to set/fix the location by tapping, for when nobody's
+              // standing at the church to use the button above (there was
+              // previously no way to do that at all). Tapping "I'm here
+              // now" above re-centres this map on the fresh GPS fix.
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: LocationPickerMap(
+                  initialLat: pickedGeopoint?.latitude,
+                  initialLng: pickedGeopoint?.longitude,
+                  onChanged: (lat, lng) => setDialogState(() => pickedGeopoint = GeoPoint(lat, lng)),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
@@ -163,41 +210,62 @@ Future<void> showChurchFormDialog(
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-            onPressed: () async {
+            onPressed: saving ? null : () async {
               if (nameCtrl.text.trim().isEmpty || addressCtrl.text.trim().isEmpty) return;
               final capacity = int.tryParse(capacityCtrl.text.trim());
-              if (isEdit) {
-                await FirestoreService().updateChurch(
-                  parishId: parishId, churchId: existing.id,
-                  name: nameCtrl.text.trim(), address: addressCtrl.text.trim(),
-                  geopoint: pickedGeopoint,
-                  contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
-                  buildingType: buildingType, seatingCapacity: capacity,
-                );
-                if (pickedPhoto != null) {
-                  await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);
+              // Was previously fire-and-forget while the dialog just sat
+              // there looking frozen - the project owner specifically
+              // reported "when I add a picture, load, not just freeze."
+              // This button now visibly shows it's working, covering both
+              // the Firestore write and (when a new photo was picked) the
+              // Storage upload that follows it, which is the slower part.
+              setDialogState(() => saving = true);
+              try {
+                if (isEdit) {
+                  await FirestoreService().updateChurch(
+                    parishId: parishId, churchId: existing.id,
+                    name: nameCtrl.text.trim(), address: addressCtrl.text.trim(),
+                    geopoint: pickedGeopoint,
+                    contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
+                    buildingType: buildingType, seatingCapacity: capacity,
+                    photoOverlayOpacity: overlayOpacity,
+                  );
+                  if (pickedPhoto != null) {
+                    await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);
+                  }
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  onSaved(existing.id);
+                } else {
+                  final newId = await FirestoreService().addChurch(
+                    parishId: parishId,
+                    name: nameCtrl.text.trim(), address: addressCtrl.text.trim(),
+                    geopoint: pickedGeopoint,
+                    contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
+                    buildingType: buildingType, seatingCapacity: capacity,
+                    photoOverlayOpacity: overlayOpacity,
+                  );
+                  if (pickedPhoto != null) {
+                    await FirestoreService().setChurchPhoto(parishId: parishId, churchId: newId, file: pickedPhoto!);
+                  }
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  onSaved(newId);
                 }
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                onSaved(existing.id);
-              } else {
-                final newId = await FirestoreService().addChurch(
-                  parishId: parishId,
-                  name: nameCtrl.text.trim(), address: addressCtrl.text.trim(),
-                  geopoint: pickedGeopoint,
-                  contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
-                  buildingType: buildingType, seatingCapacity: capacity,
-                );
-                if (pickedPhoto != null) {
-                  await FirestoreService().setChurchPhoto(parishId: parishId, churchId: newId, file: pickedPhoto!);
+              } catch (e) {
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Could not save: $e')));
+                  setDialogState(() => saving = false);
                 }
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                onSaved(newId);
               }
             },
-            child: Text(isEdit ? 'Save' : 'Add Church'),
+            child: saving
+                ? const SizedBox(
+                    width: 16, height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(isEdit ? 'Save' : 'Add Church'),
           ),
         ],
       ),

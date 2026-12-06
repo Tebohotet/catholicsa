@@ -10,6 +10,7 @@ import '../models/parish.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/location_picker_map.dart';
 import '../widgets/profile_menu_button.dart';
 import 'payment_gateway_settings_screen.dart';
 import 'lesson_editor_screen.dart';
@@ -559,6 +560,27 @@ class _ChurchVerificationSectionState extends State<_ChurchVerificationSection> 
                               child: const Text('Mark GPS "add later"', style: TextStyle(fontSize: 12)),
                             ),
                           ],
+                        ),
+                      // Shown whether GPS is already set or not - lets the
+                      // location be checked and corrected right here, not
+                      // just set once and trusted. Found after a real
+                      // report: a church's saved location sent a visitor's
+                      // "Get Directions" to a different building entirely
+                      // (device GPS can be a long way off indoors, or
+                      // whoever tapped "I'm at the church" wasn't actually
+                      // there yet). (0,0) is the "not set" sentinel - see
+                      // the same check in church_form_dialogs.dart.
+                      if (church != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: LocationPickerMap(
+                            initialLat: church.geopoint.latitude == 0 && church.geopoint.longitude == 0 ? null : church.geopoint.latitude,
+                            initialLng: church.geopoint.latitude == 0 && church.geopoint.longitude == 0 ? null : church.geopoint.longitude,
+                            onChanged: (lat, lng) async {
+                              await FirestoreService().setChurchGeopoint(widget.parishId, widget.churchId, GeoPoint(lat, lng));
+                              if (mounted) setState(_load);
+                            },
+                          ),
                         ),
                       if (conditions['associationsReviewed'] == false)
                         Padding(
