@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp, GeoPoint;
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../models/church.dart';
@@ -14,6 +15,7 @@ import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/location_picker_map.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/share_button.dart';
 import '../widgets/shared_content_admin_section.dart';
 import 'payment_gateway_settings_screen.dart';
 import 'lesson_editor_screen.dart';
@@ -30,6 +32,23 @@ class AdminPanelScreen extends StatefulWidget {
   // one-tap path there from the church's own page.
   final String? initialChurchId;
   const AdminPanelScreen({super.key, required this.parishId, this.initialChurchId});
+
+  /// Real, URL-backed way to open this screen - added 2026-12-06, the
+  /// project owner's own ask: "I need the links to be able to send the
+  /// link to someone when I am helping them, like the admins." Before
+  /// this, every one of this screen's 5 entry points used a plain
+  /// Navigator.push with no URL behind it at all - there was no link to
+  /// send, full stop, not a broken one. Routed through /admin/:parishId
+  /// (registered in app.dart, same shape as /church/:parishId/:churchId)
+  /// using context.go() specifically, not push() - the same hard-learned
+  /// lesson from that church-link bug: push() can't resolve an unrelated
+  /// top-level route from inside the app's Map/Browse/Readings/Hymns
+  /// shell, while go() (and a cold link/QR open) rebuild the whole route
+  /// match from scratch and always work.
+  static void open(BuildContext context, {required String parishId, String? initialChurchId}) {
+    final uri = Uri(path: '/admin/$parishId', queryParameters: initialChurchId != null ? {'churchId': initialChurchId} : null);
+    context.go(uri.toString());
+  }
 
   @override
   State<AdminPanelScreen> createState() => _AdminPanelScreenState();
@@ -99,7 +118,26 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
               child: Row(
                 children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
+                  // context.canPop()/context.pop() with a context.go('/browse')
+                  // fallback, not plain Navigator.pop() - this screen is now
+                  // reached via context.go() (see the open() helper above),
+                  // which replaces the entire route match rather than pushing
+                  // onto whatever's already there, so a plain Navigator.pop()
+                  // can leave nothing behind it to reveal - same bug, same
+                  // fix, as ChurchDetailScreen's own back arrow (see there for
+                  // the full writeup). '/browse' is the fallback rather than
+                  // '/map' since this screen has no one natural home tab the
+                  // way a church page does.
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/browse');
+                      }
+                    },
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,6 +146,24 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                         if (_role != null) Text('Signed in as ${_role == 'priest' ? 'Priest' : 'Secretary'}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),
+                  ),
+                  // Added alongside open() above - the actual "give me a
+                  // link to send" affordance the project owner asked for.
+                  // https://catholicsa.co.za/#/... (the "#" is the hash-
+                  // routing prefix Flutter Web uses here - same format
+                  // ChurchDetailScreen's own ShareButton already uses, not
+                  // a typo) - includes the currently-selected church as a
+                  // query parameter so whoever opens it lands on the same
+                  // church already selected, not just whichever one
+                  // happens to be first.
+                  ShareButton(
+                    title: 'CatholicSA Admin Panel',
+                    url: 'https://catholicsa.co.za/#' +
+                        Uri(
+                          path: '/admin/${widget.parishId}',
+                          queryParameters: _selectedChurchId != null ? {'churchId': _selectedChurchId!} : null,
+                        ).toString(),
+                    iconColor: Colors.white,
                   ),
                   const ProfileMenuButton(embedded: true),
                 ],

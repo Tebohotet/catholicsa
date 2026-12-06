@@ -400,9 +400,7 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             const SizedBox(height: 4),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => AdminPanelScreen(parishId: parishId, initialChurchId: church.id),
-                              )),
+                              onPressed: () => AdminPanelScreen.open(context, parishId: parishId, initialChurchId: church.id),
                               icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
                               label: const Text('Manage this church — visibility, Mass times, confessions, intentions'),
                             ),

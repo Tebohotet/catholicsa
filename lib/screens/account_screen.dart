@@ -346,9 +346,7 @@ class _SignedInView extends ConsumerWidget {
                       const SizedBox(width: 10),
                       const Expanded(child: Text('You\'re a parish admin for St Jude Parish.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                       TextButton(
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const AdminPanelScreen(parishId: _knownParishId),
-                        )),
+                        onPressed: () => AdminPanelScreen.open(context, parishId: _knownParishId),
                         child: const Text('Admin Panel'),
                       ),
                     ],
@@ -376,9 +374,7 @@ class _SignedInView extends ConsumerWidget {
                           const SizedBox(width: 10),
                           Expanded(child: Text('You\'re a parish admin for ${p['parishName'] ?? 'this parish'}.', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                           TextButton(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => AdminPanelScreen(parishId: p['parishId'] as String),
-                            )),
+                            onPressed: () => AdminPanelScreen.open(context, parishId: p['parishId'] as String),
                             child: const Text('Admin Panel'),
                           ),
                         ],

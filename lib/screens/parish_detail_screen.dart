@@ -173,9 +173,7 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             // reachable.
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => AdminPanelScreen(parishId: widget.parishId),
-                              )),
+                              onPressed: () => AdminPanelScreen.open(context, parishId: widget.parishId),
                               icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
                               label: const Text('Manage this parish'),
                             ),

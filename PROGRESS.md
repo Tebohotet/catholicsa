@@ -716,6 +716,11 @@ by definition, regardless of what its own status says.
 - Still waiting on you: **Carols by Candlelight at St Peter the Fisherman** (Laingville) - I've confirmed which church that is, but I need the actual date/time (and whether it's free or has tickets) before adding it, so I don't guess wrong on a real public event.
 - Noted, no action needed: the GitHub Action stays off until you've got credit again - confirmed that's the reason, nothing else to fix there.
 
+- 🟡 **Admin Panel now has a real "Share" link, added 2026-12-06** - open any parish's Admin Panel, tap the new share icon next to your profile icon at the top, and "Copy link" gives you a real link you can send to that parish's admin (or to yourself on another device) - it opens straight to that parish (and the right church too, if one was selected). Please test: open the link somewhere else (another tab, or send it to someone) and confirm it lands on the right page. Super Admin's own tool pages (Users, System, Store, etc.) don't have this yet - that's a separate, bigger job, not started.
+- Still waiting on you: **other Bible translations** - I checked the code and the only one ever wired up to sync is Douay-Rheims, so nothing gets added automatically. But I can't see your live data from here, so please check Super Admin → System → Bible → the "Select a translation" dropdown. If Douay-Rheims is the only one listed, there's nothing to remove. If anything else shows up, tell me its name and I'll add a safe way to delete it.
+- **Where to find "Sync Citations from USCCB"**: Account → Super Admin → System → Liturgical Readings, then scroll down - it's the second sync tool on that page (below "Sync Reading Citations"). "Sync Full Bible" is nearby too, under Super Admin → System → Bible.
+- **On checking your logs**: there's already a built-in page for this - Account → Super Admin → Logs - it shows every crash/error the app itself caught, signed in or not. That's the quickest way to check yourself and paste me anything that looks wrong. If you'd rather I pull a bulk dump directly, I can write a small script (same idea as the Mass-schedule seed script) for you to run locally - just say so.
+
 ## Structural / Code Quality
 
 - ✅ `church_detail_screen.dart` split from ~2,000 lines into 14 files

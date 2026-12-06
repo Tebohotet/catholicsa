@@ -65,9 +65,7 @@ class SuperAdminParishesScreen extends StatelessWidget {
                           leading: const Icon(Icons.church, color: AppColors.brass),
                           title: Text(p['name'] ?? p['id'] ?? ''),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.push(context, MaterialPageRoute(
-                            builder: (_) => AdminPanelScreen(parishId: p['id']!),
-                          )),
+                          onTap: () => AdminPanelScreen.open(context, parishId: p['id']!),
                         ),
                       );
                     },

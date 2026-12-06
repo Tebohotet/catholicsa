@@ -9,6 +9,7 @@ import 'screens/readings_screen.dart';
 import 'screens/hymns_screen.dart';
 import 'screens/church_detail_screen.dart';
 import 'screens/parish_detail_screen.dart';
+import 'screens/admin_panel_screen.dart';
 import 'screens/pdf_viewer_screen.dart';
 import 'providers/design_tokens_provider.dart';
 import 'providers/branding_provider.dart';
@@ -140,6 +141,23 @@ final GoRouter appRouter = GoRouter(
         // every in-app entry point to this screen so a refresh always
         // keeps you on the exact church you were viewing.
         backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
+      ),
+    ),
+    // A specific parish's Admin Panel, e.g.
+    // catholicsa.co.za/admin/st-jude-parish?churchId=laingville - added
+    // 2026-12-06, project owner's own ask: "I need the links to be able
+    // to send the link to someone when I am helping them, like the
+    // admins." Before this, every one of AdminPanelScreen's 5 entry
+    // points was a plain Navigator.push with no URL at all - there was no
+    // link to send, let alone a broken one. Same shape and same lesson
+    // as the church-link route above: a plain top-level route (no
+    // parentNavigatorKey - that was proven unmatchable there), opened via
+    // AdminPanelScreen.open()'s context.go(), never push().
+    GoRoute(
+      path: '/admin/:parishId',
+      builder: (context, state) => AdminPanelScreen(
+        parishId: state.pathParameters['parishId']!,
+        initialChurchId: state.uri.queryParameters['churchId'],
       ),
     ),
     StatefulShellRoute.indexedStack(
