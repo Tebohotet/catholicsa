@@ -196,19 +196,56 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
     // A bare parish link, e.g. catholicsa.co.za/st-jude-parish - shown
-    // standalone, with no bottom nav underneath, same as before this
-    // migration (unlike the church link above, which deliberately nests
-    // inside the Map tab instead - that was already the one difference
-    // between the two kinds of link before real routing existed, not
-    // something new here). Registered LAST deliberately: go_router tries
-    // routes in list order and this single-segment wildcard would
-    // otherwise swallow /map, /browse, /readings, /hymns, and /onboarding
-    // before any of them got a chance to match.
+    // standalone, same as the church link above now that it's a plain
+    // top-level route too (2026-12-06 - see its own long comment).
+    // Registered LAST deliberately: go_router tries routes in list order
+    // and this single-segment wildcard would otherwise swallow /map,
+    // /browse, /readings, /hymns, and /onboarding before any of them got
+    // a chance to match.
     GoRoute(
       path: '/:parishSlug',
       builder: (context, state) => ParishDetailScreen(parishId: state.pathParameters['parishSlug']!),
     ),
   ],
+  // errorBuilder - added 2026-12-06, project owner's own ask ("Please add
+  // logs so that we can see where the issue is at"). `debugLogDiagnostics`
+  // above turned out not to help on its own: it relies on dart:developer's
+  // log(), which a deployed release web build quietly does nothing with -
+  // nobody, not even this bot reading the browser's own console directly,
+  // ever saw a single line from it. A plain print() does reach the
+  // browser console in this same release build (the Firebase SDK's own
+  // [debug]/[warn] lines prove that), so this uses that instead: whenever
+  // go_router can't open a page, this prints the exact URL it tried and
+  // the real error, then shows the normal "Page Not Found" text plus a
+  // short note that it's been logged - so a screenshot of the
+  // page AND a look at the console together finally tell the whole story
+  // next time, instead of needing another guess.
+  errorBuilder: (context, state) {
+    // ignore: avoid_print
+    print('[CatholicSA routing error] location="${state.uri}" error=${state.error}');
+    return Scaffold(
+      appBar: AppBar(title: const Text('Page Not Found')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${state.error}'),
+              const SizedBox(height: 12),
+              const Text(
+                'This has been logged to the browser console (F12 -> Console) with the full URL and error.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              TextButton(onPressed: () => context.go('/'), child: const Text('Home')),
+            ],
+          ),
+        ),
+      ),
+    );
+  },
 );
 
 Color _parseHexColor(String hex, Color fallback) {

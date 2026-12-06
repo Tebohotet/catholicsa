@@ -70,21 +70,24 @@ class ChurchDetailScreen extends StatefulWidget {
   // already used by the Hymns PDF viewer route for its own url/title.
   static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
     final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
-    // context.push(), back again - 2026-12-06, 3rd fix attempt for the
-    // same crash. Was go() briefly (2nd attempt), on the theory that
-    // push() couldn't graft onto a different tab's Navigator - deployed
-    // clean, still crashed live. Tested directly in a real browser rather
-    // than guessing again: the actual cause was the route's own
-    // `parentNavigatorKey` in app.dart, which go_router couldn't resolve
-    // for ANY entry path, not just push() - confirmed by hand-loading the
-    // bare URL cold and watching it fail the exact same way. That's
-    // removed now (see app.dart's own long comment on this route), which
-    // makes this a plain top-level push like any other screen in this
-    // app - back to push() specifically because it's the better default
-    // once the route itself is just a normal root-level route: "back"
-    // correctly returns to whichever tab you actually opened this from,
-    // instead of go()'s side effect of always landing back on Map.
-    context.push(uri.toString());
+    // context.go(), 4th fix attempt for the same crash - this time based
+    // on directly testing the live site by hand, not just reading the
+    // code. Removing `parentNavigatorKey` (3rd attempt) was real progress
+    // - confirmed by cold-loading this exact URL straight in a browser,
+    // which now opens correctly - but push() from inside the app still
+    // failed the same way straight after, even against that now-plain
+    // route. Isolated it properly this time: cold-loading the URL (which
+    // go_router resolves the same way go() does, rebuilding the whole
+    // match from scratch) works every time; it's specifically push()
+    // reached from inside the StatefulShellRoute (i.e. from Map/Browse/
+    // Readings/Hymns, which is every single real entry point in this
+    // app) that go_router can't resolve. go() sidesteps that by using the
+    // exact mechanism just confirmed working. One real, known trade-off:
+    // "back" from a church page opened this way now returns to whichever
+    // tab currently shows under it, not necessarily the exact screen you
+    // tapped it from (same trade-off noted the first time go() was tried,
+    // 2nd attempt) - a small price for a page that actually opens.
+    context.go(uri.toString());
   }
 
   @override
