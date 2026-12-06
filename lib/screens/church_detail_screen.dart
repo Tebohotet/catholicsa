@@ -130,6 +130,27 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
     final service = FirestoreService();
     return Scaffold(
       backgroundColor: AppColors.paper,
+      // bottomNavigationBar - added back 2026-12-06, project owner's own
+      // ask after the routing fix above made this a plain full-screen
+      // page: "Please add the menu at bottom of the church." This isn't
+      // one of the app's own 4 tabs any more (that's what broke the
+      // in-app links in the first place - see ChurchDetailScreen.open's
+      // own comment), so there's no single "this is the tab you're
+      // currently on" to highlight here the way HomeShell's own nav bar
+      // does; `selectedIndex: 0` is just a resting default (Map), not a
+      // claim that you're on the Map tab. Tapping any icon leaves this
+      // page and goes straight to that tab, same as the back arrow's own
+      // fallback above.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+        ],
+      ),
       body: FutureBuilder(
         future: Future.wait([service.getChurch(parishId, churchId), service.getParish(parishId)]),
         builder: (context, snap) {
@@ -207,7 +228,25 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                       icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                      onPressed: () => Navigator.pop(context),
+                                      // context.pop() with a fallback, not plain Navigator.pop() -
+                                      // 2026-12-06 bugfix, project owner's own repro (Map tab -> a
+                                      // church pin -> More Info -> back): plain Navigator.pop(context)
+                                      // left a blank white page instead of going anywhere. Root cause:
+                                      // this screen is now reached via context.go() (see its own
+                                      // open() helper above), which replaces the ENTIRE route match -
+                                      // including the Map/Browse/Readings/Hymns tabs themselves - with
+                                      // just this one page, so there is nothing left underneath for a
+                                      // plain Navigator.pop() to reveal. go_router's own context.pop()
+                                      // knows to fall back sensibly instead of popping into nothing;
+                                      // the extra check covers the (now rare) case where even that has
+                                      // nowhere to go, same as a bookmarked/shared link opened directly.
+                                      onPressed: () {
+                                        if (context.canPop()) {
+                                          context.pop();
+                                        } else {
+                                          context.go('/map');
+                                        }
+                                      },
                                     ),
                                     const SizedBox(width: 4),
                                     Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
