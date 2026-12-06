@@ -7,8 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/liturgical_day.dart';
-import 'firestore_service.dart';
-import 'shared_content_service.dart'; // for getSharedPrayers/getSharedNotices, merged into the rollups below
+import 'firestore_service.dart'; // also re-exports shared_content_service.dart, so getSharedPrayers/getSharedNotices (used in the rollups below) are already in scope via this one import
 
 /// Split out of firestore_service.dart specifically to reduce the size
 /// of that file - it had grown large enough that it was the direct

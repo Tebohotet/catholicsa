@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'firestore_service.dart';
-import 'community_search_service.dart'; // for getNotices/getDevotions, merged in below
+import 'firestore_service.dart'; // also re-exports community_search_service.dart, so getNotices/getDevotions (used below) are already in scope via this one import
 
 /// "Shared" content - a Prayer, Notice, or Devotion entered ONCE at the
 /// Parish, Diocese, or Province level instead of separately on every
