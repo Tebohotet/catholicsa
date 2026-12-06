@@ -708,6 +708,14 @@ by definition, regardless of what its own status says.
   reviewed by an attorney"), and confirmed it's genuinely reachable
   from Settings, not just written and orphaned.
 
+- 🟡 **Three Scripture fixes from your own "what is the gap" question, added 2026-12-06** - please check all three after the next deploy:
+  1. **Alleluia was already fixed** (an earlier round) - if you're still not seeing it for a date, just re-run "Sync Citations from USCCB" for that month to backfill it.
+  2. **The Psalm Response (R.) now fills in on its own** when you sync citations, instead of staying blank. One honest thing to know: it uses our own free Douay-Rheims wording for the whole verse, not the official shorter Mass refrain you're used to hearing - so it'll usually say something close in meaning but in older English, and sometimes more than just the refrain's own few words. If a specific day's wording doesn't look right to you, you can always just retype it by hand on the Readings page itself, same as before.
+  3. **Fixed a handful of real typos in the Douay-Rheims source text** that were making a few Psalm verses go missing (verses getting swallowed into the one before them). Please re-run the Bible sync ("Sync Full Bible" / `syncFullBible`) once this is deployed to pick up the corrected text - nothing to check by hand, it'll just read right once re-synced.
+- 🟡 **Christmas & New Year's Mass Times now show on the Parish page itself, added 2026-12-06** - you asked for this directly. Open any parish (not a specific church) and you should see a new section listing Christmas Eve/Day and New Year's Eve/Day Mass times across all its churches, not just when you click into each church one at a time.
+- Still waiting on you: **Carols by Candlelight at St Peter the Fisherman** (Laingville) - I've confirmed which church that is, but I need the actual date/time (and whether it's free or has tickets) before adding it, so I don't guess wrong on a real public event.
+- Noted, no action needed: the GitHub Action stays off until you've got credit again - confirmed that's the reason, nothing else to fix there.
+
 ## Structural / Code Quality
 
 - ✅ `church_detail_screen.dart` split from ~2,000 lines into 14 files

@@ -6,6 +6,7 @@ import '../services/engagement_service.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/bible_citation_parser.dart';
+import '../utils/psalm_numbering.dart';
 import '../widgets/share_button.dart';
 
 /// Works two ways now - opened from a reading citation (book/chapter
@@ -47,6 +48,38 @@ class _BibleScreenState extends State<BibleScreen> {
     ]);
   }
 
+  /// Real, confirmed bug - project owner's own backlog item: "The tap-
+  /// through BibleScreen (opened from a reading citation) doesn't
+  /// convert psalm numbers at all - 'Psalm 51' opens Douay-Rheims Psalm
+  /// 51, the wrong psalm." Confirmed directly in this file: `_init()`
+  /// took `BibleCitationParser.parse(...)`'s chapter/verse straight from
+  /// the citation text with no conversion at all, even though the
+  /// citation is always in modern Hebrew/NABRE numbering (what USCCB's
+  /// sync and every reading on the Readings page use) while the synced
+  /// Douay-Rheims text is stored under the older Vulgate numbering -
+  /// readings_screen.dart's own inline-scripture widget already does
+  /// this exact conversion (via the same [PsalmNumbering] used here) for
+  /// the text shown directly on the Readings page; this brings the Bible
+  /// tab's own tap-through in line with it. Every other book passes
+  /// through completely unchanged - this only ever touches a 'psa'
+  /// citation.
+  static ParsedCitation? _applyPsalmNumbering(ParsedCitation? parsed) {
+    if (parsed == null || parsed.bookCode != 'psa') return parsed;
+    final mappedStart = parsed.startVerse != null
+        ? PsalmNumbering.hebrewToDouayRheims(parsed.chapter, parsed.startVerse!)
+        : null;
+    final mappedEnd = parsed.endVerse != null
+        ? PsalmNumbering.hebrewToDouayRheims(parsed.chapter, parsed.endVerse!)
+        : null;
+    return ParsedCitation(
+      bookCode: parsed.bookCode,
+      bookName: parsed.bookName,
+      chapter: mappedStart?.chapter ?? PsalmNumbering.hebrewToDouayRheimsChapter(parsed.chapter),
+      startVerse: mappedStart?.verse,
+      endVerse: mappedEnd?.verse,
+    );
+  }
+
   Future<void> _init() async {
     final raw = await rootBundle.loadString('assets/bible/manifest.json');
     final manifest = json.decode(raw) as Map<String, dynamic>;
@@ -59,7 +92,7 @@ class _BibleScreenState extends State<BibleScreen> {
     });
 
     if (widget.citation != null) {
-      final parsed = BibleCitationParser.parse(widget.citation!);
+      final parsed = _applyPsalmNumbering(BibleCitationParser.parse(widget.citation!));
       if (!mounted) return;
       setState(() {
         _parsed = parsed;

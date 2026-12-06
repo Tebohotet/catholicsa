@@ -1196,10 +1196,28 @@ exports.syncFullBible = functions.runWith({ timeoutSeconds: 540, memory: "512MB"
       `\\s*${boundary.rawName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+Chapter\\s+\\d+\\b[\\s\\S]*$`
     );
 
-    const verseMatches = [...bookText.matchAll(/(\d+):(\d+)\.\s+/g)];
+    // Psalms only, added 2026-12-06 - real, confirmed source typos in
+    // this exact Gutenberg edition (see PROJECT_STATUS.md's own list,
+    // built from directly reading the synced text, not guessed): a
+    // handful of verse markers are missing their trailing period
+    // ("3:2 ", "3:3 ", "80:10 ", "108:16 ", "138:8 ", "142:4 ",
+    // "145:1 "), one has a stray space after the colon ("118: 41. "),
+    // and one uses a period instead of a colon between chapter and verse
+    // ("142.11. "). The strict regex below can't read any of these at
+    // all, so each one's text silently got absorbed into the end of the
+    // PREVIOUS verse instead of being its own. Deliberately scoped to
+    // Psalms only, not loosened for the whole Bible (the project owner's
+    // own words on this exact item) - no other book has a confirmed
+    // problem, and Psalms' own text is dense with real chapter:verse
+    // markers already, so a stray unrelated number pair being misread as
+    // a marker here is a real but acceptably small risk, worth it to
+    // recover genuinely missing verses.
+    const verseMatches = bookCode === "psa"
+      ? [...bookText.matchAll(/(\d+)\s*[:.]\s*(\d+)\.?\s+/g)]
+      : [...bookText.matchAll(/(\d+):(\d+)\.\s+/g)];
     const chapters = {};
     for (let j = 0; j < verseMatches.length; j++) {
-      const chapter = parseInt(verseMatches[j][1], 10);
+      let chapter = parseInt(verseMatches[j][1], 10);
       let verse = parseInt(verseMatches[j][2], 10);
       const start = verseMatches[j].index + verseMatches[j][0].length;
       const end = j + 1 < verseMatches.length ? verseMatches[j + 1].index : bookText.length;
@@ -1219,6 +1237,20 @@ exports.syncFullBible = functions.runWith({ timeoutSeconds: 540, memory: "512MB"
       if (bookCode === "psa" && chapters[chapter][verse] !== undefined) {
         if (chapter === 9) {
           verse += 21;
+        } else if (chapter === 5 && verse === 5) {
+          // Real, confirmed source typo, not guessed (see PROJECT_
+          // STATUS.md): this edition misprints Psalm 6:6's own verse
+          // marker as "5:5." instead of "6:6." The real Psalm 5:5 is
+          // always the FIRST "5:5." found (already sitting in
+          // chapters[5][5] by the time this runs, which is exactly how
+          // this duplicate gets detected at all) - so a second one is
+          // always this misprint, never a genuine second 5:5. Previously
+          // every Psalms duplicate just got flagged-and-dropped here,
+          // which silently discarded Psalm 6:6's real text rather than
+          // risk overwriting 5:5 - this one confirmed case is now
+          // recovered under its correct reference instead of lost.
+          chapter = 6;
+          verse = 6;
         } else {
           needsReview.push(`Psalms ${chapter}:${verse} appears twice in the source - kept the first, skipped: "${verseText.substring(0, 120)}"`);
           continue;
@@ -1494,6 +1526,72 @@ exports.syncDailyReadingsCitations = functions.runWith({ timeoutSeconds: 540, me
  * project owner reported it missing. It had been on the page all along;
  * this function just never looked for either heading.
  */
+/**
+ * JS port of lib/utils/psalm_numbering.dart's PsalmNumbering class - see
+ * that file's own doc comment for how this mapping was verified against
+ * the real Gutenberg #8300 text. Keep both in sync if either ever
+ * changes. Added 2026-12-06 so syncUsccbCitations can look up a Psalm
+ * Response's own cited verse in the already-synced Douay-Rheims text -
+ * see derivePsalmResponseFromDouayRheims below.
+ */
+function hebrewToDouayRheimsPsalm(chapter, verse) {
+  if (chapter < 1 || chapter > 150) return { chapter, verse };
+  if (chapter <= 9) return { chapter, verse };
+  if (chapter === 10) return { chapter: 9, verse: verse + 21 };
+  if (chapter <= 113) return { chapter: chapter - 1, verse };
+  if (chapter === 114) return { chapter: 113, verse };
+  if (chapter === 115) return { chapter: 113, verse: verse + 8 };
+  if (chapter === 116) return { chapter: verse <= 9 ? 114 : 115, verse };
+  if (chapter <= 146) return { chapter: chapter - 1, verse };
+  if (chapter === 147) return { chapter: verse <= 11 ? 146 : 147, verse };
+  return { chapter, verse };
+}
+
+/**
+ * Looks up a lectionary Psalm Response's own cited verse (the "(8)" in
+ * "R. (8) Lord, let us see...") in the app's own synced, public-domain
+ * Douay-Rheims text, after converting from the citation's Hebrew/NABRE
+ * chapter to the Vulgate/Douay-Rheims chapter via hebrewToDouayRheimsPsalm
+ * above. Added 2026-12-06 - project owner's own ask ("I need ... the R.
+ * for the Psalm [automated]"), done without ever touching USCCB's own
+ * refrain wording: that page's own footer states "Psalm refrain (c)
+ * 1968, 1981, 1997, International Committee on English in the Liturgy,
+ * Inc. All rights reserved" - a SEPARATE copyright from the Lectionary
+ * citations this function already only ever stores as bare references
+ * (confirmed directly by fetching a live USCCB page before writing this,
+ * not assumed). Only the refrain's own verse NUMBER is ever read off
+ * USCCB's page - itself just a citation, same as every other field this
+ * sync already captures - never its wording. Returns null (never an
+ * empty string) whenever the citation can't be parsed or that verse
+ * genuinely isn't in the synced data, so the caller can tell "nothing to
+ * fill in" apart from "found, but empty" and leaves the field blank
+ * rather than guess, same as every other optional field here.
+ */
+async function derivePsalmResponseFromDouayRheims(db, psalmCitation, responseVerse, responseLetter) {
+  const chapterMatch = /(\d+)\s*:/.exec(psalmCitation || "");
+  if (!chapterMatch) return null;
+  const hebrewChapter = parseInt(chapterMatch[1], 10);
+  const mapped = hebrewToDouayRheimsPsalm(hebrewChapter, responseVerse);
+  const chapterDoc = await db
+    .collection("bibleTranslations").doc("douayRheims")
+    .collection("books").doc("psa")
+    .collection("chapters").doc(String(mapped.chapter))
+    .get();
+  if (!chapterDoc.exists) return null;
+  const verses = (chapterDoc.data() || {}).verses || {};
+  const verseText = verses[String(mapped.verse)];
+  if (!verseText) return null;
+  // Same "(N[letter])" convention the admin's own manual entries
+  // already use (e.g. "(26a) Blessed is he who comes...") - the letter
+  // (a/b/c) marks which clause of the verse the official refrain
+  // actually quotes, which this can't reproduce (that's a hand-picked
+  // excerpt, not the whole verse) - the WHOLE verse's own Douay-Rheims
+  // wording is used instead, a free, honestly-different-but-related
+  // default rather than nothing, same spirit as every other Douay-
+  // Rheims-only choice in this project.
+  return `(${responseVerse}${responseLetter || ""}) ${verseText}`;
+}
+
 exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "512MB" }).https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError("unauthenticated", "Sign in required.");
@@ -1652,17 +1750,43 @@ exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "5
       // DOM depth.
       let node = $(el).next();
       let citationText = null;
+      let citationNode = null;
       let guard = 0;
       while (node.length && guard < 5) {
         const link = node.is("a") ? node : node.find("a").first();
         if (link.length && link.attr("href") && link.attr("href").includes("/bible/")) {
           citationText = link.text().trim();
+          citationNode = node;
           break;
         }
         node = node.next();
         guard++;
       }
-      if (citationText) sections.push({ label: heading, citation: citationText });
+      if (!citationText) return;
+      const entry = { label: heading, citation: citationText };
+      // Responsorial Psalm only, added 2026-12-06 - the refrain's own
+      // verse citation, e.g. the "(8)" in "R. (8) Lord, let us see your
+      // kindness...". Only this bare verse number (+ optional a/b/c
+      // clause letter) is ever kept - never the wording after it, which
+      // is the page's own separately-copyrighted refrain text (see
+      // derivePsalmResponseFromDouayRheims above). Scans a short window
+      // of siblings after the citation link, rather than assuming the
+      // text is in exactly one specific following element, since this
+      // page's own DOM structure for it wasn't otherwise documented.
+      if (heading === "responsorial psalm" && citationNode) {
+        let scanNode = citationNode;
+        let combinedText = "";
+        for (let k = 0; k < 3 && scanNode && scanNode.length; k++) {
+          combinedText += ` ${scanNode.text()}`;
+          scanNode = scanNode.next();
+        }
+        const refMatch = /R\.?\s*\((\d+)\s*([a-z]?)\)/i.exec(combinedText);
+        if (refMatch) {
+          entry.responseVerse = parseInt(refMatch[1], 10);
+          entry.responseLetter = (refMatch[2] || "").toLowerCase();
+        }
+      }
+      sections.push(entry);
     });
 
     if (sections.length === 0) {
@@ -1712,6 +1836,16 @@ exports.syncUsccbCitations = functions.runWith({ timeoutSeconds: 540, memory: "5
       if (secondReadingSource && !existingEn.secondReading) patch.secondReading = secondReadingSource.citation;
       if (gospel && !existingEn.gospel) patch.gospel = gospel.citation;
       if (alleluia && !existingEn.gospelAcclamation) patch.gospelAcclamation = alleluia.citation;
+      // Psalm Response ("R."), added 2026-12-06 - see
+      // derivePsalmResponseFromDouayRheims above for why this never
+      // touches USCCB's own refrain wording. Only ever fills a blank
+      // field, same rule as every other field above.
+      if (psalmSections[0] && psalmSections[0].responseVerse && !existingEn.psalmResponse) {
+        const derivedResponse = await derivePsalmResponseFromDouayRheims(
+          db, psalmSections[0].citation, psalmSections[0].responseVerse, psalmSections[0].responseLetter
+        );
+        if (derivedResponse) patch.psalmResponse = derivedResponse;
+      }
     }
 
     if (!existing.exists) {

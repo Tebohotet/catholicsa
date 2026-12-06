@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../services/mass_schedule_service.dart';
 import '../models/parish.dart';
 import '../models/church.dart';
 import '../theme/app_theme.dart';
@@ -245,7 +246,11 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           ),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'II', title: 'Parochial Notices'),
+                          const SectionLabel(numeral: 'II', title: "Christmas & New Year's Mass Times"),
+                          _ChristmasServicesSection(parishId: widget.parishId),
+
+                          const SizedBox(height: 28),
+                          const SectionLabel(numeral: 'III', title: 'Parochial Notices'),
                           // includeHidden: _canManage - same "admin sees
                           // everything" rule as the rest of this screen's
                           // own admin-only sections above, now that a
@@ -256,19 +261,19 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           NoticesSummarySection(future: FirestoreService().getParishNotices(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'III', title: 'Prayers'),
+                          const SectionLabel(numeral: 'IV', title: 'Prayers'),
                           PrayersSummarySection(future: FirestoreService().getParishPrayers(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'IV', title: 'Courses'),
+                          const SectionLabel(numeral: 'V', title: 'Courses'),
                           CoursesSummarySection(future: FirestoreService().getParishCourses(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'V', title: 'Gallery'),
+                          const SectionLabel(numeral: 'VI', title: 'Gallery'),
                           GallerySummarySection(future: FirestoreService().getParishApprovedMedia(widget.parishId, includeHidden: _canManage)),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VI', title: 'Marketplace'),
+                          const SectionLabel(numeral: 'VII', title: 'Marketplace'),
                           ProductsSummarySection(future: FirestoreService().getParishProducts(widget.parishId, includeHidden: _canManage), tagKey: 'churchName', parishId: widget.parishId),
 
                           const SizedBox(height: 40),
@@ -281,6 +286,70 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// "Christmas & New Year's Mass Times" summary, right on the Parish page
+/// itself - project owner's own ask: "On the parish the Christmas mass
+/// is should be there for them to see." Until now, these (entered via
+/// the Mass-schedule seed script, or by hand through Add/Edit Service's
+/// own extended date range) only ever showed on each individual
+/// church's own page - a visitor browsing straight to the parish had no
+/// way to see them without opening every church one at a time. Pulls
+/// real + template-generated services (getUpcomingServicesWithTemplates
+/// already merges both - see mass_schedule_service.dart) across every
+/// active church in the parish, filtered down to just Dec 24, Dec 25,
+/// Dec 31, and Jan 1 - whichever of those is still upcoming, excluding
+/// anything explicitly marked Cancelled. Uses a 400-day window (the same
+/// range Add/Edit Service's own date picker allows), so this works
+/// year-round, not only in December, and a church two levels down only
+/// needs one real "Cancelled" entry to drop off this list, same as
+/// everywhere else Mass times are shown.
+class _ChristmasServicesSection extends StatelessWidget {
+  final String parishId;
+  const _ChristmasServicesSection({required this.parishId});
+
+  static bool _isChristmasOrNewYear(DateTime d) =>
+      (d.month == 12 && (d.day == 24 || d.day == 25 || d.day == 31)) ||
+      (d.month == 1 && d.day == 1);
+
+  Future<List<({ServiceEntry service, String churchName})>> _load() async {
+    final churches = await FirestoreService().getChurches(parishId).then((l) => l.where((c) => c.isActive).toList());
+    final results = <({ServiceEntry service, String churchName})>[];
+    for (final church in churches) {
+      final services = await FirestoreService().getUpcomingServicesWithTemplates(parishId, church.id, daysAhead: 400, hidePast: true);
+      for (final s in services) {
+        if (s.type != 'Cancelled' && _isChristmasOrNewYear(s.date)) {
+          results.add((service: s, churchName: church.name));
+        }
+      }
+    }
+    results.sort((a, b) => a.service.dateTime.compareTo(b.service.dateTime));
+    return results;
+  }
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _monthDay(DateTime d) => '${_months[d.month - 1]} ${d.day}';
+
+  @override
+  Widget build(BuildContext context) {
+    return AsyncSection<List<({ServiceEntry service, String churchName})>>(
+      future: _load(),
+      isEmpty: (l) => l.isEmpty,
+      emptyMessage: "No Christmas or New Year's Mass times added yet.",
+      builder: (context, items) => Column(
+        children: items.map((it) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.celebration_outlined, color: AppColors.brass, size: 20),
+          title: Text('${_monthDay(it.service.date)} - ${it.service.time}'),
+          subtitle: Text(
+            it.churchName +
+                (it.service.type == 'CommunionService' ? ' - Communion Service' : '') +
+                (it.service.language != 'EN' ? ' (${it.service.language})' : ''),
+          ),
+        )).toList(),
       ),
     );
   }
