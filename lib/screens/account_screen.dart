@@ -19,6 +19,7 @@ import 'my_sales_screen.dart';
 import 'my_donations_screen.dart';
 import 'my_listings_screen.dart';
 import 'my_bible_bookmarks_screen.dart';
+import 'my_bible_notes_screen.dart';
 import 'hymns_screen.dart';
 import 'server_driven_page_screen.dart';
 import 'messaging/messages_inbox_screen.dart';
@@ -560,6 +561,7 @@ class _MyActivityButtonsState extends State<_MyActivityButtons> {
       FirestoreService().getMyProducts(widget.uid).then((l) => l.isNotEmpty),
       FirestoreService().getMyDonations(widget.uid).then((l) => l.isNotEmpty),
       FirestoreService().getMyBibleBookmarks().then((l) => l.isNotEmpty),
+      FirestoreService().getMyBibleVerseNotes().then((l) => l.isNotEmpty),
     ]);
   }
 
@@ -583,13 +585,14 @@ class _MyActivityButtonsState extends State<_MyActivityButtons> {
             child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           );
         }
-        final has = snap.data ?? const [false, false, false, false, false];
+        final has = snap.data ?? const [false, false, false, false, false, false];
         final entries = <MapEntry<bool, Widget>>[
           MapEntry(has[0], _button(context, Icons.shopping_bag_outlined, 'My Orders', () => const MyOrdersScreen())),
           MapEntry(has[1], _button(context, Icons.storefront_outlined, 'My Sales', () => const MySalesScreen())),
           MapEntry(has[2], _button(context, Icons.sell_outlined, 'My Listings', () => const MyListingsScreen())),
           MapEntry(has[3], _button(context, Icons.volunteer_activism_outlined, 'My Donations', () => const MyDonationsScreen())),
           MapEntry(has[4], _button(context, Icons.bookmark_outline, 'My Bible Bookmarks', () => const MyBibleBookmarksScreen())),
+          MapEntry(has[5], _button(context, Icons.sticky_note_2_outlined, 'My Bible Notes', () => const MyBibleNotesScreen())),
         ];
         final visible = entries.where((e) => e.key).map((e) => e.value).toList();
         if (visible.isEmpty) return const SizedBox.shrink();

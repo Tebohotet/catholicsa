@@ -799,6 +799,19 @@ service cloud.firestore {
       match /bibleBookmarks/{bookmarkId} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }
+      // Added 2026-12-06: reading history ("continue where you left
+      // off"), search history, and per-verse highlights/notes - same
+      // "owner only, never public" rule as bibleBookmarks right above,
+      // since this is exactly the same kind of personal data.
+      match /bibleReadingHistory/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+      match /bibleSearchHistory/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+      match /bibleVerseNotes/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
       match /attendanceHistory/{docId} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }

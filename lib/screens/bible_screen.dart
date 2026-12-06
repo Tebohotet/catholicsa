@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:share_plus/share_plus.dart';
 import '../services/firestore_service.dart';
 import '../services/engagement_service.dart';
 import '../providers/page_diagnostics_provider.dart';
@@ -31,6 +32,8 @@ class _BibleScreenState extends State<BibleScreen> {
   String? _selectedTranslation;
   Future<List<Map<String, dynamic>>>? _translationsFuture;
   Future<Map<String, dynamic>?>? _chapterFuture;
+  Future<Map<int, Map<String, dynamic>>>? _verseNotesFuture;
+  Future<List<Map<String, dynamic>>>? _readingHistoryFuture;
 
   bool get _isBrowseMode => widget.citation == null;
 
@@ -89,6 +92,10 @@ class _BibleScreenState extends State<BibleScreen> {
     setState(() {
       _manifestBooks = books;
       _translationsFuture = FirestoreService().getBibleTranslations();
+      // Only loaded for genuine standalone browsing, not when opened
+      // from a reading citation - "continue reading" only makes sense
+      // as a shortcut back into free browsing.
+      if (_isBrowseMode) _readingHistoryFuture = FirestoreService().getMyBibleReadingHistory();
     });
 
     if (widget.citation != null) {
@@ -120,8 +127,165 @@ class _BibleScreenState extends State<BibleScreen> {
       bookCode: _selectedBookCode!,
       chapter: _selectedChapter!,
     );
+    _verseNotesFuture = FirestoreService().getBibleVerseNotesForChapter(
+      translationCode: _selectedTranslation!,
+      bookCode: _selectedBookCode!,
+      chapter: _selectedChapter!,
+    );
     _checkBookmarkStatus();
     EngagementService().recordActivity('bibleChapterRead');
+    // "Continue reading" / "Recently read" - project owner's own ask
+    // ("be taken to when last they open"). Only recorded for a real
+    // book+chapter the user actually landed on, same moment the
+    // existing engagement ping fires.
+    final bookName = _selectedBookName ?? _parsed?.bookName ?? _manifestBooks.firstWhere((b) => b['code'] == _selectedBookCode, orElse: () => {'name': ''})['name'];
+    FirestoreService().recordBibleReadingHistory(
+      translationCode: _selectedTranslation!,
+      bookCode: _selectedBookCode!,
+      bookName: bookName ?? '',
+      chapter: _selectedChapter!,
+    );
+  }
+
+  Future<void> _clearReadingHistory() async {
+    await FirestoreService().clearBibleReadingHistory();
+    if (mounted) setState(() => _readingHistoryFuture = FirestoreService().getMyBibleReadingHistory());
+  }
+
+  void _refreshVerseNotes() {
+    if (_selectedBookCode == null || _selectedChapter == null || _selectedTranslation == null) return;
+    setState(() {
+      _verseNotesFuture = FirestoreService().getBibleVerseNotesForChapter(
+        translationCode: _selectedTranslation!,
+        bookCode: _selectedBookCode!,
+        chapter: _selectedChapter!,
+      );
+    });
+  }
+
+  static const Map<String, Color> _highlightColors = {
+    'yellow': Color(0xFFFCE588),
+    'green': Color(0xFFBCE0C6),
+    'blue': Color(0xFFBFD7EA),
+    'pink': Color(0xFFF3C6D8),
+  };
+
+  Future<void> _showVerseActions(int verseNum, String verseText, Map<String, dynamic>? existing) async {
+    final noteCtrl = TextEditingController(text: existing?['noteText'] as String? ?? '');
+    String? selectedColor = existing?['highlightColor'] as String?;
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.paper,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Verse $verseNum', style: const TextStyle(fontFamily: appSerif, fontSize: 17)),
+                  const SizedBox(height: 4),
+                  Text(verseText, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                  const SizedBox(height: 14),
+                  const Text('Highlight', style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      ..._highlightColors.entries.map((entry) => Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: InkWell(
+                              onTap: () => setSheetState(() => selectedColor = selectedColor == entry.key ? null : entry.key),
+                              child: Container(
+                                width: 32, height: 32,
+                                decoration: BoxDecoration(
+                                  color: entry.value,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: selectedColor == entry.key ? AppColors.ink : Colors.transparent, width: 2.5),
+                                ),
+                                child: selectedColor == entry.key ? const Icon(Icons.check, size: 16) : null,
+                              ),
+                            ),
+                          )),
+                      InkWell(
+                        onTap: () => setSheetState(() => selectedColor = null),
+                        child: Container(
+                          width: 32, height: 32,
+                          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.black26)),
+                          child: const Icon(Icons.close, size: 16, color: Colors.black45),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Note', style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 4,
+                    decoration: const InputDecoration(hintText: 'Write a note on this verse...', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Share.share('$verseNum $verseText'),
+                          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.ios_share, size: 15), SizedBox(width: 6), Text('Share verse')]),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.brass, foregroundColor: Colors.white),
+                          onPressed: () async {
+                            final bookName = _selectedBookName ?? _parsed?.bookName ?? '';
+                            await FirestoreService().saveBibleVerseNote(
+                              translationCode: _selectedTranslation!,
+                              bookCode: _selectedBookCode!,
+                              bookName: bookName,
+                              chapter: _selectedChapter!,
+                              verse: verseNum,
+                              highlightColor: selectedColor,
+                              noteText: noteCtrl.text,
+                            );
+                            if (sheetContext.mounted) Navigator.pop(sheetContext);
+                            _refreshVerseNotes();
+                          },
+                          child: const Text('Save'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (existing != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () async {
+                        await FirestoreService().saveBibleVerseNote(
+                          translationCode: _selectedTranslation!,
+                          bookCode: _selectedBookCode!,
+                          bookName: _selectedBookName ?? _parsed?.bookName ?? '',
+                          chapter: _selectedChapter!,
+                          verse: verseNum,
+                          highlightColor: null,
+                          noteText: null,
+                        );
+                        if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        _refreshVerseNotes();
+                      },
+                      child: const Text('Remove highlight & note', style: TextStyle(color: Colors.redAccent)),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   bool _bookmarked = false;
@@ -148,13 +312,31 @@ class _BibleScreenState extends State<BibleScreen> {
   Future<void> _showSearch() async {
     if (_selectedTranslation == null) return;
     final searchCtrl = TextEditingController();
+    var recentSearchesFuture = FirestoreService().getMyBibleSearchHistory();
+    // Deliberately declared out here, not inside StatefulBuilder's own
+    // builder function - a variable declared inside that closure is a
+    // fresh local on every single rebuild (Dart doesn't persist locals
+    // across separate calls to the same function), so setting it from
+    // inside setSheetState would get silently thrown away the moment
+    // the next rebuild ran, and the search results would never actually
+    // appear. Same reason searchCtrl and recentSearchesFuture above are
+    // also declared out here rather than inside the builder.
+    Future<Map<String, dynamic>>? searchFuture;
     await showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.paper,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          Future<Map<String, dynamic>>? searchFuture;
+          void runSearch(String v) {
+            if (v.trim().isEmpty) return;
+            searchCtrl.text = v;
+            FirestoreService().recordBibleSearch(_selectedTranslation!, v);
+            setSheetState(() {
+              searchFuture = FirestoreService().searchBibleVerses(translationCode: _selectedTranslation!, query: v);
+              recentSearchesFuture = FirestoreService().getMyBibleSearchHistory();
+            });
+          }
           return SafeArea(
             child: Padding(
               padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
@@ -169,13 +351,44 @@ class _BibleScreenState extends State<BibleScreen> {
                   TextField(
                     controller: searchCtrl, autofocus: true,
                     decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'e.g. shepherd'),
-                    onSubmitted: (v) => setSheetState(() => searchFuture = FirestoreService().searchBibleVerses(translationCode: _selectedTranslation!, query: v)),
+                    onSubmitted: runSearch,
                   ),
                   const SizedBox(height: 8),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.5),
                     child: searchFuture == null
-                        ? const SizedBox.shrink()
+                        ? FutureBuilder<List<Map<String, dynamic>>>(
+                            future: recentSearchesFuture,
+                            builder: (context, histSnap) {
+                              final history = histSnap.data ?? [];
+                              if (history.isEmpty) return const SizedBox.shrink();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text('Recent searches', style: TextStyle(fontSize: 11, color: Colors.black45, fontWeight: FontWeight.w600)),
+                                      TextButton(
+                                        onPressed: () async {
+                                          await FirestoreService().clearBibleSearchHistory();
+                                          setSheetState(() => recentSearchesFuture = FirestoreService().getMyBibleSearchHistory());
+                                        },
+                                        child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: 6, runSpacing: 6,
+                                    children: history.map((h) => ActionChip(
+                                      label: Text(h['query'] ?? '', style: const TextStyle(fontSize: 12)),
+                                      onPressed: () => runSearch(h['query'] ?? ''),
+                                    )).toList(),
+                                  ),
+                                ],
+                              );
+                            },
+                          )
                         : FutureBuilder<Map<String, dynamic>>(
                             future: searchFuture,
                             builder: (context, snap) {
@@ -436,13 +649,28 @@ class _BibleScreenState extends State<BibleScreen> {
             ),
             Expanded(
               child: (_selectedBookCode == null || _selectedChapter == null)
-                  ? Padding(
+                  ? SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
-                      child: Text(
-                        _isBrowseMode
-                            ? 'Choose a book and chapter above to start reading.'
-                            : 'This citation couldn\'t be matched to a specific book and chapter automatically - the citation text is shown above, but the full passage isn\'t available here yet.',
-                        style: const TextStyle(fontSize: 14, color: Colors.black54),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isBrowseMode
+                                ? 'Choose a book and chapter above to start reading.'
+                                : 'This citation couldn\'t be matched to a specific book and chapter automatically - the citation text is shown above, but the full passage isn\'t available here yet.',
+                            style: const TextStyle(fontSize: 14, color: Colors.black54),
+                          ),
+                          if (_isBrowseMode) _ReadingHistoryBlock(
+                            future: _readingHistoryFuture,
+                            onTapEntry: (h) => setState(() {
+                              _selectedBookCode = h['bookCode'] as String?;
+                              _selectedBookName = h['bookName'] as String?;
+                              _selectedChapter = h['chapter'] as int?;
+                              _loadChapter();
+                            }),
+                            onClear: _clearReadingHistory,
+                          ),
+                        ],
                       ),
                     )
                   : FutureBuilder<Map<String, dynamic>?>(
@@ -471,25 +699,44 @@ class _BibleScreenState extends State<BibleScreen> {
                             children: [
                               Align(alignment: Alignment.centerRight, child: ShareButton(title: headerTitle, body: fullText)),
                               const SizedBox(height: 8),
-                              ...sortedKeys.map((k) {
-                                final verseNum = int.tryParse(k) ?? 0;
-                                final isHighlighted = _parsed?.startVerse != null &&
-                                    verseNum >= _parsed!.startVerse! &&
-                                    verseNum <= (_parsed!.endVerse ?? _parsed!.startVerse!);
-                                return Container(
-                                  color: isHighlighted ? AppColors.brass.withValues(alpha: 0.12) : null,
-                                  padding: const EdgeInsets.symmetric(vertical: 2),
-                                  child: RichText(
-                                    text: TextSpan(
-                                      style: const TextStyle(fontSize: 17, color: Colors.black87, height: 1.6),
-                                      children: [
-                                        TextSpan(text: '$k ', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.brass)),
-                                        TextSpan(text: verses[k]),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }),
+                              FutureBuilder<Map<int, Map<String, dynamic>>>(
+                                future: _verseNotesFuture,
+                                builder: (context, notesSnap) {
+                                  final verseNotes = notesSnap.data ?? {};
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: sortedKeys.map((k) {
+                                      final verseNum = int.tryParse(k) ?? 0;
+                                      final isCitationHighlighted = _parsed?.startVerse != null &&
+                                          verseNum >= _parsed!.startVerse! &&
+                                          verseNum <= (_parsed!.endVerse ?? _parsed!.startVerse!);
+                                      final verseNote = verseNotes[verseNum];
+                                      final personalColor = _highlightColors[verseNote?['highlightColor']];
+                                      final hasNote = (verseNote?['noteText'] as String?)?.isNotEmpty == true;
+                                      return InkWell(
+                                        onLongPress: () => _showVerseActions(verseNum, verses[k] ?? '', verseNote),
+                                        child: Container(
+                                          color: personalColor ?? (isCitationHighlighted ? AppColors.brass.withValues(alpha: 0.12) : null),
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          child: RichText(
+                                            text: TextSpan(
+                                              style: const TextStyle(fontSize: 17, color: Colors.black87, height: 1.6),
+                                              children: [
+                                                TextSpan(text: '$k ', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.brass)),
+                                                TextSpan(text: verses[k]),
+                                                if (hasNote) const WidgetSpan(
+                                                  alignment: PlaceholderAlignment.middle,
+                                                  child: Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.sticky_note_2, size: 14, color: AppColors.brass)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  );
+                                },
+                              ),
                               _CrossReferencesBlock(bookCode: _selectedBookCode!, chapter: _selectedChapter!, manifestBooks: _manifestBooks),
                             ],
                           ),
@@ -551,6 +798,87 @@ class _CrossReferencesBlock extends StatelessWidget {
                   ),
                 );
               }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// "Continue reading" (most recent entry) + "Recently read" list, shown
+/// only on the browse-mode landing area before a book/chapter is
+/// picked. Shows nothing at all when there's no history yet, same
+/// honest-absence pattern as [_CrossReferencesBlock] above.
+class _ReadingHistoryBlock extends StatelessWidget {
+  final Future<List<Map<String, dynamic>>>? future;
+  final void Function(Map<String, dynamic> entry) onTapEntry;
+  final Future<void> Function() onClear;
+  const _ReadingHistoryBlock({required this.future, required this.onTapEntry, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snap) {
+        final history = snap.data ?? [];
+        if (history.isEmpty) return const SizedBox.shrink();
+        final mostRecent = history.first;
+        return Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () => onTapEntry(mostRecent),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: AppColors.brass.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.play_circle_outline, color: AppColors.brass),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Continue reading', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                            Text('${mostRecent['bookName'] ?? ''} ${mostRecent['chapter']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: AppColors.brass),
+                    ],
+                  ),
+                ),
+              ),
+              if (history.length > 1) ...[
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Recently read', style: TextStyle(fontSize: 11, color: Colors.black45, fontWeight: FontWeight.w600)),
+                    TextButton(onPressed: onClear, child: const Text('Clear history', style: TextStyle(fontSize: 12))),
+                  ],
+                ),
+                ...history.skip(1).map((h) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: InkWell(
+                        onTap: () => onTapEntry(h),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.history, size: 15, color: Colors.black45),
+                              const SizedBox(width: 8),
+                              Text('${h['bookName'] ?? ''} ${h['chapter']}', style: const TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )),
+              ] else
+                Align(alignment: Alignment.centerRight, child: TextButton(onPressed: onClear, child: const Text('Clear history', style: TextStyle(fontSize: 12)))),
             ],
           ),
         );

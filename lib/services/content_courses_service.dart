@@ -767,6 +767,161 @@ extension ContentCoursesService on FirestoreService {
     return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
   }
 
+  // ---------- Bible reading history - personal, owner-only. Lets the
+  // app offer "Continue reading" (the most recent entry) and a
+  // "Recently read" list, with a one-tap way to clear it - project
+  // owner's own ask ("be taken to when last they open, have like
+  // history ... that can be cleared"). One doc per book+chapter+
+  // translation, upserted with a fresh timestamp every time it's
+  // opened, so re-reading something just moves it to the top instead
+  // of piling up duplicate rows. ----------
+
+  Future<void> recordBibleReadingHistory({
+    required String translationCode,
+    required String bookCode,
+    required String bookName,
+    required int chapter,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final id = '${translationCode}_${bookCode}_$chapter';
+    await _db.collection('users').doc(uid).collection('bibleReadingHistory').doc(id).set({
+      'translationCode': translationCode,
+      'bookCode': bookCode,
+      'bookName': bookName,
+      'chapter': chapter,
+      'lastReadAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getMyBibleReadingHistory({int limit = 20}) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
+    final snap = await _db.collection('users').doc(uid).collection('bibleReadingHistory')
+        .orderBy('lastReadAt', descending: true).limit(limit).get();
+    return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+  }
+
+  Future<void> clearBibleReadingHistory() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final snap = await _db.collection('users').doc(uid).collection('bibleReadingHistory').get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    await batch.commit();
+  }
+
+  // ---------- Bible search history - personal, owner-only. Shown as
+  // "Recent searches" when the search box is empty; "Clear" removes
+  // all of it. Auto-id docs rather than upserted-by-query-text - this
+  // is a chronological log, not a dedupe list, so repeating a search
+  // is allowed to show up twice. ----------
+
+  Future<void> recordBibleSearch(String translationCode, String query) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || query.trim().isEmpty) return;
+    await _db.collection('users').doc(uid).collection('bibleSearchHistory').add({
+      'translationCode': translationCode,
+      'query': query.trim(),
+      'searchedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getMyBibleSearchHistory({int limit = 15}) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
+    final snap = await _db.collection('users').doc(uid).collection('bibleSearchHistory')
+        .orderBy('searchedAt', descending: true).limit(limit).get();
+    return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+  }
+
+  Future<void> clearBibleSearchHistory() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final snap = await _db.collection('users').doc(uid).collection('bibleSearchHistory').get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    await batch.commit();
+  }
+
+  // ---------- Bible verse highlights + notes - personal, owner-only.
+  // One doc per verse holds both an optional highlight colour and an
+  // optional note, so a verse can be highlighted, noted, both, or
+  // neither - in the "neither" case saveBibleVerseNote deletes the doc
+  // outright rather than leaving an empty one behind. highlightColor
+  // is stored as a plain colour name ('yellow', 'green', 'blue',
+  // 'pink'), not an int, so it reads clearly in the Firestore console
+  // if anyone ever needs to check it by hand. Project owner's own ask:
+  // "highlight, mark, leave a note ... make notes with the bible
+  // verses as they write." ----------
+
+  Future<void> saveBibleVerseNote({
+    required String translationCode,
+    required String bookCode,
+    required String bookName,
+    required int chapter,
+    required int verse,
+    String? highlightColor,
+    String? noteText,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final id = '${translationCode}_${bookCode}_${chapter}_$verse';
+    final cleanColor = (highlightColor == null || highlightColor.isEmpty) ? null : highlightColor;
+    final cleanNote = (noteText == null || noteText.trim().isEmpty) ? null : noteText.trim();
+    if (cleanColor == null && cleanNote == null) {
+      await _db.collection('users').doc(uid).collection('bibleVerseNotes').doc(id).delete();
+      return;
+    }
+    await _db.collection('users').doc(uid).collection('bibleVerseNotes').doc(id).set({
+      'translationCode': translationCode,
+      'bookCode': bookCode,
+      'bookName': bookName,
+      'chapter': chapter,
+      'verse': verse,
+      'highlightColor': cleanColor,
+      'noteText': cleanNote,
+      'savedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Keyed by doc-ID range (same prefix scheme as the doc ID itself),
+  /// not by stored-field `.where()`s - sidesteps needing any new
+  /// composite index entirely, since a document-ID range query is
+  /// always covered by Firestore's automatic indexing.
+  Future<Map<int, Map<String, dynamic>>> getBibleVerseNotesForChapter({
+    required String translationCode,
+    required String bookCode,
+    required int chapter,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return {};
+    final prefix = '${translationCode}_${bookCode}_${chapter}_';
+    final snap = await _db.collection('users').doc(uid).collection('bibleVerseNotes')
+        .where(FieldPath.documentId, isGreaterThanOrEqualTo: prefix)
+        .where(FieldPath.documentId, isLessThan: '$prefix')
+        .get();
+    final result = <int, Map<String, dynamic>>{};
+    for (final d in snap.docs) {
+      final data = d.data();
+      final v = data['verse'];
+      if (v is int) result[v] = data;
+    }
+    return result;
+  }
+
+  Future<List<Map<String, dynamic>>> getMyBibleVerseNotes({int limit = 200}) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
+    final snap = await _db.collection('users').doc(uid).collection('bibleVerseNotes')
+        .orderBy('savedAt', descending: true).limit(limit).get();
+    return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+  }
+
   /// Server-side brute-force scan, honestly - see the Cloud Function's
   /// own comment for why this is fine now and won't scale indefinitely.
   Future<Map<String, dynamic>> searchBibleVerses({required String translationCode, required String query}) async {
