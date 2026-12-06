@@ -118,6 +118,20 @@ service cloud.firestore {
     match /{path=**}/churches/{churchId} {
       allow read: if true;
     }
+    // Added 2026-12-06: this one was missed when the others above were
+    // fixed, and is the real remaining cause of "permission-denied
+    // opening any user's profile, even your own" - getParishesUserAdministers()
+    // runs a collectionGroup('admins') query, and the nested rule at
+    // parishes/{id}/admins/{uid} below (allow read: if true) was wrongly
+    // assumed to already cover it. Per this section's own opening
+    // comment, a nested match never covers a collectionGroup query on
+    // its own - this collection just didn't have its own wildcard rule
+    // yet. Same "allow read: if true" as the nested version, since that
+    // data's already fully public (it's what renders the "verified"
+    // tick on a church page).
+    match /{path=**}/admins/{uid} {
+      allow read: if true;
+    }
 
     match /provinces/{provinceId} {
       allow read: if true;

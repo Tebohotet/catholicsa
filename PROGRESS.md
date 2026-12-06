@@ -595,8 +595,9 @@ by definition, regardless of what its own status says.
   anyone signed in or not (most of this app's real traffic is
   signed-out visitors, and a sign-in requirement would miss exactly the
   errors this exists to catch - a deliberate tradeoff, not an
-  oversight). Not yet tried live - worth breaking something on purpose
-  and confirming it shows up in Super Admin -> Logs.
+  oversight). **Update 2026-12-06: copy/paste now works** (see below) -
+  still worth breaking something on purpose at some point to confirm it
+  shows up here at all.
 
 ## Navigation & Header Consistency
 
@@ -717,9 +718,14 @@ by definition, regardless of what its own status says.
 - Noted, no action needed: the GitHub Action stays off until you've got credit again - confirmed that's the reason, nothing else to fix there.
 
 - 🟡 **Admin Panel now has a real "Share" link, added 2026-12-06** - open any parish's Admin Panel, tap the new share icon next to your profile icon at the top, and "Copy link" gives you a real link you can send to that parish's admin (or to yourself on another device) - it opens straight to that parish (and the right church too, if one was selected). Please test: open the link somewhere else (another tab, or send it to someone) and confirm it lands on the right page. Super Admin's own tool pages (Users, System, Store, etc.) don't have this yet - that's a separate, bigger job, not started.
-- Still waiting on you: **other Bible translations** - I checked the code and the only one ever wired up to sync is Douay-Rheims, so nothing gets added automatically. But I can't see your live data from here, so please check Super Admin → System → Bible → the "Select a translation" dropdown. If Douay-Rheims is the only one listed, there's nothing to remove. If anything else shows up, tell me its name and I'll add a safe way to delete it.
 - **Where to find "Sync Citations from USCCB"**: Account → Super Admin → System → Liturgical Readings, then scroll down - it's the second sync tool on that page (below "Sync Reading Citations"). "Sync Full Bible" is nearby too, under Super Admin → System → Bible.
-- **On checking your logs**: there's already a built-in page for this - Account → Super Admin → Logs - it shows every crash/error the app itself caught, signed in or not. That's the quickest way to check yourself and paste me anything that looks wrong. If you'd rather I pull a bulk dump directly, I can write a small script (same idea as the Mass-schedule seed script) for you to run locally - just say so.
+- 🟡 **This round, 2026-12-06 - your screenshots and questions, one by one:**
+  1. **Bad news first: "I can't click on any user, even myself" in Super Admin → Users - found the real cause.** Tapping a user was actually opening their profile page fine, but it immediately hit a permissions error behind the scenes and showed an error screen instead of the profile - looked like nothing happened. One specific Firestore rule was missing (for checking which parishes a user administers), added now. **Important: this one needs an actual Firestore rules deploy, not just the usual app rebuild** - ask whoever runs your deploy to make sure `firestore.rules` goes out too, not only the app itself. Please retest after that: Super Admin → Users → tap anyone, including yourself.
+  2. **Logs page "I can not copy and paste" - fixed.** There's now a "Copy all to clipboard" button at the top of Super Admin → Logs, plus a small copy icon on each entry - tap it and paste straight into a message to me. You can also now click-and-drag to select the text directly, which didn't work at all before.
+  3. **The three Bible translations you found - I built the cleanup, but can't run it from here.** I can't see or touch your live database directly, so I wrote two small scripts for you to run (same idea as the Mass-schedule one): `node list_bible_translations.js` first (just looks, changes nothing - tells you exactly which one is the real Douay-Rheims and the real ids of the other two), then `node delete_bible_translation.js <id>` once for each of the two you don't want. It shows you what it's about to delete and waits 8 seconds before doing it, so there's time to stop it if something looks wrong.
+  4. **The Hymns tab permission error - I tried hard to reproduce it and couldn't.** Checked the code (looks fine) and tested the live page myself (hymn list, playing a hymn, opening the sheet music PDF) - all worked with no error. My best guess is it was a one-off blip, possibly right when other fixes were being deployed, but I can't be certain since I couldn't make it happen again. If you see it again, the new Copy button in Logs (above) means you can actually grab the real error text and send it to me this time, instead of just a photo.
+  5. **"Sync Citations from USCCB" failing on every date this month - confirmed, same old problem, not a new one.** This is the exact bot-blocking issue already in this file further up ("USCCB citation sync investigated and abandoned") - their server is refusing the request outright, nothing to fix on our side for it.
+  6. Your pasted Alleluia-verse research (Fr. Felix Just's site, USCCB, Universalis) - thank you, but nothing new to do with it right now: the automation built last round already fills in the Alleluia verse and the Psalm Response on its own whenever "Sync Citations from USCCB" runs successfully, using our own free Douay-Rheims text. The only blocker is #5 above.
 
 ## Structural / Code Quality
 
