@@ -70,7 +70,25 @@ class ChurchDetailScreen extends StatefulWidget {
   // already used by the Hymns PDF viewer route for its own url/title.
   static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
     final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
-    context.push(uri.toString());
+    // context.go(), not context.push() - 2026-12-06 bugfix (2nd attempt;
+    // the preload:true fix above wasn't enough on its own - confirmed
+    // live, still crashing after that deployed). This route's
+    // parentNavigatorKey targets the Map tab's own branch Navigator, not
+    // the root one - go_router's push() only knows how to graft a new
+    // match onto whichever branch is CURRENTLY active, so pushing this
+    // route from any tab other than Map (Browse, Account, Events, every
+    // entry point except the Map tab's own "More Info" button) failed
+    // with "GoException: no routes for location" every time, regardless
+    // of whether Map's Navigator existed yet. go() sidesteps this
+    // entirely - it's the exact same mechanism a cold-start/share-link
+    // open already uses (proven working all along), since it rebuilds
+    // the whole route match from the URL instead of trying to graft onto
+    // whatever tab you happened to be on. One real, known trade-off:
+    // tapping "back" on the church page now returns to the Map tab
+    // specifically, not back to whichever tab you actually opened it
+    // from - worth confirming this is an acceptable trade next to a page
+    // that no longer crashes.
+    context.go(uri.toString());
   }
 
   @override
