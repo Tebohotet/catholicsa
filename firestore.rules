@@ -380,6 +380,22 @@ service cloud.firestore {
           allow write: if isSuperAdmin() || isParishAdmin(parishId);
         }
 
+        // Recurring weekly Mass/Communion Service templates (optionally
+        // season-limited) - see mass_schedule_service.dart. Same
+        // public-read/parish-admin-write policy as /services above, since
+        // this is really the same kind of data (what Mass times are at
+        // this church), just the recurring half of it. A real bug this
+        // fixes: every Map-tab load calls getUpcomingServicesWithTemplates
+        // for every church, which reads this subcollection even for a
+        // church with no templates set up yet - with no rule here at
+        // all, that read was denied outright, and one denied church
+        // failed the whole Future.wait, breaking the entire Map tab with
+        // "Missing or insufficient permissions."
+        match /scheduleTemplates/{docId} {
+          allow read: if true;
+          allow write: if isSuperAdmin() || isParishAdmin(parishId);
+        }
+
         match /confessionTimes/{docId} {
           allow read: if true;
           allow write: if isSuperAdmin() || isParishAdmin(parishId);
