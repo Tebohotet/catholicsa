@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:efunda_maps/efunda_maps.dart';
 import 'firebase_options.dart';
 import 'services/log_service.dart';
 import 'app.dart';
@@ -22,6 +23,9 @@ Future<void> main() async {
   // (Firestore, readable from the new Super Admin -> Logs screen).
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Maps (map pictures and church directions) from Geoapify, shared with Ilapha through efunda_maps.
+    // Build with --dart-define=GEOAPIFY_KEY=... ; without it the free OpenStreetMap services are used (development only).
+    GeoMaps.configure(apiKey: const String.fromEnvironment('GEOAPIFY_KEY'), userAgent: 'co.za.catholicsa');
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
     // Web has offline persistence OFF by default (mobile already has it ON

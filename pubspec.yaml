@@ -50,6 +50,9 @@ dependencies:
   geolocator: ^13.0.1
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
+  # Shared maps for all eFundaSA apps (Geoapify): map pictures, roads, place search.
+  efunda_maps:
+    path: C:/eFundaSA/packages/efunda_maps
 
   # UI
   cupertino_icons: ^1.0.8

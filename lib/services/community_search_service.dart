@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:efunda_maps/efunda_maps.dart';
 import '../models/church.dart';
 import '../models/user_preferences.dart';
 import 'firestore_service.dart';
@@ -908,36 +909,15 @@ extension CommunitySearchService on FirestoreService {
   /// request than getRoute() since "can I make it in time" only needs the
   /// numbers, not a line to draw.
   Future<Map<String, double>?> getRouteWithDuration(LatLng from, LatLng to) async {
-    final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=false');
-    try {
-      final response = await http.get(url).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return null;
-      final data = jsonDecode(response.body);
-      final route = data['routes']?[0];
-      if (route == null) return null;
-      return {
-        'durationMinutes': (route['duration'] as num) / 60,
-        'distanceKm': (route['distance'] as num) / 1000,
-      };
-    } catch (_) {
-      return null;
-    }
+    // Geoapify (efunda_maps) when a key is set, otherwise the free OSRM server.
+    final route = await GeoService.route(from, to);
+    if (route == null) return null;
+    return {'durationMinutes': route.minutes, 'distanceKm': route.km};
   }
 
   Future<List<LatLng>?> getRoute(LatLng from, LatLng to) async {
-    final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=full&geometries=geojson');
-    try {
-      final response = await http.get(url).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return null;
-      final data = jsonDecode(response.body);
-      final coords = data['routes']?[0]?['geometry']?['coordinates'] as List<dynamic>?;
-      if (coords == null) return null;
-      return coords.map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())).toList();
-    } catch (_) {
-      return null; // network hiccup or demo server unavailable - caller falls back to straight line
-    }
+    final route = await GeoService.route(from, to);
+    return route?.line; // null on no signal - caller falls back to a straight line
   }
   /// time and leaves contact details, which only this parish's admins can
   /// ever see (enforced in firestore.rules, not just here).

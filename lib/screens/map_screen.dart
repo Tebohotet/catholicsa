@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:efunda_maps/efunda_maps.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
@@ -695,10 +696,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                         onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
                       ),
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'co.za.catholicsa',
-                        ),
+                        const GeoTileLayer(),
+                        const GeoAttribution(),
                         if (_routePoints != null)
                           PolylineLayer(polylines: [
                             Polyline(points: _routePoints!, strokeWidth: 4, color: _stone),

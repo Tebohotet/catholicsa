@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 
+import 'package:efunda_maps/efunda_maps.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
@@ -132,7 +133,8 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
                     mapController: _mapController,
                     options: MapOptions(initialCenter: churchPoint, initialZoom: 14),
                     children: [
-                      TileLayer(urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'co.za.catholicsa'),
+                      const GeoTileLayer(),
+                        const GeoAttribution(),
                       if (_routePoints != null)
                         PolylineLayer(polylines: [
                           Polyline(points: _routePoints!, strokeWidth: 4, color: AppColors.stone),
