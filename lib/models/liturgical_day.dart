@@ -25,6 +25,13 @@ class LiturgicalDay {
     // the actual, confirmed bug: the save always wrote it correctly,
     // but nothing ever read it back from where it was written.
     final vigilReadingsRaw = data['vigilReadings'] as List<dynamic>? ?? [];
+    // Same top-level-sibling pattern as vigilReadings above, for days
+    // with more than one separate Mass (Christmas: Vigil/Night/Dawn/Day),
+    // each with its own full set of readings - added 2026-12-10 once
+    // the USCCB sync found Christmas Day's page was really just a
+    // landing page linking out to 4 separate per-Mass pages, not a
+    // single reading set like every other date.
+    final alternateMassesRaw = data['alternateMasses'] as List<dynamic>? ?? [];
     return LiturgicalDay(
       date: date,
       liturgicalTitle: data['liturgicalTitle'] as String? ?? '',
@@ -36,11 +43,53 @@ class LiturgicalDay {
           ReadingSet.fromMap({
             ...Map<String, dynamic>.from(value),
             'vigilReadings': vigilReadingsRaw,
+            'alternateMasses': alternateMassesRaw,
           }),
         ),
       ),
     );
   }
+}
+
+/// One full reading set for a single Mass on a day that has several
+/// separate Masses, each with its own complete set of readings - unlike
+/// VigilReadingItem (several Old-Testament readings within ONE liturgy,
+/// e.g. the Easter Vigil), this is several SEPARATE liturgies on the
+/// same day, each with its own First/Second Reading, Psalm, Gospel, etc.
+/// Christmas is the clear example: Vigil Mass, Mass during the Night,
+/// Mass at Dawn, and Mass during the Day are four distinct Masses with
+/// four distinct sets of readings, not variations of one liturgy.
+class AlternateMass {
+  final String key; // "vigil" | "night" | "dawn" | "day"
+  final String label; // "Vigil Mass", "Mass during the Night", ...
+  final String? firstReading;
+  final String? psalm;
+  final String? psalmResponse;
+  final String? secondReading;
+  final String? gospelAcclamation;
+  final String? gospel;
+
+  const AlternateMass({
+    required this.key,
+    required this.label,
+    this.firstReading,
+    this.psalm,
+    this.psalmResponse,
+    this.secondReading,
+    this.gospelAcclamation,
+    this.gospel,
+  });
+
+  factory AlternateMass.fromMap(Map<String, dynamic> data) => AlternateMass(
+        key: data['key'] as String? ?? '',
+        label: data['label'] as String? ?? '',
+        firstReading: data['firstReading'] as String?,
+        psalm: data['psalm'] as String?,
+        psalmResponse: data['psalmResponse'] as String?,
+        secondReading: data['secondReading'] as String?,
+        gospelAcclamation: data['gospelAcclamation'] as String?,
+        gospel: data['gospel'] as String?,
+      );
 }
 
 /// One reading+psalm pair for a day that has more than the standard
@@ -102,6 +151,14 @@ class ReadingSet {
   // genuinely needs more readings than firstReading/secondReading
   // cover, sorted by their own order field before display.
   final List<VigilReadingItem> vigilReadings;
+  // Empty on every ordinary day - only populated for a day with several
+  // separate Masses, each with its own full reading set (Christmas:
+  // Vigil/Night/Dawn/Day). firstReading/psalm/gospel/etc. above are
+  // still filled in too, from one of these Masses picked as a sensible
+  // default (see sync_usccb_citations_browser.js), so every existing
+  // screen keeps working unchanged - this list is purely what lets a
+  // picker offer the other Masses as well.
+  final List<AlternateMass> alternateMasses;
 
   ReadingSet({
     required this.firstReading,
@@ -125,6 +182,7 @@ class ReadingSet {
     this.source = 'manual',
     this.hiddenFields = const [],
     this.vigilReadings = const [],
+    this.alternateMasses = const [],
   });
 
   factory ReadingSet.fromMap(Map<String, dynamic> data) => ReadingSet(
@@ -152,5 +210,8 @@ class ReadingSet {
             .map((v) => VigilReadingItem.fromMap(Map<String, dynamic>.from(v)))
             .toList()
           ..sort((a, b) => a.order.compareTo(b.order)),
+        alternateMasses: (data['alternateMasses'] as List<dynamic>? ?? [])
+            .map((v) => AlternateMass.fromMap(Map<String, dynamic>.from(v)))
+            .toList(),
       );
 }

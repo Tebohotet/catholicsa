@@ -33,6 +33,13 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   DateTime _selectedDate = DateTime.now();
   late Future<LiturgicalDay?> _future;
   bool _editMode = false;
+  // Which Mass's readings to show, on a day with several separate
+  // Masses (Christmas: Vigil/Night/Dawn/Day - see AlternateMass in
+  // models/liturgical_day.dart). Null means "show the default Mass
+  // already filled into the normal readings.en.* fields below" - the
+  // picker only switches what's shown in the read-only block right
+  // under it, it never touches the editable fields beneath.
+  String? _selectedMassKey;
 
   // First-run coach-mark targets - see first_run_tips.dart. Same pattern
   // as map_screen.dart's own tour, extended here per the project owner's
@@ -103,6 +110,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
 
   void _load() {
     _future = FirestoreService().getLiturgicalDay(_selectedDate);
+    _selectedMassKey = null;
   }
 
   /// index is null when adding a new item, or the position of an
@@ -400,6 +408,62 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                 style: const TextStyle(fontSize: 11, color: Colors.black45),
                               ),
                             ),
+                          if (en.alternateMasses.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'This day has ${en.alternateMasses.length} separate Masses - tap one to see its own readings:',
+                              style: const TextStyle(fontSize: 11, color: Colors.black45),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: en.alternateMasses.map((mass) {
+                                final selected = _selectedMassKey == mass.key;
+                                return ChoiceChip(
+                                  label: Text(mass.label, style: const TextStyle(fontSize: 12)),
+                                  selected: selected,
+                                  selectedColor: AppColors.brass.withValues(alpha: 0.25),
+                                  onSelected: (_) => setState(() => _selectedMassKey = selected ? null : mass.key),
+                                );
+                              }).toList(),
+                            ),
+                            if (_selectedMassKey != null) ...[
+                              const SizedBox(height: 10),
+                              Builder(builder: (context) {
+                                final mass = en.alternateMasses.firstWhere(
+                                  (m) => m.key == _selectedMassKey,
+                                  orElse: () => en.alternateMasses.first,
+                                );
+                                return Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.brass.withValues(alpha: 0.06),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: AppColors.brass.withValues(alpha: 0.3)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(mass.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.brass)),
+                                      const SizedBox(height: 6),
+                                      if ((mass.firstReading ?? '').isNotEmpty) _ReadingRow(label: 'First Reading', citation: mass.firstReading!),
+                                      if ((mass.psalm ?? '').isNotEmpty) _ReadingRow(label: 'Responsorial Psalm', citation: mass.psalm!),
+                                      if ((mass.psalmResponse ?? '').isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(left: 16, bottom: 8),
+                                          child: Text('℟. ${mass.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
+                                        ),
+                                      if ((mass.secondReading ?? '').isNotEmpty) _ReadingRow(label: 'Second Reading', citation: mass.secondReading!),
+                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _AntiphonBlock(label: 'Gospel Acclamation', text: mass.gospelAcclamation!),
+                                      if ((mass.gospel ?? '').isNotEmpty) _ReadingRow(label: 'Gospel', citation: mass.gospel!),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
                           const SizedBox(height: 8),
                           _SaintFeatureCard(date: _selectedDate, editMode: _editMode),
                           const SizedBox(height: 16),
