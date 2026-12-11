@@ -50,9 +50,14 @@ dependencies:
   geolocator: ^13.0.1
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
-  # Shared maps for all eFundaSA apps (Geoapify): map pictures, roads, place search.
+  # Shared maps for all eFundaSA apps (Geoapify): map pictures, roads, place
+  # search. Loaded from its own public GitHub repo (it holds no keys - those
+  # come from --dart-define at build time), so CI can download it too.
+  # After changing efunda_maps: push it, then run `flutter pub upgrade efunda_maps`.
   efunda_maps:
-    path: C:/eFundaSA/packages/efunda_maps
+    git:
+      url: https://github.com/TebohoTet/efunda_maps.git
+      ref: main
 
   # UI
   cupertino_icons: ^1.0.8

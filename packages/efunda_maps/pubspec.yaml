@@ -1,0 +1,21 @@
+name: efunda_maps
+description: Reusable maps for eFundaSA apps (Ilapha, CatholicSA, ...) - Geoapify tiles, routing, place search and in-app turn-by-turn, with free OpenStreetMap services as a fallback for development.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  http: ^1.2.2
+  geolocator: ^13.0.1
+  wakelock_plus: ^1.2.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

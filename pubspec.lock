@@ -348,9 +348,11 @@ packages:
   efunda_maps:
     dependency: "direct main"
     description:
-      path: "C:/eFundaSA/packages/efunda_maps"
-      relative: false
-    source: path
+      path: "."
+      ref: main
+      resolved-ref: bb0e2308241a55358cc47df76b9e011c8467c0e8
+      url: "https://github.com/TebohoTet/efunda_maps.git"
+    source: git
     version: "1.0.0"
   extension_google_sign_in_as_googleapis_auth:
     dependency: transitive
