@@ -46,6 +46,18 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   // "Open in Maps app" link stays as a fallback for whoever wants full
   // turn-by-turn/live traffic - it's not removed, just no longer the
   // only way to get a real answer to "how long will this take".
+  //
+  // Same-day follow-up: "Will it be able to tell to turn left?" - not
+  // from this popup alone (it only ever showed an overview line + a
+  // static route). Added a "Navigate" button that opens efunda_maps'
+  // TurnByTurnScreen - the exact live-GPS, "Turn left onto Main Road"
+  // screen already built and working for Ilapha's drivers, reused here
+  // as-is rather than building a second one. Honest limit carried over
+  // from TurnByTurnScreen itself: it always routes by driving (it
+  // doesn't yet take a GeoTravelMode) - the Drive/Walk/Cycle switcher
+  // above only governs this dialog's own overview line and map, not
+  // the live navigation screen, until TurnByTurnScreen is taught modes
+  // too (a separate, small efunda_maps change, not done here).
   @override
   void initState() {
     super.initState();
@@ -147,6 +159,23 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
+  // Opens the same live, turn-by-turn screen Ilapha's drivers already use -
+  // closes this popup first (captures the Navigator before popping, since
+  // the dialog's own context goes away the moment it's popped) and pushes
+  // TurnByTurnScreen on top of whatever's underneath (the church page).
+  void _startNavigation() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(
+      builder: (_) => TurnByTurnScreen(
+        to: LatLng(widget.church.geopoint.latitude, widget.church.geopoint.longitude),
+        toName: widget.church.name,
+        purpose: 'Visit',
+        color: AppColors.stone,
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final churchPoint = LatLng(widget.church.geopoint.latitude, widget.church.geopoint.longitude);
@@ -246,6 +275,18 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
                       ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.my_location, size: 17),
                   label: Text(_locating ? 'Finding your location…' : (_userPosition != null ? 'Route shown above - tap to refresh' : 'Show route here in the app')),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
+                  onPressed: _startNavigation,
+                  icon: const Icon(Icons.navigation, size: 17),
+                  label: const Text('Navigate - turn-by-turn, stays in the app'),
                 ),
               ),
             ),
