@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:efunda_maps/efunda_maps.dart';
 import '../models/church.dart';
@@ -898,23 +900,33 @@ extension CommunitySearchService on FirestoreService {
     return churches;
   }
 
-  /// Real, road-following route between two points via OSRM's free public
-  /// routing server - no API key, no cost. Not meant for heavy production
-  /// traffic (it's a shared demo instance with no uptime guarantee); worth
-  /// swapping to a paid provider (Google/Mapbox Directions) once this app
-  /// has real usage at scale.
+  /// Real, road-following route between two points via Geoapify (when an API
+  /// key is configured) or OSRM's free public routing server otherwise - see
+  /// efunda_maps' own GeoService for which one and why, and which travel
+  /// modes each one actually supports. `mode` is drive by default so every
+  /// existing call site keeps behaving exactly as before.
+  ///
+  /// Returns the full route - line to draw, distance and time together - in
+  /// one network call, so a caller that needs more than one of those (the
+  /// "Get Directions" popup, which shows both the line and "X km • Y min")
+  /// doesn't have to fetch the same route twice.
+  Future<GeoRoute?> getRouteDetails(LatLng from, LatLng to, {GeoTravelMode mode = GeoTravelMode.drive}) {
+    return GeoService.route(from, to, mode: mode);
+  }
+
   /// Just duration + distance, not the full route geometry - lighter
   /// request than getRoute() since "can I make it in time" only needs the
-  /// numbers, not a line to draw.
-  Future<Map<String, double>?> getRouteWithDuration(LatLng from, LatLng to) async {
+  /// numbers, not a line to draw. Prefer getRouteDetails() above when a
+  /// caller will also want the line, to avoid fetching the route twice.
+  Future<Map<String, double>?> getRouteWithDuration(LatLng from, LatLng to, {GeoTravelMode mode = GeoTravelMode.drive}) async {
     // Geoapify (efunda_maps) when a key is set, otherwise the free OSRM server.
-    final route = await GeoService.route(from, to);
+    final route = await GeoService.route(from, to, mode: mode);
     if (route == null) return null;
     return {'durationMinutes': route.minutes, 'distanceKm': route.km};
   }
 
-  Future<List<LatLng>?> getRoute(LatLng from, LatLng to) async {
-    final route = await GeoService.route(from, to);
+  Future<List<LatLng>?> getRoute(LatLng from, LatLng to, {GeoTravelMode mode = GeoTravelMode.drive}) async {
+    final route = await GeoService.route(from, to, mode: mode);
     return route?.line; // null on no signal - caller falls back to a straight line
   }
   /// time and leaves contact details, which only this parish's admins can

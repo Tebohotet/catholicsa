@@ -20,7 +20,8 @@ class MapPopupDialog extends StatefulWidget {
 class _MapPopupDialogState extends State<MapPopupDialog> {
   final _mapController = MapController();
   Position? _userPosition;
-  List<LatLng>? _routePoints;
+  GeoRoute? _route;
+  GeoTravelMode _mode = GeoTravelMode.drive;
   bool _locating = false;
   bool _routeUnavailable = false;
 
@@ -36,6 +37,15 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   // default, not an extra step; the external map is still one tap away
   // below, for whoever genuinely wants full turn-by-turn/live traffic,
   // just no longer the only obvious option.
+  //
+  // Follow-up ask (2026-12-11): "I need to drive, walk, cycle there, not
+  // to depend on another app... time and all the details." Added the
+  // drive/walk/cycle switcher below and now show real road distance +
+  // travel time per mode (not just the straight-line distance this
+  // dialog used to show), via efunda_maps' GeoTravelMode. The external
+  // "Open in Maps app" link stays as a fallback for whoever wants full
+  // turn-by-turn/live traffic - it's not removed, just no longer the
+  // only way to get a real answer to "how long will this take".
   @override
   void initState() {
     super.initState();
@@ -49,6 +59,21 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
           widget.church.geopoint.latitude, widget.church.geopoint.longitude,
         ) /
         1000;
+  }
+
+  String get _modeLabel => switch (_mode) {
+        GeoTravelMode.drive => 'drive',
+        GeoTravelMode.walk => 'walk',
+        GeoTravelMode.cycle => 'cycle',
+      };
+
+  // Real road distance + time for the selected mode, once we have a route.
+  // Falls back to the straight-line text below while this is null.
+  String? get _routeSummary {
+    if (_route == null) return null;
+    final mins = _route!.minutes.round();
+    final timeText = mins < 60 ? '$mins min' : '${(mins / 60).floor()} h ${mins % 60} min';
+    return '${_route!.km.toStringAsFixed(1)} km • $timeText to $_modeLabel';
   }
 
   Future<void> _useMyLocation() async {
@@ -69,13 +94,37 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
           bounds: LatLngBounds.fromPoints([churchPoint, userPoint]),
           padding: const EdgeInsets.all(40),
         ));
-        // Fetch the actual road-following route, not just a straight line.
-        final route = await FirestoreService().getRoute(userPoint, churchPoint);
-        if (mounted) setState(() => route == null ? _routeUnavailable = true : _routePoints = route);
+        // Fetch the actual road-following route (line + distance + time
+        // together), not just a straight line.
+        await _fetchRoute();
       }
     } finally {
       if (mounted) setState(() => _locating = false);
     }
+  }
+
+  // Re-fetches just the route for the current mode - no location lookup or
+  // camera move - so switching drive/walk/cycle, or tapping refresh, stays
+  // quick once we already know where the user is.
+  Future<void> _fetchRoute() async {
+    if (_userPosition == null) return;
+    final churchPoint = LatLng(widget.church.geopoint.latitude, widget.church.geopoint.longitude);
+    final userPoint = LatLng(_userPosition!.latitude, _userPosition!.longitude);
+    final route = await FirestoreService().getRouteDetails(userPoint, churchPoint, mode: _mode);
+    if (!mounted) return;
+    setState(() {
+      _route = route;
+      _routeUnavailable = route == null;
+    });
+  }
+
+  Future<void> _onModeChanged(GeoTravelMode mode) async {
+    if (mode == _mode || _locating) return;
+    setState(() => _mode = mode);
+    if (_userPosition == null) return;
+    setState(() => _locating = true);
+    await _fetchRoute();
+    if (mounted) setState(() => _locating = false);
   }
 
   void _zoomIn() {
@@ -89,7 +138,12 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   }
 
   Future<void> _openDirections() async {
-    final url = 'https://www.google.com/maps/dir/?api=1&destination=${widget.church.geopoint.latitude},${widget.church.geopoint.longitude}';
+    final travelmode = switch (_mode) {
+      GeoTravelMode.drive => 'driving',
+      GeoTravelMode.walk => 'walking',
+      GeoTravelMode.cycle => 'bicycling',
+    };
+    final url = 'https://www.google.com/maps/dir/?api=1&destination=${widget.church.geopoint.latitude},${widget.church.geopoint.longitude}&travelmode=$travelmode';
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
@@ -117,12 +171,30 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
               Padding(
                 padding: const EdgeInsets.only(left: 16, bottom: 6),
                 child: Text(
-                  _routePoints != null
-                      ? '${_distanceKm!.toStringAsFixed(1)} km straight-line — route shown on map'
-                      : _routeUnavailable
+                  _routeSummary ??
+                      (_routeUnavailable
                           ? '${_distanceKm!.toStringAsFixed(1)} km from your location (straight-line — route unavailable right now)'
-                          : '${_distanceKm!.toStringAsFixed(1)} km from your location',
+                          : '${_distanceKm!.toStringAsFixed(1)} km from your location'),
                   style: const TextStyle(fontSize: 12, color: AppColors.brass, fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (_userPosition != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SegmentedButton<GeoTravelMode>(
+                  segments: const [
+                    ButtonSegment(value: GeoTravelMode.drive, icon: Icon(Icons.directions_car, size: 16), label: Text('Drive')),
+                    ButtonSegment(value: GeoTravelMode.walk, icon: Icon(Icons.directions_walk, size: 16), label: Text('Walk')),
+                    ButtonSegment(value: GeoTravelMode.cycle, icon: Icon(Icons.directions_bike, size: 16), label: Text('Cycle')),
+                  ],
+                  selected: {_mode},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (sel) => _onModeChanged(sel.first),
+                  style: SegmentedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    selectedBackgroundColor: AppColors.stone,
+                    selectedForegroundColor: Colors.white,
+                  ),
                 ),
               ),
             SizedBox(
@@ -135,9 +207,9 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
                     children: [
                       const GeoTileLayer(),
                         const GeoAttribution(),
-                      if (_routePoints != null)
+                      if (_route != null)
                         PolylineLayer(polylines: [
-                          Polyline(points: _routePoints!, strokeWidth: 4, color: AppColors.stone),
+                          Polyline(points: _route!.line, strokeWidth: 4, color: AppColors.stone),
                         ]),
                       MarkerLayer(markers: [
                         Marker(point: churchPoint, width: 36, height: 36, child: const Icon(Icons.location_on, color: AppColors.brass, size: 36)),
@@ -209,4 +281,3 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
     );
   }
 }
-
