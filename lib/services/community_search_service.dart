@@ -908,8 +908,40 @@ extension CommunitySearchService on FirestoreService {
   /// one network call, so a caller that needs more than one of those (the
   /// "Get Directions" popup, which shows both the line and "X km • Y min")
   /// doesn't have to fetch the same route twice.
-  Future<GeoRoute?> getRouteDetails(LatLng from, LatLng to, {GeoTravelMode mode = GeoTravelMode.drive}) {
-    return GeoService.route(from, to, mode: mode);
+  ///
+  /// **Found from a real on-device test, 2026-12-12**: this project's live
+  /// build has no Geoapify key configured at all (`deploy.yml` never passes
+  /// `--dart-define=GEOAPIFY_KEY=...`), so every request - whatever `mode`
+  /// asks for - actually goes to OSRM's free public demo server. That demo
+  /// only has real routing data for driving; the project owner's own
+  /// screenshots showed Drive/Walk/Cycle all reporting the identical "18
+  /// min" for the same church - the demo server was silently returning the
+  /// driving route for walking/cycling too, mislabeled, rather than an
+  /// honest error. Rather than show a confidently wrong number, walk/cycle
+  /// fall back here to a straight-line-distance + typical-speed ESTIMATE
+  /// (see `_estimatedRoute` below), flagged `isEstimate: true` so the UI can
+  /// say so instead of passing it off as a real routed answer. Driving is
+  /// unaffected (OSRM's demo genuinely supports it), and any mode becomes a
+  /// real routed answer the moment a real Geoapify key is configured.
+  Future<({GeoRoute route, bool isEstimate})?> getRouteDetails(LatLng from, LatLng to, {GeoTravelMode mode = GeoTravelMode.drive}) async {
+    if (mode != GeoTravelMode.drive && !GeoMaps.hasKey) {
+      return (route: _estimatedRoute(from, to, mode), isEstimate: true);
+    }
+    final route = await GeoService.route(from, to, mode: mode);
+    return route == null ? null : (route: route, isEstimate: false);
+  }
+
+  /// A rough, honestly-labelled walking/cycling estimate for when there's no
+  /// real router available for that mode (see getRouteDetails above) -
+  /// straight-line distance with a mild detour allowance for real roads/
+  /// paths never being perfectly straight, divided by a typical speed for
+  /// the mode. No line to draw (empty list) - a straight line on the map
+  /// would look like a real, and likely wrong, path, not an estimate.
+  GeoRoute _estimatedRoute(LatLng from, LatLng to, GeoTravelMode mode) {
+    final straightKm = GeoService.metresBetween(from, to) / 1000;
+    final estimatedKm = straightKm * 1.3;
+    final speedKmh = mode == GeoTravelMode.walk ? 5.0 : 15.0; // typical walking / cycling pace
+    return GeoRoute(const [], estimatedKm, estimatedKm / speedKmh * 60, const []);
   }
 
   /// Just duration + distance, not the full route geometry - lighter

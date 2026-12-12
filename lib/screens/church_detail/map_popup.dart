@@ -21,6 +21,7 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   final _mapController = MapController();
   Position? _userPosition;
   GeoRoute? _route;
+  bool _routeIsEstimate = false;
   GeoTravelMode _mode = GeoTravelMode.drive;
   bool _locating = false;
   bool _routeUnavailable = false;
@@ -58,6 +59,19 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   // above only governs this dialog's own overview line and map, not
   // the live navigation screen, until TurnByTurnScreen is taught modes
   // too (a separate, small efunda_maps change, not done here).
+  //
+  // Bad-news-first follow-up, project owner's own screenshots, same day:
+  // "Why is the time the same even for walking?" Found the real cause -
+  // this project has no Geoapify key configured in its live build, so
+  // every request actually goes through OSRM's free demo server, which
+  // genuinely only routes driving; asked for walking/cycling, it was
+  // silently returning the SAME driving route mislabeled, not an error.
+  // `getRouteDetails` now catches this itself (see its own doc comment in
+  // community_search_service.dart) and returns an honestly-labelled
+  // straight-line + typical-speed ESTIMATE for walk/cycle instead - this
+  // dialog shows "(estimated)" next to the time for those, and skips
+  // drawing a route line for them (a straight line on the map would look
+  // like a real, likely-wrong, path). Driving is unaffected.
   @override
   void initState() {
     super.initState();
@@ -80,12 +94,16 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
       };
 
   // Real road distance + time for the selected mode, once we have a route.
-  // Falls back to the straight-line text below while this is null.
+  // Falls back to the straight-line text below while this is null. Marked
+  // "(estimated)" when it's a straight-line + typical-speed guess, not a
+  // real routed answer - see the class doc comment above for why that
+  // happens (no Geoapify key configured, so walk/cycle have no real router).
   String? get _routeSummary {
     if (_route == null) return null;
     final mins = _route!.minutes.round();
     final timeText = mins < 60 ? '$mins min' : '${(mins / 60).floor()} h ${mins % 60} min';
-    return '${_route!.km.toStringAsFixed(1)} km • $timeText to $_modeLabel';
+    final estimateNote = _routeIsEstimate ? ' (estimated)' : '';
+    return '${_route!.km.toStringAsFixed(1)} km • $timeText to $_modeLabel$estimateNote';
   }
 
   Future<void> _useMyLocation() async {
@@ -122,11 +140,12 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
     if (_userPosition == null) return;
     final churchPoint = LatLng(widget.church.geopoint.latitude, widget.church.geopoint.longitude);
     final userPoint = LatLng(_userPosition!.latitude, _userPosition!.longitude);
-    final route = await FirestoreService().getRouteDetails(userPoint, churchPoint, mode: _mode);
+    final result = await FirestoreService().getRouteDetails(userPoint, churchPoint, mode: _mode);
     if (!mounted) return;
     setState(() {
-      _route = route;
-      _routeUnavailable = route == null;
+      _route = result?.route;
+      _routeIsEstimate = result?.isEstimate ?? false;
+      _routeUnavailable = result == null;
     });
   }
 
@@ -236,7 +255,7 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
                     children: [
                       const GeoTileLayer(),
                         const GeoAttribution(),
-                      if (_route != null)
+                      if (_route != null && !_routeIsEstimate)
                         PolylineLayer(polylines: [
                           Polyline(points: _route!.line, strokeWidth: 4, color: AppColors.stone),
                         ]),

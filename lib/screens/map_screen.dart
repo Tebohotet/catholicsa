@@ -485,26 +485,16 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // a user location and a church pin (_refreshRoute, called from
   // _selectChurch/_useMyLocation above) - "Get Directions" used to skip
   // straight past all of that and launch Google/Apple Maps externally
-  // instead. Now it just asks for location if that hasn't happened yet
-  // (the exact same prompt "Use my location" already shows), or, if it
-  // has, zooms the existing map to frame both points - the route itself
-  // is already drawn on screen either way, no need to ever leave the app.
-  Future<void> _showRouteFor(Church c) async {
-    if (_userPosition == null) {
-      await _useMyLocation();
-      return;
-    }
-    final points = [
-      LatLng(_userPosition!.latitude, _userPosition!.longitude),
-      LatLng(c.geopoint.latitude, c.geopoint.longitude),
-    ];
-    final bounds = LatLngBounds.fromPoints(points);
-    if (bounds.north == bounds.south && bounds.east == bounds.west) {
-      _mapController.move(points.first, 14);
-    } else {
-      _mapController.fitCamera(CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(48)));
-    }
-  }
+  // instead. Replaced the old zoom-only `_showRouteFor` (project owner's
+  // report, 2026-12-12: "the buttons are not showing the same results" -
+  // this screen's own church list already opens MapPopupDialog for its
+  // "Get Directions" button, same as church_detail_screen.dart, but this
+  // top card's button was still its own separate, older zoom-the-map-only
+  // behaviour, with none of MapPopupDialog's distance/time/Drive-Walk-
+  // Cycle/Navigate - two different-looking, different-behaving "Get
+  // Directions" buttons on the very same screen). Now both buttons on
+  // this screen open the exact same dialog.
+  void _showRouteFor(Church c) => showDialog(context: context, builder: (_) => MapPopupDialog(church: c));
 
   @override
   Widget build(BuildContext context) {
