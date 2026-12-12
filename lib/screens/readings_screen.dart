@@ -939,11 +939,35 @@ class _InlineScripture extends StatelessWidget {
     return specs;
   }
 
+  /// Lectionary citations for these seven books use the modern
+  /// Hebrew/Greek-based numbering (the same NABRE numbering USCCB
+  /// publishes); the synced Douay-Rheims text for them follows the
+  /// older Vulgate numbering instead, and - unlike the Book of Psalms,
+  /// which has [PsalmNumbering] to bridge exactly this gap - nothing
+  /// here maps one to the other. Confirmed as a real, live mismatch on
+  /// 2026-12-12 (Feast of Our Lady of Guadalupe): the citation "Judith
+  /// 13:18bcde, 19" is correct for that day, but Douay-Rheims chapter
+  /// 13 has 31 verses against NABRE's 20, with a growing offset (NABRE
+  /// ~18-19 lines up with Douay-Rheims ~23-25, not 18-19) - so the old
+  /// code was showing Douay-Rheims' own verse 19 ("...the head of
+  /// Holofernes..."), which has nothing to do with the cited passage.
+  /// Rather than guess a book-by-book offset without the same kind of
+  /// verification [PsalmNumbering] had, this list skips the inline
+  /// preview entirely for every book flagged `deuterocanonical` in the
+  /// manifest (Tobit, Judith, 1-2 Maccabees, Wisdom, Sirach, Baruch) -
+  /// those are exactly the books whose Vulgate and Greek/Hebrew source
+  /// texts are known to be numbered differently. The citation text
+  /// above still shows and the tap-through to the Bible screen still
+  /// works either way; only the (potentially wrong) inline snippet is
+  /// held back until each of these is checked and mapped properly.
+  static const Set<String> _unreliableVerseNumbering = {'tob', 'jdt', '1ma', '2ma', 'wis', 'sir', 'bar'};
+
   @override
   Widget build(BuildContext context) {
     if (!BibleCitationParser.booksLoaded) return const SizedBox.shrink();
     final parsed = BibleCitationParser.parse(citation);
     if (parsed == null) return const SizedBox.shrink();
+    if (_unreliableVerseNumbering.contains(parsed.bookCode)) return const SizedBox.shrink();
     final specs = _resolveFetchPlan(parsed.bookCode, _parseChapterSpecs(citation));
     if (specs.isEmpty) return const SizedBox.shrink();
 
