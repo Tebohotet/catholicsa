@@ -10,6 +10,17 @@ name: Build and Deploy
 # The web build is told which one it is via --dart-define=APP_ENV (see
 # lib/config/app_environment.dart), so the staging site talks only to the
 # dev project's Firestore/Auth/Storage - no shared data with production.
+#
+# GEOAPIFY_KEY (added 2026-12-12): lib/main.dart already reads this via
+# --dart-define, so once the secret below exists in this repo's GitHub
+# settings (Settings -> Secrets and variables -> Actions -> New repository
+# secret, name GEOAPIFY_KEY, value a free Geoapify API key), real routing
+# kicks in automatically on the next deploy - no other code change needed.
+# Until that secret is created, ${{ secrets.GEOAPIFY_KEY }} is just empty,
+# --dart-define=GEOAPIFY_KEY="" is the same as not passing it at all, and
+# the app keeps working exactly as it does today (free OSRM demo server,
+# with the "(estimated)" fallback for walk/cycle times). Nothing breaks
+# either way; this just wires the pipe through in advance.
 on:
   push:
     branches: [main, develop]
@@ -48,11 +59,13 @@ jobs:
           fi
 
       - name: Build web
+        env:
+          GEOAPIFY_KEY: ${{ secrets.GEOAPIFY_KEY }}
         run: |
           if [ "${{ github.ref }}" = "refs/heads/develop" ] && [ "${{ github.event_name }}" = "push" ]; then
-            flutter build web --release --dart-define=APP_ENV=staging
+            flutter build web --release --dart-define=APP_ENV=staging --dart-define=GEOAPIFY_KEY="$GEOAPIFY_KEY"
           else
-            flutter build web --release
+            flutter build web --release --dart-define=GEOAPIFY_KEY="$GEOAPIFY_KEY"
           fi
 
       - name: Upload web build artifact
