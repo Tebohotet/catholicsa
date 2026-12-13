@@ -1,16 +1,68 @@
+/// Parses the numeric "verse groups" portion of a citation already known
+/// to be within a SINGLE chapter (everything after the "chapter:" prefix,
+/// e.g. "2-7, 15-17a" or "1 and 9, 10-11, 12-13ab") into a flat list of
+/// individual verse numbers, in citation order (not deduplicated or
+/// sorted - nothing here needs either, and sorting would lose the
+/// original order if a future caller ever wanted it).
+///
+/// Shared by [BibleCitationParser.parse] (below, for highlighting a full
+/// chapter's worth of verses) and readings_screen.dart's own inline-
+/// scripture preview, which used to carry an independent copy of this
+/// exact logic. Consolidated here 2026-12-13 after the same two gaps -
+/// the comma-only split missing the word "and" ("1 and 9"), and a
+/// trailing-letter regex that only allowed ONE letter, missing Vulgate-
+/// style multi-letter sub-verse markers ("12-13ab", "18bcde") - were
+/// found and fixed independently in two different places this same week
+/// (readings_screen.dart's Psalm 145 fix, then this file's own Isaiah 45
+/// fix), which is exactly the kind of drift a single shared function
+/// prevents going forward.
+List<int> parseVerseGroups(String versesText) {
+  final verseNumbers = <int>[];
+  for (final raw in versesText.split(',')) {
+    for (final part in raw.split(RegExp(r'\s+and\s+', caseSensitive: false))) {
+      final seg = part.trim();
+      if (seg.isEmpty) continue;
+      final rangeMatch = RegExp(r'^(\d+)[a-zA-Z]*\s*[-—–]\s*(\d+)[a-zA-Z]*$').firstMatch(seg);
+      if (rangeMatch != null) {
+        final from = int.tryParse(rangeMatch.group(1)!);
+        final to = int.tryParse(rangeMatch.group(2)!);
+        if (from != null && to != null) {
+          for (var v = from; v <= to; v++) {
+            verseNumbers.add(v);
+          }
+        }
+        continue;
+      }
+      final singleMatch = RegExp(r'^(\d+)[a-zA-Z]*$').firstMatch(seg);
+      if (singleMatch != null) {
+        final v = int.tryParse(singleMatch.group(1)!);
+        if (v != null) verseNumbers.add(v);
+      }
+    }
+  }
+  return verseNumbers;
+}
+
 /// Parses a reading citation like "Genesis 1:1-5" or "1 Corinthians 9:16-19,
-/// 22-23" into a book code, chapter, and verse range. Book/chapter
-/// navigation is reliable; for a multi-range citation (the second
-/// example), only the first range is used as the highlighted anchor -
-/// an honest simplification, not a full range-set parser, since the
-/// actual reading screen shows the citation text itself regardless.
+/// 22-23" into a book code, chapter, and every verse the citation actually
+/// covers within that chapter. Book/chapter navigation is reliable; a
+/// genuinely cross-chapter citation ("Isaiah 52:13-53:12") is still not
+/// supported here at all (never was) - readings_screen.dart's own inline-
+/// preview parser is the one place in this app that handles that shape.
 class ParsedCitation {
   final String bookCode;
   final String bookName;
   final int chapter;
-  final int? startVerse;
-  final int? endVerse;
-  const ParsedCitation({required this.bookCode, required this.bookName, required this.chapter, this.startVerse, this.endVerse});
+  // Every verse number the citation covers within [chapter], in citation
+  // order - e.g. "2-7, 15-17a" on Numbers 24 produces
+  // [2, 3, 4, 5, 6, 7, 15, 16, 17]. Widened 2026-12-13 from a single
+  // startVerse/endVerse pair (which only ever covered the FIRST
+  // comma-separated group) - project owner's own screenshot, "Numbers
+  // 24:2-7, 15-17a" opened to its full chapter only highlighted 2-7, not
+  // 15-17 - after he confirmed he wanted the fuller fix built rather than
+  // left as the documented, deliberate simplification it had been.
+  final List<int> highlightVerses;
+  const ParsedCitation({required this.bookCode, required this.bookName, required this.chapter, this.highlightVerses = const []});
 }
 
 class BibleCitationParser {
@@ -59,33 +111,23 @@ class BibleCitationParser {
     // citation string.
     final citation = rawCitation.split('|').first.trim();
 
-    // "Genesis 1:1-5" -> book name group, chapter:verse group
-    final match = RegExp(r'^(.+?)\s+(\d+):(\d+)').firstMatch(citation);
+    // "Genesis 1:1-5" -> book name group, chapter group, everything else
+    // (the full verses text, handed to parseVerseGroups below - used to
+    // stop at the FIRST verse number only, which is why this parser only
+    // ever highlighted one verse or one range before 2026-12-13).
+    final match = RegExp(r'^(.+?)\s+(\d+):(.+)$').firstMatch(citation);
     if (match == null) return null;
 
     var rawName = match.group(1)!.trim().toLowerCase();
     rawName = _nameAliases[rawName] ?? rawName;
     final chapter = int.tryParse(match.group(2)!);
-    final startVerse = int.tryParse(match.group(3)!);
     if (chapter == null) return null;
 
-    // Optional end verse from the first range only, e.g. "16-19" in
-    // "9:16-19, 22-23" - deliberately not parsing the comma-separated
-    // second range.
-    //
-    // Real bug found and fixed 2026-12-13, from the project owner's own
-    // screenshot of "Isaiah 45:6c-8, 18, 21c-25": only verse 6 lit up as
-    // highlighted when the full chapter was opened, not 6-8 as intended.
-    // Cause: this regex required the end-verse dash to sit directly after
-    // the start-verse digits ("6-8"), so a start verse with its own
-    // trailing sub-verse letter ("6c-8" - same Vulgate-style lettering as
-    // Judith's "18bcde", handled elsewhere in this app) failed the whole
-    // match and silently fell back to a single highlighted verse instead
-    // of a range. Widened to tolerate letters (and an em/en dash) the same
-    // way readings_screen.dart's own verse parser already does.
-    int? endVerse;
-    final rangeMatch = RegExp(r'^\d+:(\d+)[a-zA-Z]*\s*[-—–]\s*(\d+)[a-zA-Z]*').firstMatch(citation.substring(match.group(1)!.length).trim());
-    if (rangeMatch != null) endVerse = int.tryParse(rangeMatch.group(2)!);
+    // Only the first semicolon-separated group is used, same long-
+    // standing single-chapter scope as before - a genuinely cross-
+    // chapter citation was never supported here and still isn't.
+    final versesText = match.group(3)!.split(';').first.trim();
+    final highlightVerses = parseVerseGroups(versesText);
 
     Map<String, dynamic>? book;
     for (final b in books) {
@@ -101,8 +143,7 @@ class BibleCitationParser {
       bookCode: book['code'] as String,
       bookName: book['name'] as String,
       chapter: chapter,
-      startVerse: startVerse,
-      endVerse: endVerse,
+      highlightVerses: highlightVerses,
     );
   }
 }

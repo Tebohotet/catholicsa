@@ -71,18 +71,33 @@ class _BibleScreenState extends State<BibleScreen> {
   /// citation.
   static ParsedCitation? _applyPsalmNumbering(ParsedCitation? parsed) {
     if (parsed == null || parsed.bookCode != 'psa') return parsed;
-    final mappedStart = parsed.startVerse != null
-        ? PsalmNumbering.hebrewToDouayRheims(parsed.chapter, parsed.startVerse!)
-        : null;
-    final mappedEnd = parsed.endVerse != null
-        ? PsalmNumbering.hebrewToDouayRheims(parsed.chapter, parsed.endVerse!)
-        : null;
+    if (parsed.highlightVerses.isEmpty) {
+      return ParsedCitation(
+        bookCode: parsed.bookCode,
+        bookName: parsed.bookName,
+        chapter: PsalmNumbering.hebrewToDouayRheimsChapter(parsed.chapter),
+      );
+    }
+    // Widened 2026-12-13 alongside ParsedCitation's own move from a single
+    // start/end pair to a full verse list (see that class's own comment).
+    // Each cited verse is still mapped individually here, same reasoning
+    // as before - one Hebrew psalm can land in two different Douay-Rheims
+    // chapters (Hebrew 116:1-9 is Douay-Rheims 114, 116:10-19 is 115),
+    // same as readings_screen.dart's own inline-scripture widget already
+    // handles. This screen only ever shows one chapter at a time, so the
+    // resolved chapter is wherever the FIRST cited verse actually lands;
+    // a later verse that maps to a DIFFERENT chapter (only possible for
+    // Psalm 116/147's own split) can't be highlighted on this page at
+    // all and is dropped here rather than highlighting the wrong
+    // chapter's verse number by mistake.
+    final mapped = parsed.highlightVerses.map((v) => PsalmNumbering.hebrewToDouayRheims(parsed.chapter, v)).toList();
+    final resolvedChapter = mapped.first.chapter;
+    final verses = mapped.where((m) => m.chapter == resolvedChapter).map((m) => m.verse).toList();
     return ParsedCitation(
       bookCode: parsed.bookCode,
       bookName: parsed.bookName,
-      chapter: mappedStart?.chapter ?? PsalmNumbering.hebrewToDouayRheimsChapter(parsed.chapter),
-      startVerse: mappedStart?.verse,
-      endVerse: mappedEnd?.verse,
+      chapter: resolvedChapter,
+      highlightVerses: verses,
     );
   }
 
@@ -759,9 +774,15 @@ class _BibleScreenState extends State<BibleScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: sortedKeys.map((k) {
                                       final verseNum = int.tryParse(k) ?? 0;
-                                      final isCitationHighlighted = _parsed?.startVerse != null &&
-                                          verseNum >= _parsed!.startVerse! &&
-                                          verseNum <= (_parsed!.endVerse ?? _parsed!.startVerse!);
+                                      // Widened 2026-12-13 from a single
+                                      // start/end range to every verse the
+                                      // citation actually covers - project
+                                      // owner's own ask, after his own
+                                      // screenshot of "Numbers 24:2-7,
+                                      // 15-17a" only highlighting 2-7, not
+                                      // 15-17 (see ParsedCitation's own
+                                      // comment in bible_citation_parser.dart).
+                                      final isCitationHighlighted = _parsed?.highlightVerses.contains(verseNum) ?? false;
                                       final verseNote = verseNotes[verseNum];
                                       final personalColor = _highlightColors[verseNote?['highlightColor']];
                                       final hasNote = (verseNote?['noteText'] as String?)?.isNotEmpty == true;
