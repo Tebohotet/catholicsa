@@ -892,7 +892,7 @@ class _InlineScripture extends StatelessWidget {
       // Cross-chapter range: "52:13-53:12" or "18:1-19:42" - two
       // chapter:verse points joined by a dash (an em-dash from the
       // source text normalizes to a plain hyphen here).
-      final crossChapter = RegExp(r'^(\d+):(\d+)[a-zA-Z]?\s*[-\u2014\u2013]\s*(\d+):(\d+)[a-zA-Z]?$').firstMatch(g);
+      final crossChapter = RegExp(r'^(\d+):(\d+)[a-zA-Z]*\s*[-\u2014\u2013]\s*(\d+):(\d+)[a-zA-Z]*$').firstMatch(g);
       if (crossChapter != null) {
         final fromChapter = int.parse(crossChapter.group(1)!);
         final fromVerse = int.parse(crossChapter.group(2)!);
@@ -911,27 +911,52 @@ class _InlineScripture extends StatelessWidget {
       }
       // Ordinary single-chapter group: "4:14-16" or "9:9a, 11-13a" -
       // same multi-segment comma parsing as before.
+      //
+      // Real gap found and fixed 2026-12-13, from the project owner's own
+      // screenshot of "Psalms 145:1 and 9, 10-11, 12-13ab": verses 1, 9,
+      // 12 and 13 were all silently missing from the inline preview,
+      // leaving only "10-11" visible. Two separate causes, both real:
+      // (1) "1 and 9" joins two individual verses with the word "and,"
+      // not a comma - the old code only ever split on commas, so this
+      // whole segment never matched either the range or single-verse
+      // pattern and was dropped outright; (2) "12-13ab" ends in TWO
+      // letters (a Vulgate-style "this verse has sub-parts a and b"
+      // marker, same shape as Judith's own "18bcde" from the 2026-12-12
+      // fix above) - the old regexes only ever allowed ONE optional
+      // trailing letter (`[a-zA-Z]?`), so anything with more than one
+      // failed to match at all and was silently dropped too, not just
+      // trimmed to the right number. Fixed by widening every trailing-
+      // letter allowance to `[a-zA-Z]*` (any number of letters, including
+      // none) - this app's Douay-Rheims text has no sub-verse lettering
+      // of its own, so "12-13ab" and "18bcde" both correctly become
+      // "verses 12-13" / "verse 18," the letters simply ignored rather
+      // than breaking the match - and by splitting each comma segment on
+      // " and " too before parsing it, so "1 and 9" becomes two separate
+      // segments, "1" and "9", each parsed normally.
       final chapterMatch = RegExp(r'^(\d+):(.+)$').firstMatch(g);
       if (chapterMatch == null) continue;
       final chapter = int.parse(chapterMatch.group(1)!);
       final verseNumbers = <int>[];
       for (final raw in chapterMatch.group(2)!.split(',')) {
-        final seg = raw.trim();
-        final rangeMatch = RegExp(r'^(\d+)[a-zA-Z]?\s*-\s*(\d+)[a-zA-Z]?$').firstMatch(seg);
-        if (rangeMatch != null) {
-          final from = int.tryParse(rangeMatch.group(1)!);
-          final to = int.tryParse(rangeMatch.group(2)!);
-          if (from != null && to != null) {
-            for (var v = from; v <= to; v++) {
-              verseNumbers.add(v);
+        for (final part in raw.split(RegExp(r'\s+and\s+', caseSensitive: false))) {
+          final seg = part.trim();
+          if (seg.isEmpty) continue;
+          final rangeMatch = RegExp(r'^(\d+)[a-zA-Z]*\s*-\s*(\d+)[a-zA-Z]*$').firstMatch(seg);
+          if (rangeMatch != null) {
+            final from = int.tryParse(rangeMatch.group(1)!);
+            final to = int.tryParse(rangeMatch.group(2)!);
+            if (from != null && to != null) {
+              for (var v = from; v <= to; v++) {
+                verseNumbers.add(v);
+              }
             }
+            continue;
           }
-          continue;
-        }
-        final singleMatch = RegExp(r'^(\d+)[a-zA-Z]?$').firstMatch(seg);
-        if (singleMatch != null) {
-          final v = int.tryParse(singleMatch.group(1)!);
-          if (v != null) verseNumbers.add(v);
+          final singleMatch = RegExp(r'^(\d+)[a-zA-Z]*$').firstMatch(seg);
+          if (singleMatch != null) {
+            final v = int.tryParse(singleMatch.group(1)!);
+            if (v != null) verseNumbers.add(v);
+          }
         }
       }
       specs.add((chapter: chapter, verses: verseNumbers));

@@ -5,6 +5,7 @@ import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
 import '../services/hymn_player_service.dart';
+import '../providers/page_diagnostics_provider.dart';
 // accountRouteName / messagesRouteName live in profile_menu_button.dart -
 // see _closeProfileOverlays below for why.
 import '../app.dart';
@@ -94,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
       ));
     });
     _showPendingPopups();
+    _syncDiagnosticsForTab(widget.navigationShell.currentIndex);
   }
 
   // A popup is a genuinely different thing from the SnackBar above - an
@@ -172,6 +174,56 @@ class _HomeShellState extends State<HomeShell> {
     // own documented way to reset that tab back to its own root - the
     // StatefulShellRoute equivalent of the old popUntil((r) => r.isFirst).
     widget.navigationShell.goBranch(i, initialLocation: i == leavingIndex);
+    _syncDiagnosticsForTab(i);
+  }
+
+  // "On every page, I need to see if I press it, all the tests are done" -
+  // the project owner's own ask (2026-12-13). The bug-icon diagnostics
+  // panel (OurItemPage) already existed and already worked - the real,
+  // confirmed gap was that each of the 4 bottom-nav tabs only ever calls
+  // registerPageDiagnostics once, in its own initState. Because every tab
+  // keeps its full state alive once built (go_router's StatefulShellRoute
+  // is its own IndexedStack of branches underneath - see this file's own
+  // class doc comment above), switching tabs never re-runs that initState,
+  // so `currentPageDiagnostics` just kept showing whichever tab was
+  // visited LAST that happens to register anything - confirmed directly
+  // from the project owner's own screenshot: the URL said /hymns, the
+  // diagnostics panel still said "Readings", because Hymns has never
+  // registered anything of its own and nothing ever cleared Readings' old
+  // entry. Fixed here, centrally, rather than in each tab screen - this is
+  // the one place that actually knows which tab is current regardless of
+  // which of the 4 branches have been built yet. Uses `DateTime.now()`
+  // rather than, say, Readings' own `_selectedDate` (private to that
+  // screen, not reachable from here) - an honest, still-meaningful
+  // trade-off: always tests "today," not necessarily whatever date is on
+  // screen. Browse and Hymns had no diagnostics registered anywhere
+  // before this at all - this gives both a first, real one.
+  void _syncDiagnosticsForTab(int index) {
+    switch (index) {
+      case 0:
+        registerPageDiagnostics('Map', [
+          TestCase('getAllChurches', () => FirestoreService().getAllChurches()),
+          TestCase('getLiturgicalDay (today)', () => FirestoreService().getLiturgicalDay(DateTime.now())),
+        ]);
+        break;
+      case 1:
+        registerPageDiagnostics('Browse', [
+          TestCase('getProvinces', () => FirestoreService().getProvinces()),
+          TestCase('getActiveParishes', () => FirestoreService().getActiveParishes()),
+        ]);
+        break;
+      case 2:
+        registerPageDiagnostics('Readings', [
+          TestCase('getLiturgicalDay (today)', () => FirestoreService().getLiturgicalDay(DateTime.now())),
+          TestCase('getFeastForDate (today)', () => FirestoreService().getFeastForDate(DateTime.now())),
+        ]);
+        break;
+      case 3:
+        registerPageDiagnostics('Hymns', [
+          TestCase('getHymns', () => FirestoreService().getHymns()),
+        ]);
+        break;
+    }
   }
 
   @override
