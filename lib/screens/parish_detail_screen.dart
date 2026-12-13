@@ -115,7 +115,15 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                     builder: (_) => SearchScreen(scopeParishId: widget.parishId, scopeParishName: parish.name),
                                   )),
                                 ),
-                                const QuickNavIcons(),
+                                // bibleShowsOwnBottomNav: true - this screen is a
+                                // plain top-level route (no HomeShell underneath,
+                                // see its own class doc comment), so a Bible screen
+                                // pushed from here genuinely needs its own bottom
+                                // nav bar too. 2026-12-13, fixing the duplicate-bar
+                                // bug this screen's own earlier fix caused for the
+                                // Readings->Bible case (see QuickNavIcons' own doc
+                                // comment).
+                                const QuickNavIcons(bibleShowsOwnBottomNav: true),
                                 const ProfileMenuButton(embedded: true),
                               ],
                             ),

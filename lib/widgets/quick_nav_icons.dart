@@ -21,7 +21,16 @@ import '../screens/bible_screen.dart';
 /// correctly there.
 class QuickNavIcons extends StatelessWidget {
   final Color iconColor;
-  const QuickNavIcons({super.key, this.iconColor = Colors.white});
+  // Added 2026-12-13, together with BibleScreen's own matching
+  // showBottomNav field - see that field's doc comment for the full
+  // story (two stacked bottom nav bars on a normal tab-nested Bible
+  // push). This stays false (the right answer almost everywhere
+  // QuickNavIcons is used - Browse, Province, Diocese, Course, and
+  // Bible's own header) and is only set true at the two call sites
+  // that genuinely have no HomeShell underneath them at all:
+  // ChurchDetailScreen and ParishDetailScreen.
+  final bool bibleShowsOwnBottomNav;
+  const QuickNavIcons({super.key, this.iconColor = Colors.white, this.bibleShowsOwnBottomNav = false});
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +45,9 @@ class QuickNavIcons extends StatelessWidget {
         IconButton(
           tooltip: 'Browse the Bible',
           icon: Icon(Icons.menu_book_outlined, color: iconColor),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BibleScreen())),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => BibleScreen(showBottomNav: bibleShowsOwnBottomNav),
+          )),
         ),
       ],
     );

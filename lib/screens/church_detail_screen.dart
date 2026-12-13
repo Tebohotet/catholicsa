@@ -251,7 +251,12 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     const SizedBox(width: 4),
                                     Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
                                     const Spacer(),
-                                    const QuickNavIcons(),
+                                    // bibleShowsOwnBottomNav: true - same reasoning
+                                    // as ParishDetailScreen's own copy of this
+                                    // comment: plain top-level route, no HomeShell
+                                    // underneath, so a Bible screen pushed from here
+                                    // needs its own bar. 2026-12-13.
+                                    const QuickNavIcons(bibleShowsOwnBottomNav: true),
                                     const ProfileMenuButton(embedded: true),
                                   ],
                                 ),

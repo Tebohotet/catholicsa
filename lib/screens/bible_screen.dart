@@ -20,7 +20,23 @@ import '../widgets/quick_nav_icons.dart';
 class BibleScreen extends StatefulWidget {
   final String? citation;
   final String? label;
-  const BibleScreen({super.key, this.citation, this.label});
+  // Defaults to false: most pushes of this screen happen from inside a
+  // bottom-nav tab (Map, Readings, Browse and everything reached by
+  // drilling into Browse - Province/Diocese/Course), where HomeShell's
+  // own Scaffold (outside the tab's own Navigator) already shows a real
+  // bottom nav underneath, tracking the real current tab correctly.
+  // Added this flag 2026-12-13 after the project owner's own screenshot
+  // showed TWO stacked bottom nav bars on a perfectly normal Readings ->
+  // Bible push - the real HomeShell one underneath, plus a second,
+  // always-on copy this screen had just grown for a DIFFERENT, genuinely
+  // bottom-nav-less case (reached from ChurchDetailScreen/
+  // ParishDetailScreen, both plain top-level go_router routes with no
+  // HomeShell anywhere in the tree - see those files' own comments).
+  // Only set true at those two specific call sites (via QuickNavIcons'
+  // own `bibleShowsOwnBottomNav`); every other call site leaves this at
+  // its default.
+  final bool showBottomNav;
+  const BibleScreen({super.key, this.citation, this.label, this.showBottomNav = false});
 
   @override
   State<BibleScreen> createState() => _BibleScreenState();
@@ -597,30 +613,38 @@ class _BibleScreenState extends State<BibleScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.paper,
-      // bottomNavigationBar + the two header icons just below - added
-      // 2026-12-13, project owner's own screenshot: "Menu and icons to go
-      // to profile and messages" missing here. Root cause: this screen can
-      // be reached either pushed from inside a bottom-nav tab (where
-      // HomeShell's own bar still shows underneath, no gap) or pushed from
-      // a plain top-level page like Parish/Church (which replace the whole
-      // HomeShell tree, so there's nothing left underneath at all) - the
-      // project owner's own screenshot was this second case, reached via
-      // the Bible icon in a parish page's own header. Rather than special-
-      // case which entry point this came from, this screen now always
-      // carries its own copy of the bar, same precedent as
-      // ChurchDetailScreen/ParishDetailScreen's own 2026-12-06/12-13 fixes
-      // - harmless when nested inside a tab too, since a pushed screen's
-      // own Scaffold always covers whatever's underneath either way.
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-        ],
-      ),
+      // bottomNavigationBar - added 2026-12-13, project owner's own
+      // screenshot: "Menu and icons to go to profile and messages"
+      // missing here. **Corrected the same day, same project owner's
+      // next screenshot**: this screen is pushed from two genuinely
+      // different places, not one. Pushed from inside a bottom-nav tab
+      // (Map, Readings, Browse and anything reached by drilling into
+      // Browse), HomeShell's own Scaffold - which sits OUTSIDE that
+      // tab's own Navigator, wrapping its whole IndexedStack - already
+      // shows a real bottom nav underneath, correctly tracking whichever
+      // tab is actually current; a pushed screen's own Scaffold does NOT
+      // cover that (wrong assumption made in the first version of this
+      // comment, corrected here). Pushed from a plain top-level page like
+      // Parish/Church instead (which replace the whole HomeShell tree),
+      // there is genuinely nothing underneath - that was the original
+      // screenshot's real case. Showing a bar unconditionally gave every
+      // normal tab-nested Bible screen (like the Readings -> Bible path
+      // in that first screenshot's own follow-up) two stacked bars
+      // instead of one. Now conditional on `widget.showBottomNav`, which
+      // only the Parish/Church call sites set true - see the field's own
+      // doc comment above.
+      bottomNavigationBar: widget.showBottomNav
+          ? NavigationBar(
+              selectedIndex: 0,
+              onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+              ],
+            )
+          : null,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -653,7 +677,13 @@ class _BibleScreenState extends State<BibleScreen> {
                       tooltip: 'Search scripture',
                       onPressed: _showSearch,
                     ),
-                  const QuickNavIcons(),
+                  // Forwards this screen's own showBottomNav rather than a
+                  // fixed value: if the CURRENT Bible screen has no
+                  // HomeShell underneath it (Parish/Church entry), the
+                  // fresh one this icon pushes won't either, and needs its
+                  // own bar too; if HomeShell is already there, so is the
+                  // new push, same as this one.
+                  QuickNavIcons(bibleShowsOwnBottomNav: widget.showBottomNav),
                   const ProfileMenuButton(embedded: true),
                 ],
               ),
@@ -858,7 +888,9 @@ class _CrossReferencesBlock extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: InkWell(
                     onTap: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => BibleScreen(citation: '${_bookName(otherBook)} $otherChapter:1', label: 'Related Passage'),
+                      // Same showBottomNav forwarding as the QuickNavIcons
+                      // push above, same reason.
+                      builder: (_) => BibleScreen(citation: '${_bookName(otherBook)} $otherChapter:1', label: 'Related Passage', showBottomNav: widget.showBottomNav),
                     )),
                     child: Row(
                       children: [
