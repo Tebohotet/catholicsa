@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/firestore_service.dart';
 import '../services/engagement_service.dart';
@@ -9,6 +10,8 @@ import '../theme/app_theme.dart';
 import '../utils/bible_citation_parser.dart';
 import '../utils/psalm_numbering.dart';
 import '../widgets/share_button.dart';
+import '../widgets/profile_menu_button.dart';
+import '../widgets/quick_nav_icons.dart';
 
 /// Works two ways now - opened from a reading citation (book/chapter
 /// parsed automatically, verses highlighted), or opened directly with no
@@ -105,6 +108,29 @@ class _BibleScreenState extends State<BibleScreen> {
         _parsed = parsed;
         if (parsed != null) { _selectedBookCode = parsed.bookCode; _selectedChapter = parsed.chapter; }
       });
+    } else if (_isBrowseMode) {
+      // Default to Genesis 1 on a genuinely first-ever visit - project
+      // owner's own ask, 2026-12-13: "the bible must open as genesis 1 if
+      // there is none that was open before." Before this, a visitor with
+      // no reading history yet (confirmed from the project owner's own
+      // screenshot: a brand new "Browse Scripture" with nothing read yet)
+      // landed on a blank "Choose a book and chapter above to start
+      // reading" instead of anything to actually read. Only applies when
+      // there's truly no history at all - a return visitor with real
+      // reading history still sees the existing "Continue reading" card
+      // exactly as before, and still has to tap it themselves to resume;
+      // that deliberate choice isn't changed here.
+      final history = await (_readingHistoryFuture ?? Future.value(const <Map<String, dynamic>>[]));
+      if (history.isEmpty && mounted && _selectedBookCode == null) {
+        final genesis = _manifestBooks.firstWhere((b) => b['code'] == 'gen', orElse: () => const {});
+        if (genesis.isNotEmpty) {
+          setState(() {
+            _selectedBookCode = 'gen';
+            _selectedBookName = genesis['name'] as String?;
+            _selectedChapter = 1;
+          });
+        }
+      }
     }
 
     final translations = await FirestoreService().getBibleTranslations();
@@ -556,6 +582,30 @@ class _BibleScreenState extends State<BibleScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.paper,
+      // bottomNavigationBar + the two header icons just below - added
+      // 2026-12-13, project owner's own screenshot: "Menu and icons to go
+      // to profile and messages" missing here. Root cause: this screen can
+      // be reached either pushed from inside a bottom-nav tab (where
+      // HomeShell's own bar still shows underneath, no gap) or pushed from
+      // a plain top-level page like Parish/Church (which replace the whole
+      // HomeShell tree, so there's nothing left underneath at all) - the
+      // project owner's own screenshot was this second case, reached via
+      // the Bible icon in a parish page's own header. Rather than special-
+      // case which entry point this came from, this screen now always
+      // carries its own copy of the bar, same precedent as
+      // ChurchDetailScreen/ParishDetailScreen's own 2026-12-06/12-13 fixes
+      // - harmless when nested inside a tab too, since a pushed screen's
+      // own Scaffold always covers whatever's underneath either way.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,6 +638,8 @@ class _BibleScreenState extends State<BibleScreen> {
                       tooltip: 'Search scripture',
                       onPressed: _showSearch,
                     ),
+                  const QuickNavIcons(),
+                  const ProfileMenuButton(embedded: true),
                 ],
               ),
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
@@ -49,6 +50,27 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.paper,
+      // bottomNavigationBar - added 2026-12-13, project owner's own
+      // screenshot: "The bottom menu is not showing." Same real gap
+      // ChurchDetailScreen already had fixed for it (see that file's own
+      // 2026-12-06 comment on this exact block) - this screen is reached
+      // the same way (a plain top-level go_router route, replacing the
+      // whole HomeShell/bottom-nav tree underneath it, not nested inside
+      // one of its 4 tabs), so it lost its bottom nav for the identical
+      // reason and just never got the same fix applied. `selectedIndex: 0`
+      // is a resting default (Map), not a claim this is the Map tab -
+      // tapping any destination leaves this page for that tab, same as
+      // ChurchDetailScreen's own copy of this bar.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+        ],
+      ),
       body: FutureBuilder<Parish>(
         future: FirestoreService().getParish(widget.parishId),
         builder: (context, snap) {
