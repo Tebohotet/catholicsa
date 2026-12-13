@@ -455,7 +455,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                           child: Text('℟. ${mass.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
                                         ),
                                       if ((mass.secondReading ?? '').isNotEmpty) _ReadingRow(label: 'Second Reading', citation: mass.secondReading!),
-                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: mass.gospelAcclamation!, lookupCitation: _stripTrailingCitationNote(mass.gospelAcclamation!)),
+                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: mass.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(mass.gospelAcclamation!)),
                                       if ((mass.gospel ?? '').isNotEmpty) _ReadingRow(label: 'Gospel', citation: mass.gospel!),
                                     ],
                                   ),
@@ -610,10 +610,10 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                           // screenshot, 2026-12-13: "I want to see the text
                           // also, see in the bible... highlighted also." Now
                           // the same tappable/inline-preview row every other
-                          // reading already uses - see _stripTrailingCitationNote
+                          // reading already uses - see _cleanCitationForLookup
                           // above for why its lookup citation differs from
                           // what's actually shown on screen.
-                          if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _stripTrailingCitationNote(en.gospelAcclamation!)),
+                          if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(en.gospelAcclamation!)),
                           _EditableField(
                             editMode: _editMode,
                             dateKey: _dateKey,
@@ -815,13 +815,30 @@ class _ReadingRow extends StatelessWidget {
   }
 }
 
-/// Strips a single trailing "(...)" note off a citation, e.g. "Isaiah
-/// 61:1 (cited in Luke 4:18)" -> "Isaiah 61:1" - added 2026-12-13 for
-/// Gospel Acclamation (see below), whose stored citation can carry this
-/// kind of explanatory note. Leaves any citation without one completely
-/// unchanged, and never touches anything other than a trailing note (a
-/// book name is never followed by one, so this can't misfire there).
-String _stripTrailingCitationNote(String citation) => citation.replaceFirst(RegExp(r'\s*\([^()]*\)\s*$'), '').trim();
+/// Cleans a Gospel Acclamation citation for internal lookup (tap-through
+/// + inline verse text) while leaving what's actually shown on screen
+/// untouched - added 2026-12-13, extended same day. Two real, separate
+/// things this strips, both confirmed from the project owner's own
+/// screenshots:
+/// 1. A trailing "(...)" note, e.g. "Isaiah 61:1 (cited in Luke 4:18)"
+///    -> "Isaiah 61:1".
+/// 2. A leading "See " (or "See also "), e.g. "See Isaiah 40:9-10" ->
+///    "Isaiah 40:9-10" - confirmed as the reason this specific citation
+///    showed NO inline text at all, unlike every other Gospel Acclamation
+///    tried before it: a liturgical convention marking the verse as an
+///    echo/allusion rather than a direct quote, but `BibleCitationParser`
+///    requires its citation to START with the book's own name to match
+///    it at all - "See Isaiah" matches no book in the manifest ("isaiah"
+///    doesn't start with "see isaiah" or vice versa), so parsing failed
+///    completely rather than partially, and both the tap-through and the
+///    inline preview silently rendered nothing.
+/// Leaves any citation with neither completely unchanged.
+String _cleanCitationForLookup(String citation) {
+  var result = citation.trim();
+  result = result.replaceFirst(RegExp(r'^see\s+(also\s+)?', caseSensitive: false), '');
+  result = result.replaceFirst(RegExp(r'\s*\([^()]*\)\s*$'), '');
+  return result.trim();
+}
 
 /// Shows just the cited verse range directly on the page - "the part
 /// that is actually read" - by parsing the citation and pulling the
