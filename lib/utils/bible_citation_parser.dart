@@ -72,8 +72,19 @@ class BibleCitationParser {
     // Optional end verse from the first range only, e.g. "16-19" in
     // "9:16-19, 22-23" - deliberately not parsing the comma-separated
     // second range.
+    //
+    // Real bug found and fixed 2026-12-13, from the project owner's own
+    // screenshot of "Isaiah 45:6c-8, 18, 21c-25": only verse 6 lit up as
+    // highlighted when the full chapter was opened, not 6-8 as intended.
+    // Cause: this regex required the end-verse dash to sit directly after
+    // the start-verse digits ("6-8"), so a start verse with its own
+    // trailing sub-verse letter ("6c-8" - same Vulgate-style lettering as
+    // Judith's "18bcde", handled elsewhere in this app) failed the whole
+    // match and silently fell back to a single highlighted verse instead
+    // of a range. Widened to tolerate letters (and an em/en dash) the same
+    // way readings_screen.dart's own verse parser already does.
     int? endVerse;
-    final rangeMatch = RegExp(r'^\d+:(\d+)-(\d+)').firstMatch(citation.substring(match.group(1)!.length).trim());
+    final rangeMatch = RegExp(r'^\d+:(\d+)[a-zA-Z]*\s*[-—–]\s*(\d+)[a-zA-Z]*').firstMatch(citation.substring(match.group(1)!.length).trim());
     if (rangeMatch != null) endVerse = int.tryParse(rangeMatch.group(2)!);
 
     Map<String, dynamic>? book;

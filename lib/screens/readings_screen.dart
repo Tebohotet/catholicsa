@@ -455,7 +455,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                           child: Text('℟. ${mass.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
                                         ),
                                       if ((mass.secondReading ?? '').isNotEmpty) _ReadingRow(label: 'Second Reading', citation: mass.secondReading!),
-                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _AntiphonBlock(label: 'Gospel Acclamation', text: mass.gospelAcclamation!),
+                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: mass.gospelAcclamation!, lookupCitation: _stripTrailingCitationNote(mass.gospelAcclamation!)),
                                       if ((mass.gospel ?? '').isNotEmpty) _ReadingRow(label: 'Gospel', citation: mass.gospel!),
                                     ],
                                   ),
@@ -605,7 +605,15 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                               onSaved: () => setState(_load),
                               child: _ReadingRow(label: 'Second Reading', citation: en.secondReading!),
                             ),
-                          if ((en.gospelAcclamation ?? '').isNotEmpty) _AntiphonBlock(label: 'Gospel Acclamation', text: en.gospelAcclamation!),
+                          // Was a plain _AntiphonBlock (citation text only, no
+                          // fetch, no tap-through) - project owner's own
+                          // screenshot, 2026-12-13: "I want to see the text
+                          // also, see in the bible... highlighted also." Now
+                          // the same tappable/inline-preview row every other
+                          // reading already uses - see _stripTrailingCitationNote
+                          // above for why its lookup citation differs from
+                          // what's actually shown on screen.
+                          if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _stripTrailingCitationNote(en.gospelAcclamation!)),
                           _EditableField(
                             editMode: _editMode,
                             dateKey: _dateKey,
@@ -736,7 +744,19 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
 class _ReadingRow extends StatelessWidget {
   final String label;
   final String citation;
-  const _ReadingRow({required this.label, required this.citation});
+  // Added 2026-12-13 so Gospel Acclamation (see below) can reuse this same
+  // row instead of the plain text-only _AntiphonBlock it used before: its
+  // stored value often carries a trailing explanatory note the USCCB sync
+  // or an admin typed in, e.g. "Isaiah 61:1 (cited in Luke 4:18)" - real
+  // text, confirmed from the project owner's own screenshot. [citation] is
+  // still what's shown on screen (that note is worth keeping visible), but
+  // a trailing "(...)" like that breaks both the tap-through highlight and
+  // the inline verse lookup below, so [lookupCitation] - the same text
+  // with any trailing parenthetical stripped - is what's actually used for
+  // those two. Defaults to [citation] itself, so every other existing call
+  // site (no trailing note in its stored text) behaves exactly as before.
+  final String? lookupCitation;
+  const _ReadingRow({required this.label, required this.citation, this.lookupCitation});
 
   /// Shows the resolved English book name instead of whatever spelling
   /// the stored citation actually used ("Lucam" -> "Luke") - reuses the
@@ -764,6 +784,7 @@ class _ReadingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final displayText = _displayCitation(citation);
+    final effectiveCitation = lookupCitation ?? citation;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -771,7 +792,7 @@ class _ReadingRow extends StatelessWidget {
         children: [
           InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => BibleScreen(citation: citation, label: label),
+              builder: (_) => BibleScreen(citation: effectiveCitation, label: label),
             )),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -787,12 +808,20 @@ class _ReadingRow extends StatelessWidget {
               ],
             ),
           ),
-          _InlineScripture(citation: citation),
+          _InlineScripture(citation: effectiveCitation),
         ],
       ),
     );
   }
 }
+
+/// Strips a single trailing "(...)" note off a citation, e.g. "Isaiah
+/// 61:1 (cited in Luke 4:18)" -> "Isaiah 61:1" - added 2026-12-13 for
+/// Gospel Acclamation (see below), whose stored citation can carry this
+/// kind of explanatory note. Leaves any citation without one completely
+/// unchanged, and never touches anything other than a trailing note (a
+/// book name is never followed by one, so this can't misfire there).
+String _stripTrailingCitationNote(String citation) => citation.replaceFirst(RegExp(r'\s*\([^()]*\)\s*$'), '').trim();
 
 /// Shows just the cited verse range directly on the page - "the part
 /// that is actually read" - by parsing the citation and pulling the
