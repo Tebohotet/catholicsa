@@ -182,7 +182,28 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
   // closes this popup first (captures the Navigator before popping, since
   // the dialog's own context goes away the moment it's popped) and pushes
   // TurnByTurnScreen on top of whatever's underneath (the church page).
+  //
+  // "I need her to speak" (2026-12-13), after the project owner's own
+  // screenshot showed Navigate genuinely working - real route, real turns,
+  // the new zoom buttons - but silent, no voice at all. Real, confirmed
+  // cause, not a guess: GeoVoice's own doc comment already says "on iPhone
+  // browsers the first words must follow a tap", and the project owner's
+  // screenshots are from an iPhone. Every other _say() call in
+  // TurnByTurnScreen happens later, asynchronously (a GPS fix, a route
+  // finishing loading) - which iOS Safari silently refuses to ever speak
+  // unless something was already spoken directly from a tap first in that
+  // same page session. Nothing on this screen ever did that, so voice was
+  // never actually going to be heard on an iPhone, regardless of the
+  // `voice: true` default. Fixed by saying the trip's first line right
+  // here, directly inside this button's own tap handler - this also
+  // happens to be exactly the friendly "you're off" announcement asked
+  // for ("put on your safety belt").
   void _startNavigation() {
+    GeoVoice.say(
+      "Let's go to ${widget.church.name}. Fasten your seatbelt.",
+      lang: 'en',
+      english: "Let's go to ${widget.church.name}. Fasten your seatbelt.",
+    );
     final navigator = Navigator.of(context);
     navigator.pop();
     navigator.push(MaterialPageRoute(
