@@ -1,25 +1,31 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../diagnostics/page_registry.dart';
-import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_run_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/share_button.dart';
+
+enum _SortMode { catalogOrder, name, wiredFirst, linkedFirst }
 
 /// "Page management, app navigation routes... with this, I can just run
 /// them all to see what page is failing" - the project owner's own words,
 /// 2026-12-14. Reads the single catalog in lib/diagnostics/page_registry.dart
-/// (the same list that already feeds Map/Browse/Readings/Hymns/Bible's own
-/// registerPageDiagnostics calls) and shows, for every real screen in the
-/// app, in one place:
-///   - whether it has a real URL today (the "every page have its own link"
-///     gap - shown honestly as "No link yet" rather than hidden)
-///   - whether it has real, page-specific diagnostics wired up yet, or is
-///     still one of the pages Our Item Page falls back to its generic
-///     checks for
-///   - a "Run All" sweep that runs every wired page's checks at once and
-///     shows a pass/fail per page, without needing to visit each page
-///     first to see its own diagnostics.
+/// and shows, for every real screen in the app, in one place: whether it
+/// has a real URL today, whether it has page-specific diagnostics wired
+/// up, and (via "Run all") a live, pass/fail sweep of every wired page.
 ///
-/// Dev-only, reached the same way Our Item Page already is - see
-/// developer_debug_overlay.dart.
+/// 2026-12-15: rebuilt the run/results side of this screen entirely after
+/// the project owner reported it genuinely stuck for an hour. Real,
+/// confirmed cause: the old "Run all" button had no way to ever know a
+/// sweep had finished - nothing in the old code ever set it back from
+/// "Running...". Fixed by moving the whole run to a global, app-wide
+/// state (`page_run_state.dart`) that tracks real per-test completion,
+/// runs sequentially with live progress instead of firing every page's
+/// checks simultaneously, and keeps going (and is still watchable from
+/// here) even if this screen is closed and reopened - also directly
+/// answering the project owner's next question in the same message,
+/// "can I open other pages while the other is loading."
 class PageManagementScreen extends StatefulWidget {
   const PageManagementScreen({super.key});
 
@@ -28,7 +34,44 @@ class PageManagementScreen extends StatefulWidget {
 }
 
 class _PageManagementScreenState extends State<PageManagementScreen> {
-  bool _running = false;
+  _SortMode _sort = _SortMode.catalogOrder;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Purely cosmetic - forces a rebuild once a second while a sweep is
+    // running, so the elapsed-time text keeps moving even between two
+    // test completions (one single check, searchBibleVerses, has been
+    // seen taking 7+ seconds on its own).
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && pageRunState.value.running) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  List<PageRegistryEntry> _sorted() {
+    final list = List.of(appPages);
+    switch (_sort) {
+      case _SortMode.catalogOrder:
+        break;
+      case _SortMode.name:
+        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        break;
+      case _SortMode.wiredFirst:
+        list.sort((a, b) => (b.diagnostics != null ? 1 : 0).compareTo(a.diagnostics != null ? 1 : 0));
+        break;
+      case _SortMode.linkedFirst:
+        list.sort((a, b) => (b.route != null ? 1 : 0).compareTo(a.route != null ? 1 : 0));
+        break;
+    }
+    return list;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +84,20 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
         backgroundColor: AppColors.stone,
         foregroundColor: Colors.white,
         title: const Text('Page Management'),
+        actions: [
+          PopupMenuButton<_SortMode>(
+            tooltip: 'Order',
+            icon: const Icon(Icons.sort),
+            initialValue: _sort,
+            onSelected: (v) => setState(() => _sort = v),
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: _SortMode.catalogOrder, child: Text('App order (default)')),
+              PopupMenuItem(value: _SortMode.name, child: Text('Name, A-Z')),
+              PopupMenuItem(value: _SortMode.wiredFirst, child: Text('Checks wired up first')),
+              PopupMenuItem(value: _SortMode.linkedFirst, child: Text('Has a link first')),
+            ],
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,25 +113,96 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
               style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _running ? null : () => setState(() => _running = true),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white),
-                icon: Icon(_running ? Icons.hourglass_top : Icons.play_arrow),
-                label: Text(_running ? 'Running every wired page\'s checks...' : 'Run all ($wiredCount pages)'),
-              ),
-            ),
+          ValueListenableBuilder<PageRunSnapshot>(
+            valueListenable: pageRunState,
+            builder: (context, snap, _) => _RunControls(snapshot: snap, wiredCount: wiredCount),
           ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-              itemCount: appPages.length,
-              itemBuilder: (context, i) => _PageEntryTile(entry: appPages[i], running: _running),
+            child: ValueListenableBuilder<PageRunSnapshot>(
+              valueListenable: pageRunState,
+              builder: (context, snap, _) {
+                final entries = _sorted();
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  itemCount: entries.length,
+                  itemBuilder: (context, i) => _PageEntryTile(entry: entries[i], snapshot: snap),
+                );
+              },
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RunControls extends StatelessWidget {
+  final PageRunSnapshot snapshot;
+  final int wiredCount;
+  const _RunControls({required this.snapshot, required this.wiredCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsedSecs = snapshot.startedAt == null
+        ? 0
+        : (snapshot.finishedAt ?? DateTime.now()).difference(snapshot.startedAt!).inSeconds;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: snapshot.running ? null : runAllPageDiagnostics,
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white),
+                  icon: Icon(snapshot.running ? Icons.hourglass_top : Icons.play_arrow),
+                  label: Text(snapshot.running
+                      ? 'Running ${snapshot.completed} of ${snapshot.total}... (${elapsedSecs}s)'
+                      : 'Run all ($wiredCount pages)'),
+                ),
+              ),
+              if (snapshot.hasRun) ...[
+                const SizedBox(width: 8),
+                ShareButton(
+                  title: 'CatholicSA page diagnostics report',
+                  body: formatPageRunReport(snapshot),
+                  iconColor: AppColors.stone,
+                ),
+              ],
+            ],
+          ),
+          if (snapshot.hasRun) ...[
+            const SizedBox(height: 10),
+            // A simple pass/fail/pending proportion bar - "graphs to check
+            // which ones failed," kept deliberately lightweight (no
+            // charting library) since this is a utility screen, not a
+            // designed dashboard.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 10,
+                child: Row(
+                  children: [
+                    if (snapshot.passedCount > 0) Expanded(flex: snapshot.passedCount, child: Container(color: AppColors.sage)),
+                    if (snapshot.failedCount > 0) Expanded(flex: snapshot.failedCount, child: Container(color: Colors.redAccent)),
+                    if (snapshot.total - snapshot.completed > 0)
+                      Expanded(flex: snapshot.total - snapshot.completed, child: Container(color: Colors.black12)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              snapshot.running
+                  ? '${snapshot.passedCount} passed, ${snapshot.failedCount} failed so far, ${snapshot.total - snapshot.completed} still to go.'
+                  : 'Done in ${elapsedSecs}s - ${snapshot.passedCount} passed, ${snapshot.failedCount} failed, out of ${snapshot.total}.',
+              style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600),
+            ),
+          ],
+          const SizedBox(height: 4),
         ],
       ),
     );
@@ -83,45 +211,61 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
 
 class _PageEntryTile extends StatelessWidget {
   final PageRegistryEntry entry;
-  final bool running;
-  const _PageEntryTile({required this.entry, required this.running});
+  final PageRunSnapshot snapshot;
+  const _PageEntryTile({required this.entry, required this.snapshot});
+
+  // A route with a `:something` segment needs a real id this screen has
+  // no way to know (which church, which parish) - shown honestly instead
+  // of guessed at or silently broken.
+  bool get _isOpenable => entry.route != null && !entry.route!.contains(':');
 
   @override
   Widget build(BuildContext context) {
     final hasDiagnostics = entry.diagnostics != null;
+    final results = hasDiagnostics ? snapshot.forPage(entry.name) : const <PageTestOutcome>[];
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: AppColors.paperDark,
       elevation: 0,
       child: ExpansionTile(
-        initiallyExpanded: running && hasDiagnostics,
         title: Text(entry.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         subtitle: Text(
           '${entry.route ?? 'No link yet'} · ${entry.sourceFile}',
           style: const TextStyle(fontSize: 11, color: Colors.black54),
         ),
-        trailing: Icon(
-          hasDiagnostics ? Icons.fact_check_outlined : Icons.help_outline,
-          color: hasDiagnostics ? AppColors.sage : Colors.black38,
-          size: 18,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isOpenable)
+              IconButton(
+                tooltip: 'Open this page',
+                icon: const Icon(Icons.open_in_new, size: 18, color: AppColors.stone),
+                onPressed: () => context.go(entry.route!),
+              ),
+            Icon(
+              hasDiagnostics ? Icons.fact_check_outlined : Icons.help_outline,
+              color: hasDiagnostics ? AppColors.sage : Colors.black38,
+              size: 18,
+            ),
+          ],
         ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: hasDiagnostics
-                ? (running
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: entry.diagnostics!().map((tc) => _TestResultRow(testCase: tc)).toList(),
-                      )
-                    : const Text(
-                        'Press "Run all" above to run this page\'s checks.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
-                      ))
-                : const Text(
+            child: !hasDiagnostics
+                ? const Text(
                     'No page-specific diagnostics wired up yet for this page - see lib/diagnostics/page_registry.dart.',
                     style: TextStyle(fontSize: 12, color: Colors.black54, fontStyle: FontStyle.italic),
-                  ),
+                  )
+                : results.isEmpty
+                    ? const Text(
+                        'Not run yet - press "Run all" above.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: results.map((o) => _OutcomeRow(outcome: o)).toList(),
+                      ),
           ),
         ],
       ),
@@ -129,78 +273,45 @@ class _PageEntryTile extends StatelessWidget {
   }
 }
 
-/// Same shape as Our Item Page's own per-check tile (that one's private
-/// to our_item_page.dart, so this is a deliberate, small, independent
-/// copy rather than a shared export) - both read the exact same TestCase
-/// type from page_diagnostics_provider.dart, so they can never disagree
-/// about what a pass or a fail means, only how it's laid out.
-class _TestResultRow extends StatefulWidget {
-  final TestCase testCase;
-  const _TestResultRow({required this.testCase});
-
-  @override
-  State<_TestResultRow> createState() => _TestResultRowState();
-}
-
-class _TestResultRowState extends State<_TestResultRow> {
-  late Future<dynamic> _future;
-  final _stopwatch = Stopwatch();
-
-  @override
-  void initState() {
-    super.initState();
-    _stopwatch.start();
-    _future = widget.testCase.run().timeout(
-      const Duration(seconds: 15),
-      onTimeout: () => throw Exception('No response after 15s - this is very likely the actual problem.'),
-    );
-  }
+class _OutcomeRow extends StatelessWidget {
+  final PageTestOutcome outcome;
+  const _OutcomeRow({required this.outcome});
 
   @override
   Widget build(BuildContext context) {
+    Widget statusIcon;
+    String statusText;
+    Color statusColor;
+    if (outcome.pending) {
+      statusIcon = const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2));
+      statusText = 'Pending...';
+      statusColor = Colors.black54;
+    } else if (!outcome.passed) {
+      statusIcon = const Icon(Icons.error, color: Colors.redAccent, size: 16);
+      statusText = 'FAILED after ${outcome.elapsedMs}ms: ${outcome.detail}';
+      statusColor = Colors.redAccent;
+    } else {
+      statusIcon = const Icon(Icons.check_circle, color: AppColors.sage, size: 16);
+      statusText = 'OK after ${outcome.elapsedMs}ms';
+      statusColor = AppColors.sage;
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: FutureBuilder<dynamic>(
-        future: _future,
-        builder: (context, snap) {
-          _stopwatch.stop();
-          final elapsed = _stopwatch.elapsedMilliseconds;
-          Widget statusIcon;
-          String statusText;
-          Color statusColor;
-
-          if (snap.connectionState != ConnectionState.done) {
-            statusIcon = const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2));
-            statusText = 'Pending...';
-            statusColor = Colors.black54;
-            _stopwatch.start();
-          } else if (snap.hasError) {
-            statusIcon = const Icon(Icons.error, color: Colors.redAccent, size: 16);
-            statusText = 'FAILED after ${elapsed}ms: ${snap.error}';
-            statusColor = Colors.redAccent;
-          } else {
-            statusIcon = const Icon(Icons.check_circle, color: AppColors.sage, size: 16);
-            statusText = 'OK after ${elapsed}ms';
-            statusColor = AppColors.sage;
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              statusIcon,
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.testCase.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                    Text(statusText, style: TextStyle(fontSize: 11, color: statusColor)),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          statusIcon,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(outcome.testLabel, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                Text(statusText, style: TextStyle(fontSize: 11, color: statusColor)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -589,6 +589,17 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             padding: const EdgeInsets.only(bottom: 40),
                             child: MarketplaceSection(parishId: parishId, churchId: churchId),
                           ),
+
+                          if (church.history.trim().isNotEmpty) ...[
+                            const SectionLabel(numeral: 'XII', title: 'History'),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 40),
+                              child: Text(
+                                church.history.trim(),
+                                style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

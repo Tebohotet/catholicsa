@@ -941,3 +941,24 @@ Your own `flutter analyze` came back clean on all of the above - zero real error
 CI stayed green and your `flutter analyze` stayed clean after all of the above too - checked both again, nothing broke.
 
 **First real piece of the shared page template - one shared header, used by 3 pages so far.** Went looking at how the top banner (back arrow, title, profile menu) was built on every page, and found it really was a disorder, same as you said: your Events and Shop pages had NO back button and NO way to open the profile menu at all - a real, visible example of exactly what you were describing. Built one shared piece for that header and switched 3 pages over to it (Events, Shop, Know Your Stuff) - Events and Shop now work properly for the first time, and Know Your Stuff (which was already fine) proves the shared piece works just as well for a page that wasn't broken. About 31 more pages still have their own separate copy of this header, not yet moved over - a real next step, not done in one shot on purpose, since checking every single page by eye isn't something I can do without your own device in front of me.
+
+
+**Fixed: the "Run All" button that was stuck for an hour.** You were right that something was broken -
+it was never actually tracking when the checks finished, so it was always going to say "Running..." no
+matter how long you waited, however fast the checks themselves actually ran. Rebuilt how it tracks
+progress: you'll now see "Running X of Y... (some seconds)" counting up live, and it correctly switches
+back to "Run all" the moment every check is really done. Also added, from your list: a green/red/grey bar
+so you can see pass/fail at a glance, a Share button that exports a plain-text report you can send to
+developers (same "copy to clipboard" idea as the Logs page), a sort/order menu in the top corner (by app
+order, name, which ones have checks, or which ones have a link), and an "open this page" button next to
+any page that already has a real link today. You CAN now run the checks in the background while using
+other pages - that was the same underlying fix, since the checks no longer live only on that one screen.
+Not done yet: the "49 real pages, 49 real links" ask - that's the bigger page-routing project, still
+queued, only 9 of 49 pages have a real link today.
+
+**Added: an optional History field for churches, searchable too.** Editing or adding a church now has an
+optional "History" box (a few lines of free text). If you fill it in, it shows as its own new section on
+the church's own page, and a search for a church now also matches against anything written there - so
+searching "founded 1952" or similar would find it, same as searching by name. Left it off the separate
+"Add Mass Venue" form on purpose, since venues (school halls etc.) were already deliberately kept simpler
+than full churches.

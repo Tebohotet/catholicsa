@@ -318,6 +318,7 @@ class FirestoreService {
     int? seatingCapacity,
     String venueType = 'church',
     double photoOverlayOpacity = 0.35,
+    String history = '',
   }) async {
     final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
     final ref = await _db.collection('parishes').doc(parishId).collection('churches').add({
@@ -335,6 +336,7 @@ class FirestoreService {
       'buildingType': buildingType,
       'verificationStatus': 'unverified',
       'photoOverlayOpacity': photoOverlayOpacity,
+      'history': history,
       'accessibility': {
         'wheelchairAccessible': 'unknown',
         'steps': 'unknown',
@@ -369,6 +371,7 @@ class FirestoreService {
     String buildingType = 'Church',
     int? seatingCapacity,
     double? photoOverlayOpacity,
+    String? history,
   }) async {
     await _db.collection('parishes').doc(parishId).collection('churches').doc(churchId).update({
       'name': name,
@@ -380,6 +383,7 @@ class FirestoreService {
       'buildingType': buildingType,
       if (seatingCapacity != null) 'seatingCapacity': seatingCapacity,
       if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
+      if (history != null) 'history': history,
     });
   }
 

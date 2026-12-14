@@ -517,3 +517,60 @@ This is a lot of real, valuable work, but trying to build all six at once - espe
 - Keep changes scoped to the one item being worked. Don't bundle unrelated fixes into the same PR.
 - Only public-domain Bible translations get synced/stored in full (Douay-Rheims is confirmed public domain - see `syncFullBible`'s `BIBLE_SOURCES` comments). The project owner has copies of the Ignatius Bible (RSV, 2nd Catholic Edition) and the NRSV on their own machine for personal reference, but holds no license for either, and isn't pursuing one. Do not add a sync source, parser, or any bulk storage of either translation's text - both are under active copyright held by their publishers (Ignatius Press / National Council of Churches).
 - Hymn audio synthesis was instrumental-only until the project owner explicitly asked for real sung lyrics in chat tonight - that feature is now built (see Done section) but not yet working end to end (voice still not audible after the first fix; real diagnostic logging was added - see "Next up"). Instrumental tune/note accuracy is a separate, still-ongoing concern they're getting outside musical advice on. Don't touch the sung-voice code until the "finish debugging" item above is resolved.
+
+## 2026-12-14 - Fixed: "Run All" page checks stuck forever; added progress, export, ordering, open-page links
+
+Root cause of the stuck button: the original Page Management screen set a local `_running = true` on
+button press, but nothing anywhere ever set it back to `false` - there was no real completion tracking
+at all, so "Running..." was guaranteed to never change no matter how fast the underlying checks actually
+finished. It also fired every wired page's checks at once (via `ExpansionTile(initiallyExpanded: true)`
+triggering each tile's own independent `FutureBuilder` simultaneously) instead of tracking real aggregate
+progress - consistent with the screenshot showing some pages already green-checked while others still
+showed unrun "?" icons and the button never changed state regardless.
+
+Fixed with a full rebuild of the run architecture, not a patch on the old one:
+
+- New `lib/diagnostics/page_run_state.dart` - a global `ValueNotifier<PageRunSnapshot>` (`pageRunState`)
+  living outside any screen's widget tree, plus `runAllPageDiagnostics()`, a top-level async function
+  (guarded against double-starts) that runs every wired page's checks sequentially, one at a time, updating
+  the shared snapshot after each individual completion, and correctly setting `running: false` +
+  `finishedAt` once everything is truly done. Because the run state lives globally rather than inside the
+  Page Management screen, it now also answers "can I open other pages while it's running / run this in the
+  background" - the run keeps going regardless of what screen is on top.
+  Also added `formatPageRunReport()` - a plain-text report generator (per-page pass/fail breakdown +
+  elapsed time) for the export-for-testers ask, in the same plain-text spirit as the Logs page's existing
+  "Copy all to clipboard".
+- Rewrote `lib/screens/page_management_screen.dart` from scratch to read exclusively from that shared
+  state via `ValueListenableBuilder`. New: a live elapsed-time ticker while running; a "Running X of Y...
+  (Zs)" button that becomes "Run all (N pages)" when idle; a lightweight green/red/grey pass-fail-pending
+  proportion bar (deliberately not a charting library - this is a utility screen); a `ShareButton` wired to
+  `formatPageRunReport()` (native Share sheet + "Copy text"); a page-ordering menu in the AppBar (App
+  order / Name A-Z / Checks wired up first / Has a link first - sorts the display only, never the
+  underlying catalog); and a per-page "Open this page" button using `context.go(entry.route!)`, shown only
+  for pages with a real, non-parameterized route (i.e. not `/church/:parishId/:churchId` - no fake IDs are
+  guessed for those).
+
+Not done in this pass: the "49 real pages, 49 real links" ask is the larger, separate go_router routing
+project (today only 9 of 49 pages have a real URL) - still queued, not attempted here.
+
+`flutter analyze` and CI to be re-confirmed after this lands.
+
+## 2026-12-14 - Added: optional Church History field (model, forms, search, church page)
+
+New optional `history` field on `Church` (default `''`), plumbed through:
+
+- `lib/models/church.dart` - field + `fromFirestore`/`toFirestore`.
+- `lib/services/firestore_service.dart` - new optional `history` param on both `addChurch()` and
+  `updateChurch()` (update only writes it when non-null, same pattern as the other optional fields there).
+- `lib/widgets/church_form_dialogs.dart` - new multiline "History (optional)" field in `showChurchFormDialog`
+  only (the real-church add/edit dialog). Deliberately NOT added to `showVenueFormDialog` - the `Church`
+  model's own existing doc comment on `venueType` already says a venue is "deliberately without the weight
+  of full church history/verification, which doesn't apply to a one-off space," so this follows that
+  existing design intent rather than overriding it.
+- `lib/services/community_search_service.dart` - `searchChurches()` now matches `history` as well as `name`,
+  so a church search also surfaces hits from its history text, per the project owner's ask.
+- `lib/screens/church_detail_screen.dart` - new "XII. History" section, appended after the existing
+  "XI. Marketplace" section (so the 11 existing Roman-numeral sections keep their numbers), shown only
+  when `church.history` is non-empty.
+
+`flutter analyze` and CI to be re-confirmed after this lands.

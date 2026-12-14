@@ -21,6 +21,7 @@ class Church {
   final bool isActive; // false = hidden from the public map/lists while an admin is still fixing it up in person - still fully visible and editable from the admin panel. Defaults true so nothing already live disappears the moment this field shipped.
   final String? photoUrl; // Admin-uploaded display photo - shown on the church's own page and as a thumbnail in Browse, in place of the generic church icon. Nullable: most churches won't have one entered yet.
   final double photoOverlayOpacity; // How much the header photo is darkened (0.0-1.0) so the white name/address text staying on top of it stays readable. Admin-adjustable per church (some photos are already dark, some are bright and wash the text out) - see the live preview in showChurchFormDialog. Defaults to the same 0.35 every church used before this was adjustable.
+  final String history; // Optional free-text history of the church, admin-entered. Shown on the church's own page and searchable from Browse. Deliberately not added to venues - see venueType doc above.
 
   Church({
     required this.id,
@@ -41,6 +42,7 @@ class Church {
     this.isActive = true,
     this.photoUrl,
     this.photoOverlayOpacity = 0.35,
+    this.history = '',
   });
 
   factory Church.fromFirestore(String id, Map<String, dynamic> data) {
@@ -64,6 +66,7 @@ class Church {
       isActive: data['isActive'] as bool? ?? true,
       photoUrl: data['photoUrl'] as String?,
       photoOverlayOpacity: (data['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35,
+      history: data['history'] as String? ?? '',
     );
   }
 
@@ -85,6 +88,7 @@ class Church {
         'isActive': isActive,
         'photoUrl': photoUrl,
         'photoOverlayOpacity': photoOverlayOpacity,
+        'history': history,
       };
 }
 
