@@ -184,44 +184,59 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
               width: double.infinity,
               color: AppColors.stone,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Row(
-                children: [
-                  const Expanded(child: Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
-                  if (isAdmin)
-                    IconButton(
-                      tooltip: _editMode ? 'Exit edit mode' : 'Edit hymns',
-                      icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
-                      onPressed: () => setState(() => _editMode = !_editMode),
-                    ),
-                  // Same uniform-header ask as Readings' own "View Hymns"/
-                  // "Browse the Bible" icons, mirrored here for symmetry -
-                  // a real tab switch (go_router branch route), not a
-                  // Navigator.push, for the same reason Readings' own
-                  // "View Hymns" button was just fixed to do the same:
-                  // ReadingsScreen is a bottom-nav tab root with no back
-                  // arrow of its own, so pushing a second copy on top
-                  // would be a dead end with no way back. A distinct icon
-                  // from "Browse all hymns" below (also menu_book_outlined)
-                  // so the two don't look identical in the same header.
-                  IconButton(
-                    key: _viewReadingsKey,
-                    tooltip: 'View Readings',
-                    icon: const Icon(Icons.today_outlined, color: Colors.white),
-                    onPressed: () => context.go('/readings'),
+              // CenteredContent (app_theme.dart) - the same wrapper this
+              // screen's own hymn list below already uses, and the one
+              // Readings' reading text uses too - just never applied to
+              // this header Row. 2026-12-14, project owner's own
+              // screenshot (wide desktop browser window): the plain
+              // Expanded title + far-right icons below stretched across
+              // the FULL window width, leaving a huge, ugly blank gap
+              // between "Hymns" and the icon cluster that the content
+              // below it doesn't have. On a phone this Row was never wide
+              // enough for that gap to be visible in the first place, so
+              // this only changes anything on a wide window - nothing
+              // moves on a phone, and the header now lines up with the
+              // same width the content below already uses.
+              child: CenteredContent(
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
+                      if (isAdmin)
+                        IconButton(
+                          tooltip: _editMode ? 'Exit edit mode' : 'Edit hymns',
+                          icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
+                          onPressed: () => setState(() => _editMode = !_editMode),
+                        ),
+                      // Same uniform-header ask as Readings' own "View Hymns"/
+                      // "Browse the Bible" icons, mirrored here for symmetry -
+                      // a real tab switch (go_router branch route), not a
+                      // Navigator.push, for the same reason Readings' own
+                      // "View Hymns" button was just fixed to do the same:
+                      // ReadingsScreen is a bottom-nav tab root with no back
+                      // arrow of its own, so pushing a second copy on top
+                      // would be a dead end with no way back. A distinct icon
+                      // from "Browse all hymns" below (also menu_book_outlined)
+                      // so the two don't look identical in the same header.
+                      IconButton(
+                        key: _viewReadingsKey,
+                        tooltip: 'View Readings',
+                        icon: const Icon(Icons.today_outlined, color: Colors.white),
+                        onPressed: () => context.go('/readings'),
+                      ),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _hymnsFuture,
+                        builder: (context, snap) => IconButton(
+                          key: _browseHymnsKey,
+                          tooltip: 'Browse all hymns',
+                          icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
+                          onPressed: snap.data == null ? null : () => _showBrowsePicker(snap.data!),
+                        ),
+                      ),
+                      const ProfileMenuButton(embedded: true),
+                    ],
                   ),
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _hymnsFuture,
-                    builder: (context, snap) => IconButton(
-                      key: _browseHymnsKey,
-                      tooltip: 'Browse all hymns',
-                      icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
-                      onPressed: snap.data == null ? null : () => _showBrowsePicker(snap.data!),
-                    ),
-                  ),
-                  const ProfileMenuButton(embedded: true),
-                ],
+                ),
               ),
-            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
