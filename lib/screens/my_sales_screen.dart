@@ -8,6 +8,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/profile_menu_button.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 
 /// Where a seller who's delivering an item themselves (rather than a real
 /// courier company) posts proof at each step - packed, on the way,
@@ -27,6 +29,7 @@ class _MySalesScreenState extends State<MySalesScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getMySales(AuthService().currentUser?.uid ?? '');
+    registerPageDiagnostics('My Sales', mySalesDiagnostics());
   }
 
   void _refresh() => setState(() { _future = FirestoreService().getMySales(AuthService().currentUser?.uid ?? ''); });

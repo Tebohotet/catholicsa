@@ -4,6 +4,7 @@ import '../providers/view_as_role_provider.dart';
 import '../theme/app_theme.dart';
 import '../app.dart';
 import '../screens/our_item_page.dart';
+import '../screens/page_management_screen.dart';
 
 /// Wraps the whole app's navigator content - this is what makes the icon
 /// appear on every page automatically, rather than needing to be added
@@ -25,6 +26,7 @@ class DeveloperDebugOverlay extends ConsumerStatefulWidget {
 class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
   bool _sheetOpen = false;
   bool _diagnosticsOpen = false;
+  bool _pageManagementOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +75,30 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
                     });
                   },
                   child: const Icon(Icons.bug_report_outlined, color: Colors.white, size: 18),
+                ),
+                const SizedBox(height: 8),
+                // 2026-12-14: project owner's own ask - "Page management,
+                // app navigation routes... with this, I can just run them
+                // all to see what page is failing." Same open/close
+                // pattern as the diagnostics icon right above it.
+                FloatingActionButton.small(
+                  heroTag: 'devPageManagementIcon',
+                  backgroundColor: AppColors.brass,
+                  onPressed: () {
+                    if (_pageManagementOpen) {
+                      final navState = rootNavigatorKey.currentState;
+                      if (navState != null) navState.pop();
+                      return;
+                    }
+                    final navContext = rootNavigatorKey.currentContext;
+                    if (navContext == null) return;
+                    setState(() => _pageManagementOpen = true);
+                    Navigator.push(navContext, MaterialPageRoute(builder: (_) => const PageManagementScreen()))
+                        .whenComplete(() {
+                      if (mounted) setState(() => _pageManagementOpen = false);
+                    });
+                  },
+                  child: const Icon(Icons.space_dashboard_outlined, color: Colors.white, size: 18),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(

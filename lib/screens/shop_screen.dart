@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hierarchy_summary_sections.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import 'search_screen.dart';
 
 /// Browses the marketplace across every parish, not just one church's
@@ -24,6 +26,7 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getNationalProducts();
+    registerPageDiagnostics('Shop', shopDiagnostics());
   }
 
   @override

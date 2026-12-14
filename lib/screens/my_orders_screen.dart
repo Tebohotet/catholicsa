@@ -6,6 +6,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/profile_menu_button.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 
 class MyOrdersScreen extends StatefulWidget {
   const MyOrdersScreen({super.key});
@@ -38,6 +40,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getMyOrders(AuthService().currentUser?.uid ?? '');
+    registerPageDiagnostics('My Orders', myOrdersDiagnostics());
   }
 
   void _refresh() => setState(() { _future = FirestoreService().getMyOrders(AuthService().currentUser?.uid ?? ''); });

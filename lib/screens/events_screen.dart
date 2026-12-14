@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import 'church_detail_screen.dart';
 
 class EventsScreen extends StatelessWidget {
@@ -11,6 +13,11 @@ class EventsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // This screen is a plain StatelessWidget (no initState to hook into),
+    // so it registers its own diagnostics right here in build() instead -
+    // a cheap, idempotent ValueNotifier assignment, safe to repeat on
+    // every rebuild, same as every other screen's own registration.
+    registerPageDiagnostics('Events', eventsDiagnostics());
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(

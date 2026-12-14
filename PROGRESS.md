@@ -921,3 +921,19 @@ You sent a lot in one message, and said yourself it's a disorder right now - fai
 6. Real handoff documentation - each parish with its own admin, a super-admin role above that, and plain step-by-step instructions with direct links, written for people who aren't very technical, so someone else could genuinely take this app over one day.
 
 All six are real and worth doing. Trying to do all six at once, on top of CI being red and three fresh fixes not yet confirmed live, is exactly the disorder you said you want out of - so I'm asking you directly which one to start with once the build's fixed, rather than spreading thin across all of them.
+
+## CI fixed, "do it all at once" started, 2026-12-14
+
+Good news first for once: the real reason CI was red turned out to be a genuine typo of mine - one line in the Bible screen referencing something that only exists in a different part of the code. Your own `flutter analyze` output caught it exactly. Fixed, pushed, and your GitHub Actions screenshot confirmed `main` is green again.
+
+You said "do it all at once" rather than one thing at a time, and added two more asks on top: the links not working, and the diagnostics page showing the same thing on every page. Here's what's actually built and committed so far, honestly - not all of it yet, just the first real pieces:
+
+- **One single list of every real page in the app**, with whether it has its own link today and whether it has real page-specific checks wired up. This is the foundation the next two items read from.
+- **A new "Page Management" screen** - open it the same way you already open the diagnostics bug icon (there's a new icon next to it now). It shows every page on that list, and a "Run All" button that runs every page's checks at once and shows pass/fail for each - exactly what you asked for: "I can just run them all to see what page is failing."
+- Map, Browse, Readings, Hymns, and Bible's own diagnostics now all read from that one shared list too, instead of three separate copies of the same checks that could quietly drift apart from each other.
+
+**Not done yet, still to come**: most other pages still don't have their own specific checks (they'll keep showing the generic list on the diagnostics page until wired up one by one); the shared page template (one place to fix the header/footer/bottom bar for every page); and giving every page its own real link. Flagging honestly rather than claiming more than what's actually live.
+
+Your own `flutter analyze` came back clean on all of the above - zero real errors, same as last time you checked, just a few harmless style suggestions.
+
+**9 more pages now have their own real checks**: Know Your Stuff, Events, Shop, My Bible Bookmarks, My Bible Notes, My Donations, My Orders, My Sales, and Account/Sign in. Picked carefully - only checks that just read data, nothing that could change or delete anything by being run. Still around 36 pages left with no specific checks of their own yet - an honest, ongoing list, not rushed to look more finished than it is.

@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 // accountRouteName / messagesRouteName live in profile_menu_button.dart -
 // see _closeProfileOverlays below for why.
 import '../app.dart';
@@ -198,30 +199,26 @@ class _HomeShellState extends State<HomeShell> {
   // trade-off: always tests "today," not necessarily whatever date is on
   // screen. Browse and Hymns had no diagnostics registered anywhere
   // before this at all - this gives both a first, real one.
+  // 2026-12-14: these 4 lists used to be written out right here, the only
+  // place Browse/Hymns had ever existed and a second, easy-to-miss copy
+  // of Map's own list (map_screen.dart keeps its own for the "opened
+  // straight to /map, never touched a tab" case - see its own initState
+  // comment). Pulled from lib/diagnostics/page_registry.dart now so
+  // there is exactly one copy of each page's checks, per the project
+  // owner's own "if the app is uniform, they just change one main" ask.
   void _syncDiagnosticsForTab(int index) {
     switch (index) {
       case 0:
-        registerPageDiagnostics('Map', [
-          TestCase('getAllChurches', () => FirestoreService().getAllChurches()),
-          TestCase('getLiturgicalDay (today)', () => FirestoreService().getLiturgicalDay(DateTime.now())),
-        ]);
+        registerPageDiagnostics('Map', mapDiagnostics());
         break;
       case 1:
-        registerPageDiagnostics('Browse', [
-          TestCase('getProvinces', () => FirestoreService().getProvinces()),
-          TestCase('getActiveParishes', () => FirestoreService().getActiveParishes()),
-        ]);
+        registerPageDiagnostics('Browse', browseDiagnostics());
         break;
       case 2:
-        registerPageDiagnostics('Readings', [
-          TestCase('getLiturgicalDay (today)', () => FirestoreService().getLiturgicalDay(DateTime.now())),
-          TestCase('getFeastForDate (today)', () => FirestoreService().getFeastForDate(DateTime.now())),
-        ]);
+        registerPageDiagnostics('Readings', readingsDiagnostics());
         break;
       case 3:
-        registerPageDiagnostics('Hymns', [
-          TestCase('getHymns', () => FirestoreService().getHymns()),
-        ]);
+        registerPageDiagnostics('Hymns', hymnsDiagnostics());
         break;
     }
   }

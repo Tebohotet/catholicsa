@@ -12,6 +12,7 @@ import 'bible_screen.dart';
 import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../app.dart';
 
@@ -131,10 +132,14 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         _showMapTips();
       });
     });
-    registerPageDiagnostics('Map', [
-      TestCase('getAllChurches', () => FirestoreService().getAllChurches()),
-      TestCase('getLiturgicalDay (for daily verse card)', () => FirestoreService().getLiturgicalDay(DateTime.now())),
-    ]);
+    // 2026-12-14: pulled from lib/diagnostics/page_registry.dart - this
+    // used to be its own separate copy of the same two checks
+    // home_screen.dart's _syncDiagnosticsForTab also ran, so a change to
+    // one could silently drift from the other. Still registered here too
+    // (not just from home_screen.dart) because this screen is also
+    // reachable without ever going through HomeShell's own tab-switch
+    // logic - straight to /map on page load.
+    registerPageDiagnostics('Map', mapDiagnostics());
   }
 
   void _showMapTips() {

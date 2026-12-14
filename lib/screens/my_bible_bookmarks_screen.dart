@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import 'bible_screen.dart';
 
 class MyBibleBookmarksScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class _MyBibleBookmarksScreenState extends State<MyBibleBookmarksScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getMyBibleBookmarks();
+    registerPageDiagnostics('My Bible Bookmarks', myBibleBookmarksDiagnostics());
   }
 
   void _refresh() => setState(() { _future = FirestoreService().getMyBibleBookmarks(); });

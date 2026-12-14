@@ -4,6 +4,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/profile_menu_button.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 
 /// Same reasoning as My Orders - a donor previously got one push
 /// notification on status change and then had nowhere in the app to
@@ -22,6 +24,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getMyDonations(AuthService().currentUser?.uid ?? '');
+    registerPageDiagnostics('My Donations', myDonationsDiagnostics());
   }
 
   String _statusLabel(String? status) {

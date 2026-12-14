@@ -3,6 +3,8 @@ import '../theme/app_theme.dart';
 import '../services/firestore_service.dart';
 import '../widgets/profile_menu_button.dart';
 import '../models/know_your_stuff.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 
 /// Reference/catechesis content for new and returning Catholics - prayers
 /// worth knowing by heart, what things in a church mean and how to use
@@ -34,6 +36,7 @@ class _KnowYourStuffScreenState extends State<KnowYourStuffScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getKnowYourStuffSections();
+    registerPageDiagnostics('Know Your Stuff', knowYourStuffDiagnostics());
   }
 
   @override

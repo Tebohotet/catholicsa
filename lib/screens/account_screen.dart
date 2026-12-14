@@ -23,12 +23,17 @@ import 'my_bible_notes_screen.dart';
 import 'hymns_screen.dart';
 import 'server_driven_page_screen.dart';
 import 'messaging/messages_inbox_screen.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // ConsumerWidget has no initState either - same reasoning as
+    // EventsScreen's own registration.
+    registerPageDiagnostics('Account / Sign in', accountDiagnostics());
     final authState = ref.watch(authStateProvider);
     final viewAs = ref.watch(viewAsRoleProvider);
     return Scaffold(

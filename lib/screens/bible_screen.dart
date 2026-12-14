@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../services/firestore_service.dart';
 import '../services/engagement_service.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import '../theme/app_theme.dart';
 import '../utils/bible_citation_parser.dart';
 import '../utils/psalm_numbering.dart';
@@ -60,14 +61,9 @@ class _BibleScreenState extends State<BibleScreen> {
   void initState() {
     super.initState();
     _init();
-    registerPageDiagnostics('Bible', [
-      TestCase('getBibleTranslations', () => FirestoreService().getBibleTranslations()),
-      TestCase('searchBibleVerses (test query)', () async {
-        final translations = await FirestoreService().getBibleTranslations();
-        if (translations.isEmpty) return 'No translations exist yet - nothing to search';
-        return FirestoreService().searchBibleVerses(translationCode: translations.first['id'], query: 'god');
-      }),
-    ]);
+    // 2026-12-14: pulled from lib/diagnostics/page_registry.dart - one
+    // copy of this page's checks instead of its own inline list.
+    registerPageDiagnostics('Bible', bibleDiagnostics());
   }
 
   /// Real, confirmed bug - project owner's own backlog item: "The tap-

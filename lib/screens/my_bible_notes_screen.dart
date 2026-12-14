@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
+import '../providers/page_diagnostics_provider.dart';
+import '../diagnostics/page_registry.dart';
 import 'bible_screen.dart';
 
 /// Lists every verse the signed-in user has highlighted and/or added a
@@ -23,6 +25,7 @@ class _MyBibleNotesScreenState extends State<MyBibleNotesScreen> {
   void initState() {
     super.initState();
     _future = FirestoreService().getMyBibleVerseNotes();
+    registerPageDiagnostics('My Bible Notes', myBibleNotesDiagnostics());
   }
 
   void _refresh() => setState(() { _future = FirestoreService().getMyBibleVerseNotes(); });
