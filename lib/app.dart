@@ -28,9 +28,19 @@ import 'screens/my_orders_screen.dart';
 import 'screens/my_sales_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/privacy_policy_screen.dart';
+import 'screens/super_admin_hub_screen.dart';
+import 'screens/super_admin_users_screen.dart';
+import 'screens/super_admin_panel_screen.dart';
+import 'screens/super_admin_system_screen.dart';
+import 'screens/super_admin_store_screen.dart';
+import 'screens/super_admin_development_screen.dart';
+import 'screens/super_admin_designer_screen.dart';
+import 'screens/super_admin_directory_screen.dart';
+import 'screens/super_admin_parishes_screen.dart';
 import 'providers/design_tokens_provider.dart';
 import 'providers/branding_provider.dart';
 import 'widgets/developer_debug_overlay.dart';
+import 'widgets/super_admin_gate.dart';
 
 /// Lets NotificationService show a SnackBar for a foreground push message
 /// from anywhere, without needing a BuildContext from whichever tab happens
@@ -235,6 +245,28 @@ final GoRouter appRouter = GoRouter(
         label: state.uri.queryParameters['label'],
       ),
     ),
+    // The 9 real Super Admin pages reached from SuperAdminHubScreen - the
+    // project owner's own ask, 2026-12-14: "I need all the links working,
+    // even admin." Same proven-safe shape as every route above (plain
+    // top-level GoRoute, no parentNavigatorKey), each one wrapped in
+    // SuperAdminGate (see that file's own comment) since these screens
+    // previously trusted being reached only through the one gated button
+    // inside AccountScreen and never checked anything themselves - a
+    // direct URL needs that same check at the destination now.
+    // AdminSectionHost sub-pages one level below these (Dev Flags, Saints
+    // Database, Marketplace Fee, and the rest) stay reached by push only,
+    // same as the "My X" pages one level under Account - not their own
+    // top-level routes, same reasoning as this file's own "Phase 2" note
+    // above about scope.
+    GoRoute(path: '/super-admin', builder: (context, state) => const SuperAdminGate(title: 'Super Admin', child: SuperAdminHubScreen())),
+    GoRoute(path: '/super-admin/users', builder: (context, state) => const SuperAdminGate(title: 'Users', child: SuperAdminUsersScreen())),
+    GoRoute(path: '/super-admin/roles', builder: (context, state) => const SuperAdminGate(title: 'Roles', child: SuperAdminPanelScreen())),
+    GoRoute(path: '/super-admin/system', builder: (context, state) => const SuperAdminGate(title: 'System', child: SuperAdminSystemScreen())),
+    GoRoute(path: '/super-admin/store', builder: (context, state) => const SuperAdminGate(title: 'Store', child: SuperAdminStoreScreen())),
+    GoRoute(path: '/super-admin/development', builder: (context, state) => const SuperAdminGate(title: 'Development', child: SuperAdminDevelopmentScreen())),
+    GoRoute(path: '/super-admin/designer', builder: (context, state) => const SuperAdminGate(title: 'Designer', child: SuperAdminDesignerScreen())),
+    GoRoute(path: '/super-admin/directory', builder: (context, state) => const SuperAdminGate(title: 'Directory', child: SuperAdminDirectoryScreen())),
+    GoRoute(path: '/super-admin/parishes', builder: (context, state) => const SuperAdminGate(title: 'Parishes & Churches', child: SuperAdminParishesScreen())),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => HomeShell(navigationShell: navigationShell),
       branches: [

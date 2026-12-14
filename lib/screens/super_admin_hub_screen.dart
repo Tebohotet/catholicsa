@@ -10,7 +10,7 @@ import 'super_admin_parishes_screen.dart';
 import 'logs_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
-import '../widgets/profile_menu_button.dart';
+import '../widgets/app_page_header.dart';
 
 /// The real landing menu for Super Admin - focused categories instead
 /// of one long scroll through seventeen sections. Role grants/revokes
@@ -32,19 +32,7 @@ class SuperAdminHubScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('Super Admin', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                  const Spacer(),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
-            ),
+            const AppPageHeader(title: 'Super Admin'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

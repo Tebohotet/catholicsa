@@ -54,7 +54,17 @@ class MessagesInboxScreen extends StatelessWidget {
                         const SizedBox(height: 20),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(
+                          // pushReplacement, not push - 2026-12-14, project
+                          // owner's own report: the floating profile icon
+                          // stayed gone after visiting Messages signed out.
+                          // A plain push here left this screen AND Account
+                          // both on the tab's Navigator stack (2 deep, not
+                          // the usual 1), so one "back" tap - or however the
+                          // observer ends up resyncing - wasn't enough to
+                          // get back to a real tab root. Replacing this
+                          // screen with Account keeps the stack at the same
+                          // depth every other Account/Messages visit uses.
+                          onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(
                             builder: (_) => const AccountScreen(),
                             settings: const RouteSettings(name: accountRouteName),
                           )),
