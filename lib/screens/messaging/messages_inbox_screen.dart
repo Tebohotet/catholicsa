@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_page_header.dart';
+import '../../widgets/profile_menu_button.dart' show accountRouteName;
+import '../account_screen.dart';
 import 'chat_screen.dart';
 
 /// The inbox - every conversation this signed-in user is part of, most
@@ -15,6 +18,59 @@ class MessagesInboxScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Project owner's own screenshot, 2026-12-14: opening /messages signed
+    // out left the spinner below running forever. Root cause was in
+    // messaging_service.dart's streamMyConversations(), not here - signed
+    // out, it returns Stream.empty() (zero events, ever), so the
+    // StreamBuilder below never gets a data OR an error event and just
+    // spins forever. Guarding here, before that stream is even created, is
+    // simpler than changing what the stream itself returns, and also lets
+    // the header skip the profile menu - nothing useful behind it either
+    // when there's no one signed in to show messages for.
+    if (FirebaseAuth.instance.currentUser == null) {
+      return Scaffold(
+        backgroundColor: AppColors.paper,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AppPageHeader(title: 'Messages', showProfileMenu: false),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.forum_outlined, size: 48, color: AppColors.stone),
+                        const SizedBox(height: 16),
+                        const Text('Sign in to see your messages', style: TextStyle(fontFamily: appSerif, fontSize: 18)),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Conversations with other members are saved to your account.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: Colors.black54),
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => const AccountScreen(),
+                            settings: const RouteSettings(name: accountRouteName),
+                          )),
+                          icon: const Icon(Icons.login),
+                          label: const Text('Sign In'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(

@@ -122,7 +122,9 @@ class _MySalesScreenState extends State<MySalesScreen> {
                                                   padding: const EdgeInsets.only(top: 2),
                                                   child: ClipRRect(
                                                     borderRadius: BorderRadius.circular(4),
-                                                    child: Image.network(m['photoUrl'], height: 60, width: 60, fit: BoxFit.cover),
+                                                    child: Image.network(m['photoUrl'], height: 60, width: 60, fit: BoxFit.cover,
+                                                        errorBuilder: (_, __, ___) => Container(height: 60, width: 60, color: AppColors.paperDark,
+                                                            child: const Icon(Icons.image_not_supported, color: AppColors.brass, size: 20))),
                                                   ),
                                                 ),
                                             ],

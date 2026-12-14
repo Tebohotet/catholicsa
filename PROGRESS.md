@@ -1013,3 +1013,64 @@ Payment Settings).
 Please check your GitHub Actions run and try a hard refresh on a couple of these new links directly
 (e.g. open /account, /shop, /events) particularly carefully this time - this is the first change this
 session that touches the app's own routing file, which has bitten us before.
+
+---
+
+2026-12-14 - Fixed: some "broken image" errors in the error log you pasted
+
+While we waited for the PR, I went through the 200-error log you pasted.
+
+Good news first: the map-loading crash (the single biggest category, 84 of the 200 errors) looks fixed
+already by today's earlier deploy - only 1 of those 84 happened after that fix went live, so that one
+looks solved.
+
+I also found and fixed a smaller bug: 8 "can't load this image" errors, the most recent one just tonight.
+Likely cause - the little placeholder photo shown when you're adding a church with no photo yet uses a
+free outside image service, and that free service occasionally fails and sends back an error page instead
+of a picture, which crashed the image instead of just showing a blank space. I fixed that, plus two
+similar spots (the Saint of the Day picture on the Readings tab, and a photo preview on My Sales) so a
+failed image now just quietly shows a small icon instead of logging an error.
+
+Still open, not yet fixed: about 66 errors related to notifications setup running in the background (the
+"service worker"). I looked into it but couldn't pin down the exact cause yet without being able to open
+the live site myself - still on the list for next time.
+
+Nothing new to test here really - this one's about quietly not breaking rather than changing how anything
+looks or works.
+
+---
+
+2026-12-14 - Fixed the 3 bugs from your 4 screenshots
+
+Thank you for testing and sending screenshots - that's exactly what makes these fast to find.
+
+**First, the explanation for "logo not showing":** your 4th screenshot (Page Management, "9 have a real URL
+today") confirms the live site is still running the OLD version - the PR into `main` hasn't merged yet.
+That's why the logo isn't visible - that code simply isn't live yet, nothing wrong with it. Once that PR
+merges, it'll show up along with everything else from today.
+
+**Fixed: the double bottom menu bar on Browse.** Found the exact cause - a parish page was adding its own
+copy of the bottom menu on top of the one that was already there, specifically when there's only one
+church group to show (which looks like your current test data). Fixed so it only shows once.
+
+**Fixed: Messages stuck loading forever when not signed in.** It was trying to load your messages before
+checking whether anyone was signed in, so it just spun forever with nothing to show. Now, if you open
+Messages without being signed in, it shows a clean "Sign in to see your messages" screen with a Sign In
+button instead, and skips showing the profile icon too since there's nothing useful behind it until you're
+signed in.
+
+**Fixed: no logo/favicon in the browser tab.** You're right, this had never actually been set - the little
+icon in the browser tab (and the app icon if someone adds CatholicSA to their home screen) was still
+Flutter's own generic default. I've put in a simple placeholder mark for now (a cross on the app's stone/
+brass colours) so the tab, home-screen icon and "add to home screen" prompt all look like CatholicSA
+instead of a generic placeholder. This is a plain placeholder, not a real designed logo - easy to swap for
+a proper one later whenever you're ready for that.
+
+**One honest note:** the double-bottom-bar bug might also show up the same way when drilling into a parish
+from a Diocese page specifically (not just Browse) - I didn't fix that spot yet because I couldn't confirm
+it's actually broken without testing it live myself, and this routing area has a track record of needing
+real testing to get right. If you spot two bars anywhere else, that's probably it - let me know and I'll
+fix that spot too.
+
+Please test once the PR is live: open Browse (should show one bottom bar, not two), open Messages while
+signed out (should show a sign-in prompt, not a spinner), and check the browser tab/favicon.

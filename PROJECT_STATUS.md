@@ -667,3 +667,138 @@ settings (needs a parishId). Candidates for the next pass, in roughly that order
 touches `app.dart`'s own route table, the single most failure-prone file in this app's recent history, so
 please check the live GitHub Actions run and a real refresh-on-each-new-URL test particularly carefully
 before trusting it.
+
+---
+
+2026-12-14 - Investigated + fixed: broken-image icon bug (ImageCodecException) from the production error log
+
+The user pasted a 200-error production log export (Logs page CSV-style export, Nov 28 - Dec 14). Analysis
+(Python, grouped by normalized error message + timestamp distribution):
+
+- 84 occurrences were the FlutterMap/MapController race ("rendered at least once before using the
+  MapController"). Timestamp check: 83 of 84 happened BEFORE today's 5:49 PM CI-fix deploy (commit
+  3788cab), only 1 after - strong evidence this bug is now resolved in production.
+- 66 occurrences were Firebase Messaging service-worker errors ("Unexpected token '<'" on
+  firebase-messaging-sw.js / "ServiceWorker script evaluation failed"). Evidence is mixed: one subtype's
+  last occurrence was right up to today's deploy window, the other's was two days ago. NOT yet
+  conclusively resolved and NOT yet root-caused - `web/firebase-messaging-sw.js` itself was read and its
+  content is valid, so the bug (if still live) is in how it's being served from `build/web/`, not the
+  source file. Left open - needs live browser network-tab access to a real deploy to actually confirm,
+  which isn't available from this sandbox.
+- 8 occurrences were `ImageCodecException` ("File header was [0x3c 0x21 0x44 0x4f 0x43 0x54 0x59 0x50 0x45
+  0x20]" - that hex decodes to literally `<!DOCTYPE `, i.e. the app received an HTML error page instead of
+  an image). Most recent occurrence was 22:41 TODAY, i.e. AFTER today's 5:49 PM deploy - confirmed still
+  actively happening, unlike the MapController bug. **Root-caused and fixed this session** (see below).
+
+Root cause of the ImageCodecException: grepped every `Image.network(` call across `lib/screens`. Most
+already had an `errorBuilder` from earlier hardening (`church.photoUrl`, `c.photoUrl`, `qrImageUrl`). Five
+call sites did not:
+
+- `readings_screen.dart` (x2) - `saint['imageUrl']`, sourced from the Firestore `saints` collection
+  (external image URLs, reliability outside our control). Readings is one of the 4 main nav tabs, visited
+  constantly - matches the recurring-but-sparse pattern in the log.
+- `church_detail_screen.dart` (x2) - `_sampleBanner`/`_sampleLogo`, both hardcoded to `picsum.photos` (a
+  free third-party placeholder-image service), shown only in admin preview mode (`_previewPhotos`) when
+  entering a church that has no real photo yet. All 200 log entries are attributed to `ddomkopo@gmail.com`
+  (the admin/dev account, 146 of 200) or two other known users, and `picsum.photos` is a free public
+  service with no uptime guarantee - this is the single most likely culprit: testing a church with no
+  photo yet hits this path, picsum occasionally serves an error page instead of an image, Flutter tries to
+  decode the HTML as an image and throws.
+- `my_sales_screen.dart` (x1) - `m['photoUrl']`, a marketplace sale-message's attached photo.
+
+Fix: added `errorBuilder` to all 5 call sites, each showing a small graceful fallback icon instead of a
+broken image / uncaught error - matching the exact pattern already used on the other `Image.network` calls
+in the same files. No behavior change for a successfully-loading image; a failed one now shows a small
+icon instead of silently throwing and logging an error to the Logs page. Low-risk, purely additive, does
+not touch routing or `app.dart`.
+
+Files changed: `lib/screens/readings_screen.dart`, `lib/screens/church_detail_screen.dart`,
+`lib/screens/my_sales_screen.dart`. All committed byte-exact on the first attempt (CRLF verified,
+brace/paren counts verified balanced before commit).
+
+Not yet done: the service-worker errors (41 + 25 occurrences) remain unresolved and un-root-caused - next
+suspicion is something in how `firebase-messaging-sw.js` is actually served from the deployed `build/web/`
+output (possibly interacting with `firebase.json`'s catch-all `"**" -> "/index.html"` rewrite if the file
+is ever missing/stale in a given deploy), but this needs live browser access to confirm and was not
+attempted this round.
+
+---
+
+2026-12-14 - User tested the still-live (old) build and sent 4 screenshots: Map, Browse (double bottom
+bar), Messages (stuck loading, incognito/signed-out), and Page Management still showing "9 have a real URL
+today." Fixed 2 of the 3 real bugs found; confirmed the 4th screenshot explains the "logo not showing"
+report.
+
+**Confirmed first, not a new bug**: Page Management's "9 have a real URL today" (should read 26 after this
+session's routing work) proves the live site is still running the OLD deployed build - the PR into `main`
+hasn't merged yet. This alone explains why the logo/eFundaSA credit aren't visible yet - that code isn't
+live. Nothing to fix here, just confirms the deploy is still the blocker.
+
+**Bug 1, fixed - double bottom nav bar on Browse.** Root cause, traced through the actual code (not
+guessed): `ParishDetailScreen` carries its own `bottomNavigationBar` (added 2026-12-13 for a *different*
+bug - see that file's own comment), under the assumption that it's always reached by a plain top-level
+go_router route with no HomeShell underneath. That's true for a shared link/cold load
+(`/:parishSlug` route), but FALSE for `browse_screen.dart`'s own "skip straight to the one parish" case
+(`active.length == 1`) and its parish-list tap, both of which build/push `ParishDetailScreen` *inside* the
+Browse tab's own nested navigator - so HomeShell's own persistent bottom nav (confirmed in
+`home_screen.dart`'s own comment: "stays on screen under every pushed screen in every tab") is still
+mounted underneath, and `ParishDetailScreen`'s own bar stacks a second one on top. Matches the
+screenshot exactly - reached via `#/browse`, "St Jude Parish" shown directly (the single-active-parish skip
+path, not a list tap), two bars visible.
+
+Fix: added a `showOwnBottomNav` field to `ParishDetailScreen` (default `true`, so every untouched call
+site keeps its current behaviour) and a `ParishDetailScreen.open(context, parishId: ...)` static helper -
+same proven pattern as `ChurchDetailScreen.open()` (see that file's own 2026-12-06 comment for the fix
+history), using `context.go()` so the screen is always reached through the real `/:parishSlug` route, which
+genuinely has no HomeShell underneath it. Updated:
+- `browse_screen.dart`'s single-parish skip -> passes `showOwnBottomNav: false` (embedded directly in the
+  tab, HomeShell's bar already showing).
+- `browse_screen.dart`'s parish-list tap -> now calls `.open()` instead of a plain `Navigator.push`.
+- `parish_detail_screen.dart`'s own `QuickNavIcons(bibleShowsOwnBottomNav: ...)` now follows the same flag
+  instead of being hardcoded `true`, so a Bible screen pushed from the "skip" case doesn't pick up the
+  identical bug one level deeper.
+
+**Deliberately NOT changed this round**: `diocese_detail_screen.dart` has the same two shapes
+(a single-parish skip at line ~48, and a parish-list push at line ~178) and `church_detail_screen.dart` has
+one more (`_openParish`). Traced `_openParish` by hand - `ChurchDetailScreen` is only ever reached via
+`.open()` (`context.go()`, a true top-level route, no HomeShell underneath), so a plain push from inside it
+lands on the root Navigator and is NOT buggy; left unchanged on purpose. `diocese_detail_screen.dart` is
+genuinely ambiguous - `DioceseDetailScreen` can now be reached both via the new top-level
+`/diocese/:dioceseId` route (no HomeShell) AND via a nested push from `province_detail_screen.dart`/Browse's
+hierarchy (HomeShell present), so whether its own `ParishDetailScreen` call sites need `showOwnBottomNav:
+false` depends on how the user got there - not something to guess at without live-testing, given this exact
+file family's documented history of needing real browser testing to get right. Flagging this as a likely
+SAME bug, not yet confirmed/reproduced (the user's screenshot was Browse, not Diocese), for next time.
+
+**Bug 2, fixed - Messages spinning forever when signed out.** Root cause: `messaging_service.dart`'s
+`streamMyConversations()` returns `Stream.empty()` when signed out - a stream that never emits a data OR
+an error event, so the `StreamBuilder` in `messages_inbox_screen.dart` had no way to ever leave its loading
+spinner (the file's own comment on `snap.hasError` was written assuming the stream would at least error out
+when signed out - it doesn't). Fixed in `messages_inbox_screen.dart` itself (simpler than changing what the
+shared stream returns): checks `FirebaseAuth.instance.currentUser` before building the StreamBuilder at
+all; when signed out, shows a plain "Sign in to see your messages" card with a Sign In button, and the
+header's profile-menu icon is hidden too (`showProfileMenu: false` - nothing useful behind it either, for
+a signed-out visitor on this specific page).
+
+**Bug 3, fixed - favicon/app icons never customised.** Confirmed via file timestamps: `favicon.png` and all
+4 `web/icons/*.png` files still had their ORIGINAL 2026-11 Flutter-scaffold timestamps - never touched
+since the project was created, still the default Flutter "F" mark. Generated a simple branded set (brass
+cross on a stone-coloured rounded square, matching `AppColors.stone`/`AppColors.brass`) with Pillow and
+replaced all 5 files (`favicon.png`, `Icon-192.png`, `Icon-512.png`, `Icon-maskable-192.png`,
+`Icon-maskable-512.png`). Also updated `web/index.html` (page title "catholicsa" -> "CatholicSA", a real
+`<meta name="description">` instead of "A new Flutter project.", added `<meta name="theme-color"
+content="#324054">`) and `web/manifest.json` (name/short_name -> "CatholicSA",
+background_color/theme_color #0175C2 [Flutter's own default blue, never changed] -> #324054, a real
+description). This is a plain placeholder mark, not a real logo - matches the "for now please just make
+CatholicSA" scope from this session's earlier logo work; swapping in a real designed logo later is still a
+clean single-file swap (these same 5 files).
+
+All of this round's files committed to device - 3 `.dart` files (`parish_detail_screen.dart`,
+`browse_screen.dart`, `messages_inbox_screen.dart`), `index.html`, `manifest.json`, and 5 `.png` icon files.
+Text files verified byte-exact; the PNGs came back a different (larger) byte size after commit but were
+re-read and visually confirmed to be the same correct image, just re-encoded somewhere in the transfer -
+not a content problem.
+
+Not yet done, still needs the user: the PR into `main` still hasn't merged (per Page Management's own
+"9 of 49" count) - everything from today, now including these 3 fixes, is still waiting on that to actually
+go live and become testable.
