@@ -840,7 +840,7 @@ class _BibleScreenState extends State<BibleScreen> {
                                   );
                                 },
                               ),
-                              _CrossReferencesBlock(bookCode: _selectedBookCode!, chapter: _selectedChapter!, manifestBooks: _manifestBooks),
+                              _CrossReferencesBlock(bookCode: _selectedBookCode!, chapter: _selectedChapter!, manifestBooks: _manifestBooks, showBottomNav: widget.showBottomNav),
                             ],
                           ),
                         );
@@ -862,7 +862,15 @@ class _CrossReferencesBlock extends StatelessWidget {
   final String bookCode;
   final int chapter;
   final List<Map<String, dynamic>> manifestBooks;
-  const _CrossReferencesBlock({required this.bookCode, required this.chapter, required this.manifestBooks});
+  // Real compile error caught by the project owner's own `flutter analyze`,
+  // 2026-12-14: "Undefined name 'widget'." This class is a plain
+  // StatelessWidget, not part of _BibleScreenState - the showBottomNav
+  // forwarding added alongside the multi-range highlighting work wrongly
+  // assumed `widget` (only ever valid inside a State) was reachable here.
+  // Fixed by threading the value through as a real constructor field
+  // instead, same as every other field this class already takes.
+  final bool showBottomNav;
+  const _CrossReferencesBlock({required this.bookCode, required this.chapter, required this.manifestBooks, required this.showBottomNav});
 
   String _bookName(String? code) => manifestBooks.firstWhere((b) => b['code'] == code, orElse: () => {'name': code ?? ''})['name'];
 
@@ -889,8 +897,10 @@ class _CrossReferencesBlock extends StatelessWidget {
                   child: InkWell(
                     onTap: () => Navigator.push(context, MaterialPageRoute(
                       // Same showBottomNav forwarding as the QuickNavIcons
-                      // push above, same reason.
-                      builder: (_) => BibleScreen(citation: '${_bookName(otherBook)} $otherChapter:1', label: 'Related Passage', showBottomNav: widget.showBottomNav),
+                      // push on the main BibleScreen header - this is the
+                      // constructor field version of that, since this
+                      // class has no `widget` of its own to read.
+                      builder: (_) => BibleScreen(citation: '${_bookName(otherBook)} $otherChapter:1', label: 'Related Passage', showBottomNav: showBottomNav),
                     )),
                     child: Row(
                       children: [
