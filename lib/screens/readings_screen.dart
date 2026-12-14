@@ -1147,7 +1147,9 @@ class _SaintFeatureCard extends StatelessWidget {
                 if (saint['imageUrl'] != null) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: Image.network(saint['imageUrl'], width: 84, height: 100, fit: BoxFit.cover),
+                    child: Image.network(saint['imageUrl'], width: 84, height: 100, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(width: 84, height: 100, color: AppColors.paperDark,
+                            child: const Icon(Icons.person, color: AppColors.brass, size: 28))),
                   ),
                   const SizedBox(width: 12),
                 ],
@@ -1189,7 +1191,9 @@ class _SaintDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (saint['imageUrl'] != null)
-                ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(saint['imageUrl'], height: 160, width: double.infinity, fit: BoxFit.cover)),
+                ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(saint['imageUrl'], height: 160, width: double.infinity, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(height: 160, width: double.infinity, color: AppColors.paperDark,
+                        child: const Icon(Icons.person, color: AppColors.brass, size: 36)))),
               if (saint['imageUrl'] != null) const SizedBox(height: 12),
               Text(saint['name'] ?? '', style: const TextStyle(fontFamily: appSerif, fontSize: 18)),
               if (saint['feastDay'] != null)

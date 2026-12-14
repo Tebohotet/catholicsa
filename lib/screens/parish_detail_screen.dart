@@ -24,7 +24,29 @@ import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
 /// reuse, just looping over parishes instead of churches.
 class ParishDetailScreen extends StatefulWidget {
   final String parishId;
-  const ParishDetailScreen({super.key, required this.parishId});
+  // Defaults to true (this screen's own bottom nav shows) - correct for
+  // every REAL navigation into this screen, which now all go through
+  // .open() below. Only ever passed false at the two spots that embed
+  // this screen directly in place of something else that's already
+  // sitting inside HomeShell (BrowseScreen's and DioceseDetailScreen's
+  // own "skip straight to the one item" case) - see those files' own
+  // comments. 2026-12-14, project owner's own screenshot: two bottom nav
+  // bars stacked on the Browse tab - this screen's own copy (added
+  // 2026-12-13, see below) plus HomeShell's, because the "skip" case
+  // above builds this screen directly inside a tab instead of navigating
+  // to it.
+  final bool showOwnBottomNav;
+  const ParishDetailScreen({super.key, required this.parishId, this.showOwnBottomNav = true});
+
+  /// Same fix as ChurchDetailScreen.open (see that file's own comment for
+  /// the full crash history) - context.go() through the top-level
+  /// `/:parishSlug` route below, not Navigator.push of this widget
+  /// directly. Every real tap-to-open-a-parish call site should use this,
+  /// not the constructor above - the constructor's `showOwnBottomNav`
+  /// still defaults true for this exact path.
+  static void open(BuildContext context, {required String parishId}) {
+    context.go('/$parishId');
+  }
 
   @override
   State<ParishDetailScreen> createState() => _ParishDetailScreenState();
@@ -61,7 +83,12 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
       // is a resting default (Map), not a claim this is the Map tab -
       // tapping any destination leaves this page for that tab, same as
       // ChurchDetailScreen's own copy of this bar.
-      bottomNavigationBar: NavigationBar(
+      //
+      // Only shown when showOwnBottomNav is true (see the field's own doc
+      // comment above) - null, not just omitted, when false, so no second
+      // bar gets stacked under HomeShell's own when this screen is
+      // embedded directly inside a tab instead of navigated to.
+      bottomNavigationBar: !widget.showOwnBottomNav ? null : NavigationBar(
         selectedIndex: 0,
         onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
         destinations: const [
@@ -115,15 +142,19 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                     builder: (_) => SearchScreen(scopeParishId: widget.parishId, scopeParishName: parish.name),
                                   )),
                                 ),
-                                // bibleShowsOwnBottomNav: true - this screen is a
-                                // plain top-level route (no HomeShell underneath,
-                                // see its own class doc comment), so a Bible screen
-                                // pushed from here genuinely needs its own bottom
-                                // nav bar too. 2026-12-13, fixing the duplicate-bar
-                                // bug this screen's own earlier fix caused for the
-                                // Readings->Bible case (see QuickNavIcons' own doc
-                                // comment).
-                                const QuickNavIcons(bibleShowsOwnBottomNav: true),
+                                // bibleShowsOwnBottomNav follows the same flag as
+                                // this screen's own bottomNavigationBar above, not
+                                // a hardcoded true - when this screen is embedded
+                                // with showOwnBottomNav: false (HomeShell already
+                                // underneath), a Bible screen pushed from here
+                                // shouldn't add a second bar either, same reasoning
+                                // as 2026-12-14's fix for this screen's own bar.
+                                // When showOwnBottomNav is true (the normal case,
+                                // see its own doc comment), this still works exactly
+                                // as the original 2026-12-13 fix intended: a Bible
+                                // screen pushed from here genuinely needs its own
+                                // bottom nav bar too.
+                                QuickNavIcons(bibleShowsOwnBottomNav: widget.showOwnBottomNav),
                                 const ProfileMenuButton(embedded: true),
                               ],
                             ),

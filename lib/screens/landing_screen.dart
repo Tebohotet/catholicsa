@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/powered_by_badge.dart';
 
 /// The app's first screen, shown on every cold start ahead of onboarding
 /// and the home screen - deliberately *not* a one-time "seen it" flag
@@ -57,12 +59,7 @@ class LandingScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Center(child: Icon(Icons.church, size: 64, color: AppColors.brass)),
-                        const SizedBox(height: 16),
-                        const Center(
-                          child: Text('CatholicSA',
-                              style: TextStyle(fontFamily: appSerif, fontSize: 30, color: AppColors.stoneDark)),
-                        ),
+                        const Center(child: AppLogo()),
                         const SizedBox(height: 28),
                         const Text('About Us',
                             style: TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark)),
@@ -98,13 +95,19 @@ class LandingScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-                    onPressed: onContinue,
-                    child: const Text('Continue'),
-                  ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
+                        onPressed: onContinue,
+                        child: const Text('Continue'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const PoweredByBadge(),
+                  ],
                 ),
               ),
             ),

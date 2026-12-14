@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'profile_menu_button.dart';
+import 'app_logo.dart';
 
 /// The one shared header every non-tab-root screen should use from here
 /// on - 2026-12-14, the project owner's own ask: "if the page is missing
@@ -72,6 +73,11 @@ class AppPageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Small brand kicker above the page title - the project
+                // owner's own "add the logo to the app" ask, 2026-12-14.
+                // Kept small and above the title rather than beside it so
+                // it never competes with a long page title for width.
+                const AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
                 Text(
                   title,
                   style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),

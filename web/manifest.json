@@ -1,11 +1,11 @@
 {
-    "name": "catholicsa",
-    "short_name": "catholicsa",
+    "name": "CatholicSA",
+    "short_name": "CatholicSA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#324054",
+    "theme_color": "#324054",
+    "description": "Find a Catholic church near you in South Africa - Mass times, readings, hymns and parish contacts.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

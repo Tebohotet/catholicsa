@@ -347,7 +347,9 @@ extension CommunitySearchService on FirestoreService {
     final docs = await _queryWithParishScope(_db.collectionGroup('churches'), parishIds);
     return docs
         .map((c) => {...c, 'parishId': c['parishId'] ?? (c['_ref'] as DocumentReference).parent.parent!.id})
-        .where((c) => (c['name'] as String? ?? '').toLowerCase().contains(q))
+        .where((c) =>
+            (c['name'] as String? ?? '').toLowerCase().contains(q) ||
+            (c['history'] as String? ?? '').toLowerCase().contains(q))
         .toList();
   }
 

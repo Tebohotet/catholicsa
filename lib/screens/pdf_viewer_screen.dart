@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
-import '../widgets/profile_menu_button.dart';
+import '../widgets/app_page_header.dart';
 
 /// Reusable in-app PDF viewer - replaces the old pattern of handing every
 /// PDF link off to url_launcher (which opened the browser's/device's own
@@ -130,45 +130,27 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      style: const TextStyle(fontFamily: appSerif, fontSize: 20, color: Colors.white),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (_ready) ...[
-                    IconButton(
-                      tooltip: 'Zoom out',
-                      icon: const Icon(Icons.remove_circle_outline, color: Colors.white, size: 20),
-                      onPressed: _zoom <= _minZoom ? null : () => _setZoom(_zoom - _zoomStep),
-                    ),
-                    IconButton(
-                      tooltip: 'Zoom in',
-                      icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 20),
-                      onPressed: _zoom >= _maxZoom ? null : () => _setZoom(_zoom + _zoomStep),
-                    ),
-                  ],
+            AppPageHeader(
+              title: widget.title,
+              actions: [
+                if (_ready) ...[
                   IconButton(
-                    tooltip: 'Open externally',
-                    icon: const Icon(Icons.open_in_new, color: Colors.white, size: 20),
-                    onPressed: _openExternally,
+                    tooltip: 'Zoom out',
+                    icon: const Icon(Icons.remove_circle_outline, color: Colors.white, size: 20),
+                    onPressed: _zoom <= _minZoom ? null : () => _setZoom(_zoom - _zoomStep),
                   ),
-                  // Was missing from this screen specifically - confirmed
-                  // from the project owner's own screenshot, same overlap-
-                  // class fix already applied to every other screen
-                  // sharing this header shape (see PROJECT_STATUS.md).
-                  const ProfileMenuButton(embedded: true),
+                  IconButton(
+                    tooltip: 'Zoom in',
+                    icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 20),
+                    onPressed: _zoom >= _maxZoom ? null : () => _setZoom(_zoom + _zoomStep),
+                  ),
                 ],
-              ),
+                IconButton(
+                  tooltip: 'Open externally',
+                  icon: const Icon(Icons.open_in_new, color: Colors.white, size: 20),
+                  onPressed: _openExternally,
+                ),
+              ],
             ),
             Expanded(
               child: _error != null

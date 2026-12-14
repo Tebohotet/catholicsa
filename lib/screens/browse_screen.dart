@@ -142,7 +142,13 @@ class BrowseScreen extends ConsumerWidget {
           if (!activeSnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
           final active = activeSnap.data!;
           if (active.length == 1) {
-            return ParishDetailScreen(parishId: active.first['id'] as String);
+            // showOwnBottomNav: false - this embeds ParishDetailScreen
+            // directly as the Browse tab's own content (not a navigation),
+            // so HomeShell's bottom nav is already showing underneath it.
+            // 2026-12-14, project owner's own screenshot: two bottom nav
+            // bars stacked here before this flag existed - see
+            // ParishDetailScreen's own doc comment on showOwnBottomNav.
+            return ParishDetailScreen(parishId: active.first['id'] as String, showOwnBottomNav: false);
           }
           return _BrowseHierarchy(isAdmin: isAdmin);
         },
@@ -415,9 +421,13 @@ class ParishListScreen extends StatelessWidget {
                       const SectionLabel(numeral: 'I', title: 'Parishes'),
                       ...parishes.map((p) => _FlatListCard(
                             title: p['name'],
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ParishDetailScreen(parishId: p['id']),
-                            )),
+                            // ParishDetailScreen.open(), not a plain
+                            // Navigator.push - same duplicate-bottom-bar fix
+                            // as the single-parish skip above, for the same
+                            // underlying reason (this tap happens from
+                            // inside the Browse tab, nested under
+                            // HomeShell's own bottom nav).
+                            onTap: () => ParishDetailScreen.open(context, parishId: p['id']),
                           )),
                     ],
                   );

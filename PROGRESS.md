@@ -941,3 +941,136 @@ Your own `flutter analyze` came back clean on all of the above - zero real error
 CI stayed green and your `flutter analyze` stayed clean after all of the above too - checked both again, nothing broke.
 
 **First real piece of the shared page template - one shared header, used by 3 pages so far.** Went looking at how the top banner (back arrow, title, profile menu) was built on every page, and found it really was a disorder, same as you said: your Events and Shop pages had NO back button and NO way to open the profile menu at all - a real, visible example of exactly what you were describing. Built one shared piece for that header and switched 3 pages over to it (Events, Shop, Know Your Stuff) - Events and Shop now work properly for the first time, and Know Your Stuff (which was already fine) proves the shared piece works just as well for a page that wasn't broken. About 31 more pages still have their own separate copy of this header, not yet moved over - a real next step, not done in one shot on purpose, since checking every single page by eye isn't something I can do without your own device in front of me.
+
+
+**Fixed: the "Run All" button that was stuck for an hour.** You were right that something was broken -
+it was never actually tracking when the checks finished, so it was always going to say "Running..." no
+matter how long you waited, however fast the checks themselves actually ran. Rebuilt how it tracks
+progress: you'll now see "Running X of Y... (some seconds)" counting up live, and it correctly switches
+back to "Run all" the moment every check is really done. Also added, from your list: a green/red/grey bar
+so you can see pass/fail at a glance, a Share button that exports a plain-text report you can send to
+developers (same "copy to clipboard" idea as the Logs page), a sort/order menu in the top corner (by app
+order, name, which ones have checks, or which ones have a link), and an "open this page" button next to
+any page that already has a real link today. You CAN now run the checks in the background while using
+other pages - that was the same underlying fix, since the checks no longer live only on that one screen.
+Not done yet: the "49 real pages, 49 real links" ask - that's the bigger page-routing project, still
+queued, only 9 of 49 pages have a real link today.
+
+**Added: an optional History field for churches, searchable too.** Editing or adding a church now has an
+optional "History" box (a few lines of free text). If you fill it in, it shows as its own new section on
+the church's own page, and a search for a church now also matches against anything written there - so
+searching "founded 1952" or similar would find it, same as searching by name. Left it off the separate
+"Add Mass Venue" form on purpose, since venues (school halls etc.) were already deliberately kept simpler
+than full churches.
+
+**Added: a "CatholicSA" logo and a "Powered by eFundaSA" credit.** There's no real designed logo yet, so
+for now it's your app's name in the same style the About Us screen already used - but it's built as one
+shared piece now, so swapping in a real logo picture later (once the designers have one) is a quick,
+one-place change instead of hunting through every page. You'll now see it as a small line above the title
+on every page that uses the new shared header. Also added "Powered by eFundaSA" - on the About Us screen
+and on the map itself, since eFundaSA is what the map pictures, directions, and nearby-church search run
+on.
+
+**Noted for the record**: changing the logo or making a major development change needs your OK first -
+but a church's own admin can keep editing their own church's photos, hours, history etc. on their own
+panel without asking, same as before.
+
+
+**Moved 10 more pages to the shared header.** My Bible Notes, My Bible Bookmarks, My Donations, My Orders,
+My Sales, My Listings, Messages, Payment Settings, and the PDF viewer all now use the same shared header
+as Events/Shop/Know Your Stuff - so the logo kicker shows there too now. 13 pages total share one header
+now.
+
+Left a few pages alone on purpose, not because they're broken: your Province, Diocese, Parish, and Church
+pages already share their OWN nicer header (the gradient one with PROVINCE/DIOCESE/etc labels) - moving
+those to the plain header would have made them look worse, not more consistent. The Bible reading screen
+and Course pages have a couple of extra bits (a label above the title, a verified-catechist badge) that
+don't fit the shared header's shape yet without changing it first - left as-is rather than guessing.
+
+Still not touched: the Admin Panel and Super Admin screens - they're big, internal tools, lower priority
+than the pages regular users see, and need a closer look before touching safely.
+
+
+**17 more pages now have a real, working link (9 -> 26 of your 49 pages).** You can now type, bookmark, or
+copy-paste a link straight to: Account, Messages, Know Your Stuff, Events, Search, Settings, My Bible
+Bookmarks, My Bible Notes, My Donations, My Listings, My Orders, My Sales, Shop, Privacy Policy, Bible, and
+now Province and Diocese pages too (same way Church and Admin links already worked). Reloading on one of
+these exact links now keeps you right there.
+
+**Important, so you know exactly what this does and doesn't fix yet**: this is about the LINK existing and
+working when you go straight to it - it does NOT yet mean every button inside the app (like tapping
+"Account" in the profile menu) updates your browser's address bar when you tap it. That's a separate,
+bigger job - rewiring every single button across the app to use the new links instead of the old way of
+opening a page - and given that the very first link like this (the church page) took three tries to get
+right and only actually got fixed once I opened the real live site and tested it directly, I didn't want to
+rush that part blind. I'd rather tell you honestly it's not done than risk breaking something that
+currently works.
+
+**Still with no link yet**: the Admin Panel and Super Admin screens, and a handful of pages needing more
+than a simple ID to open correctly (Course detail, Lesson editor, Product page, Chat, Priest/User profile,
+Payment Settings).
+
+Please check your GitHub Actions run and try a hard refresh on a couple of these new links directly
+(e.g. open /account, /shop, /events) particularly carefully this time - this is the first change this
+session that touches the app's own routing file, which has bitten us before.
+
+---
+
+2026-12-14 - Fixed: some "broken image" errors in the error log you pasted
+
+While we waited for the PR, I went through the 200-error log you pasted.
+
+Good news first: the map-loading crash (the single biggest category, 84 of the 200 errors) looks fixed
+already by today's earlier deploy - only 1 of those 84 happened after that fix went live, so that one
+looks solved.
+
+I also found and fixed a smaller bug: 8 "can't load this image" errors, the most recent one just tonight.
+Likely cause - the little placeholder photo shown when you're adding a church with no photo yet uses a
+free outside image service, and that free service occasionally fails and sends back an error page instead
+of a picture, which crashed the image instead of just showing a blank space. I fixed that, plus two
+similar spots (the Saint of the Day picture on the Readings tab, and a photo preview on My Sales) so a
+failed image now just quietly shows a small icon instead of logging an error.
+
+Still open, not yet fixed: about 66 errors related to notifications setup running in the background (the
+"service worker"). I looked into it but couldn't pin down the exact cause yet without being able to open
+the live site myself - still on the list for next time.
+
+Nothing new to test here really - this one's about quietly not breaking rather than changing how anything
+looks or works.
+
+---
+
+2026-12-14 - Fixed the 3 bugs from your 4 screenshots
+
+Thank you for testing and sending screenshots - that's exactly what makes these fast to find.
+
+**First, the explanation for "logo not showing":** your 4th screenshot (Page Management, "9 have a real URL
+today") confirms the live site is still running the OLD version - the PR into `main` hasn't merged yet.
+That's why the logo isn't visible - that code simply isn't live yet, nothing wrong with it. Once that PR
+merges, it'll show up along with everything else from today.
+
+**Fixed: the double bottom menu bar on Browse.** Found the exact cause - a parish page was adding its own
+copy of the bottom menu on top of the one that was already there, specifically when there's only one
+church group to show (which looks like your current test data). Fixed so it only shows once.
+
+**Fixed: Messages stuck loading forever when not signed in.** It was trying to load your messages before
+checking whether anyone was signed in, so it just spun forever with nothing to show. Now, if you open
+Messages without being signed in, it shows a clean "Sign in to see your messages" screen with a Sign In
+button instead, and skips showing the profile icon too since there's nothing useful behind it until you're
+signed in.
+
+**Fixed: no logo/favicon in the browser tab.** You're right, this had never actually been set - the little
+icon in the browser tab (and the app icon if someone adds CatholicSA to their home screen) was still
+Flutter's own generic default. I've put in a simple placeholder mark for now (a cross on the app's stone/
+brass colours) so the tab, home-screen icon and "add to home screen" prompt all look like CatholicSA
+instead of a generic placeholder. This is a plain placeholder, not a real designed logo - easy to swap for
+a proper one later whenever you're ready for that.
+
+**One honest note:** the double-bottom-bar bug might also show up the same way when drilling into a parish
+from a Diocese page specifically (not just Browse) - I didn't fix that spot yet because I couldn't confirm
+it's actually broken without testing it live myself, and this routing area has a track record of needing
+real testing to get right. If you spot two bars anywhere else, that's probably it - let me know and I'll
+fix that spot too.
+
+Please test once the PR is live: open Browse (should show one bottom bar, not two), open Messages while
+signed out (should show a sign-in prompt, not a spinner), and check the browser tab/favicon.

@@ -32,6 +32,7 @@ Future<void> showChurchFormDialog(
   final phoneCtrl = TextEditingController(text: existing?.contactPhone ?? '');
   final emailCtrl = TextEditingController(text: existing?.contactEmail ?? '');
   final capacityCtrl = TextEditingController(text: existing?.seatingCapacity?.toString() ?? '');
+  final historyCtrl = TextEditingController(text: existing?.history ?? '');
   String buildingType = existing?.buildingType ?? 'Church';
   // Picked here, uploaded after the church doc itself is saved below - a
   // brand new church doesn't have a churchId (so nowhere to upload to)
@@ -120,6 +121,7 @@ Future<void> showChurchFormDialog(
               TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Contact phone (optional)')),
               TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email (optional)')),
               TextField(controller: capacityCtrl, decoration: const InputDecoration(labelText: 'Seating capacity (optional)', hintText: 'e.g. 250'), keyboardType: TextInputType.number),
+              TextField(controller: historyCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'History (optional)', hintText: 'A short history of the church - when it was founded, notable events, etc.')),
               const SizedBox(height: 10),
               const Text('Building type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               DropdownButton<String>(
@@ -232,6 +234,7 @@ Future<void> showChurchFormDialog(
                     contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
                     buildingType: buildingType, seatingCapacity: capacity,
                     photoOverlayOpacity: overlayOpacity,
+                    history: historyCtrl.text.trim(),
                   );
                   if (pickedPhoto != null) {
                     await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);
@@ -246,6 +249,7 @@ Future<void> showChurchFormDialog(
                     contactPhone: phoneCtrl.text.trim(), contactEmail: emailCtrl.text.trim(),
                     buildingType: buildingType, seatingCapacity: capacity,
                     photoOverlayOpacity: overlayOpacity,
+                    history: historyCtrl.text.trim(),
                   );
                   if (pickedPhoto != null) {
                     await FirestoreService().setChurchPhoto(parishId: parishId, churchId: newId, file: pickedPhoto!);
