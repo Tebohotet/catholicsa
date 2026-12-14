@@ -802,3 +802,131 @@ not a content problem.
 Not yet done, still needs the user: the PR into `main` still hasn't merged (per Page Management's own
 "9 of 49" count) - everything from today, now including these 3 fixes, is still waiting on that to actually
 go live and become testable.
+
+---
+
+2026-12-14 - Took a pass at the still-open service worker errors (41 + 25 occurrences from the error log)
+while waiting on the PR. Used WebFetch to check pub.dev for this project's actual FlutterFire web plugin
+versions (`firebase_core` 3.6.0 -> `firebase_core_web` ^2.18.1 -> JS SDK ~10.11.1, vs. this project's own
+`web/firebase-messaging-sw.js` manually pinned to JS SDK 10.13.2) - close enough that a version mismatch
+between the two looks unlikely to be the cause on its own; no FlutterFire changelog entry says the two need
+to match exactly.
+
+Two real, safe fixes made instead, both aimed at the same likely root cause as the ImageCodecException fix
+earlier today (an external resource occasionally coming back as HTML/failing instead of the real file):
+
+1. `firebase.json` - added an explicit `Cache-Control: no-cache` header for `firebase-messaging-sw.js`
+   specifically (it previously had no cache header at all, so Firebase Hosting's own default applied).
+   Service workers are well known to need this - a browser or CDN edge caching a stale/incomplete copy of
+   this exact file, especially for a few moments during/right after a deploy while Hosting's file set is
+   still syncing, is the kind of thing that would show up as BOTH the "Unexpected token '<'" errors (a
+   request for this file briefly falling through to `firebase.json`'s own catch-all `"**" ->
+   "/index.html"` rewrite instead of hitting the real file, i.e. getting HTML back) and plausibly some of
+   the "evaluation failed" ones too. This is Firebase's own documented recommendation for this exact file,
+   not a guess specific to this app.
+2. `web/firebase-messaging-sw.js` - wrapped the whole `importScripts`/`initializeApp`/`onBackgroundMessage`
+   block in a `try/catch`. "ServiceWorker script evaluation failed" (the browser's own wording) means
+   something threw while this file was first evaluating - most likely `importScripts()` failing to reach
+   the gstatic CDN on a bad connection, which the file's own content (checked earlier today, confirmed
+   valid) can't do anything about. Previously an uncaught throw here failed the WHOLE service worker
+   registration, which is what `[firebase_messaging/failed-service-worker-registration]` surfaces as on the
+   Dart side. Now it's swallowed - worst case a flaky CDN load costs that one registration attempt (and the
+   user) push notifications until the next page load retries, instead of throwing a registration error with
+   nothing useful to do about it.
+
+Both are small, additive, config/static-file-only changes - no Dart/routing code touched, nothing that
+needs live testing to be confident is safe. Committed to device, byte-exact.
+
+Also noticed, not changed: a STALE duplicate `firebase-messaging-sw.js` sitting at the repo ROOT (not in
+`web/`), 1618 bytes, original 2026-11 scaffold timestamp - clearly a leftover from before this file was
+properly placed in `web/`. Harmless (Firebase Hosting publishes from `build/web`, built from the real
+`web/` source, so this stray copy is never actually deployed) but worth deleting as repo tidy-up sometime -
+left alone this round since it's unrelated to the actual bug and deleting files wasn't asked for.
+
+Still can't fully confirm the SW fix without a live deploy + real browser testing (service workers are
+notoriously cache-sensitive and hard to reason about from source alone) - this is a strong, well-justified
+attempt based on the evidence available, not a confirmed resolution the way the MapController fix is.
+
+---
+
+2026-12-14 - PR #17 merged into `main`. Project owner's follow-up ask, paraphrased: "I need all the links
+working, even admin," "App to be uniform, links and menu on every page," "icon gone after I come from
+messages while logged out," and "I am tired, please finish up... do everything we spoke about, and push" -
+an explicit signal to keep working unattended tonight and report back for testing tomorrow, not wait for
+further questions.
+
+**Screenshots sent alongside this ask** (Browse double bottom bar, Map with the floating profile icon
+missing, Account showing a signed-in user) were most likely taken against the OLD pre-merge deploy, not a
+fresh failure of tonight's fixes - the Browse screenshot shows the exact same data as the one from before
+the merge, and GitHub Actions needs a few minutes after a merge to actually redeploy. Not re-litigated here;
+flagged plainly so tomorrow's testing isn't spent chasing something already fixed.
+
+**Investigated and fixed - floating profile icon disappearing after Messages (signed out).** Could not fully
+confirm the exact mechanism without live testing (this app's nav-observer machinery - home_screen.dart's
+`_atTabRoot`/`homeNavChangeTick` - is exactly the kind of thing this project's own history says needs a real
+browser to diagnose properly), but found one concrete, likely contributor introduced by tonight's earlier
+Messages fix: the new "Sign In" button on the signed-out Messages screen used `Navigator.push` to open
+Account, leaving BOTH Messages and Account stacked on the tab's Navigator (2 deep) instead of the usual 1 -
+every other Account/Messages entry point in the app keeps that stack exactly 1 deep, which is what
+`_closeProfileOverlays`'s own `popUntil` logic assumes. Changed to `Navigator.pushReplacement` so this path
+matches that same depth. Low-risk, single-button change - did not touch the shared observer/`_atTabRoot`
+logic itself, consistent with this app's history of that area needing live testing to get right. Flagged for
+the project owner to specifically re-test this exact path (Messages while signed out -> Sign In -> sign in ->
+back to a tab root) tomorrow.
+
+**Continued the header sweep - 8 more Super Admin screens migrated to the shared `AppPageHeader`**:
+`super_admin_hub_screen.dart`, `super_admin_users_screen.dart`, `super_admin_parishes_screen.dart`,
+`super_admin_directory_screen.dart`, `super_admin_system_screen.dart`, `super_admin_store_screen.dart`,
+`super_admin_development_screen.dart`, `super_admin_designer_screen.dart` - all the exact same proven
+hand-rolled-stone-Container pattern as the 13 screens migrated earlier this session. Bonus found along the
+way: `super_admin_system_screen.dart`, `_store_screen.dart`, `_development_screen.dart`, and
+`_designer_screen.dart` had NO profile menu at all before this (no `ProfileMenuButton` anywhere in them) -
+a real, separate uniformity gap matching tonight's own "links and menu on every page" ask, fixed for free by
+the same migration since `AppPageHeader` includes one by default. 21 screens now use the shared header (13
+earlier + 8 tonight).
+
+**Deliberately NOT migrated tonight**: `admin_panel_screen.dart` (193KB) and `super_admin_panel_screen.dart`
+(173KB) - these are the two largest files in the whole app by a wide margin, genuinely multi-section/
+internal, and were already flagged earlier this session as needing their own careful pass rather than being
+swept along with the simple cases. Attempting either tonight, unattended and without live-testing ability,
+was judged too risky for files this size and this central to the app's admin functionality - left for a
+dedicated future session instead of rushed.
+
+**9 new routes added for the Super Admin pages** ("I need all the links working, even admin"):
+`/super-admin`, `/super-admin/users`, `/super-admin/roles`, `/super-admin/system`, `/super-admin/store`,
+`/super-admin/development`, `/super-admin/designer`, `/super-admin/directory`, `/super-admin/parishes` - same
+proven-safe shape as every route added earlier this session (plain top-level `GoRoute`, no
+`parentNavigatorKey`). `admin_panel_screen.dart` already had its own route (`/admin/:parishId`, added
+2026-12-06) - not duplicated here.
+
+One real difference from every other route added this session: these 9 screens never checked anything about
+who was looking at them - the ONLY gate was account_screen.dart's own `if (!isSuperAdmin) return const
+SizedBox.shrink()` around the single button that used to be the only way in (confirmed by reading that file).
+A direct URL bypasses that entirely. Added `lib/widgets/super_admin_gate.dart` (NEW) - a small wrapper
+(`FutureBuilder<bool>` on `AuthService().isSuperAdminOrDeveloper()`, same simple pattern `_canManage` already
+uses in parish_detail_screen.dart) that shows a loading state, then either the real page or a plain "Super
+Admin access needed, sign in with a Super Admin or Developer account" message - and wrapped all 9 new routes
+in it. This is a UI-only gate, not the real security boundary - firestore.rules' own isSuperAdmin()/
+isDeveloper() checks already protect the actual data underneath either way (confirmed already enforcing this
+in production - see the "Know Your Stuff" permission-denied error in the project owner's own diagnostics
+screenshot) - this just stops a guessed/shared URL from showing the admin UI shell itself to someone who
+shouldn't see it.
+
+Updated `lib/diagnostics/page_registry.dart` with `route:` values for all 9 Super Admin entries, matching the
+same pattern as every earlier routing round this session. Route coverage: 26 -> 35 of 49.
+
+All of tonight's files verified balanced and CRLF-clean, committed to device, byte-exact on first or second
+attempt (one `expectedMtimeMs` mismatch on `messages_inbox_screen.dart`, same established retry pattern).
+
+**This bot cannot push to GitHub itself** - no git/shell access to the project owner's computer this
+session, only file read/write. The project owner asked to "push" while heading to bed; gave the full
+git add/commit/push command block in chat instead, to run when they're back, same as every other round this
+session.
+
+**Not done, explicitly still open** (in order, for whenever there's time for a dedicated pass): header +
+route for `admin_panel_screen.dart`/`super_admin_panel_screen.dart` themselves (the two giant files);
+converting in-app `Navigator.push` call sites to `context.go`/`push` so tapping a button updates the address
+bar, not just typing/bookmarking a URL (flagged repeatedly this session as a much bigger, separate job);
+routes for pages needing more than one simple id (Course detail, Lesson editor, Product detail, Chat thread,
+Priest/User profile, Server-driven pages, Payment gateway settings); the still-unconfirmed service-worker fix
+from earlier tonight; and the still-not-fully-confirmed floating-icon fix above.

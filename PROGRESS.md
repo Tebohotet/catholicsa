@@ -1074,3 +1074,55 @@ fix that spot too.
 
 Please test once the PR is live: open Browse (should show one bottom bar, not two), open Messages while
 signed out (should show a sign-in prompt, not a spinner), and check the browser tab/favicon.
+
+---
+
+2026-12-14 - Had another go at the "notifications setup" errors (the service worker ones I flagged as
+still open earlier)
+
+Made two small, safe fixes aimed at the most likely cause: told the hosting config to never cache that one
+specific file (service workers are notorious for this - a cached stale copy is a very common real-world
+cause of exactly this kind of error), and made the file itself not crash the whole notification setup if
+the one outside resource it needs fails to load on a bad connection (it'll just quietly skip setting up
+notifications that one time instead).
+
+I can't be fully sure this is THE fix without watching it live - unlike the map crash, which I could prove
+was fixed just from the timestamps, this one genuinely needs a live deploy and some real testing to
+confirm. Worth watching your Logs page over the next few days after this deploys to see if that error
+category drops off the way the map one did.
+
+Also found (didn't touch): there's a leftover duplicate copy of that same file sitting in the wrong folder
+in your repo, from early on in the project. It's harmless - not the one actually used - just untidy. Can
+clean it up whenever, not urgent.
+
+---
+
+**2026-12-14 - after your PR #17 merge and your "finish up, I did the testing tomorrow" message**
+
+Bad news first: the "icon gone after Messages while logged out" fix is my best guess, not a sure thing.
+I found one real cause (the new Sign In button on Messages was leaving two screens stacked instead of one,
+which seems to confuse the "where is the floating icon" logic) and fixed that specific thing. But I couldn't
+actually click through it live to prove that's the whole story. Please test this exact path tomorrow: sign
+out, go to Messages, tap Sign In, sign in, then check the floating profile icon is back on Map/Home. If it's
+still missing, tell me and I'll dig further.
+
+The double bottom-nav-bar and admin-icon screenshots you sent - I think those were caught just before or
+right as your merge went live (GitHub needs a couple minutes to redeploy after a merge), not new problems.
+Both of those were already fixed in the PR you just merged. Worth a quick look tomorrow, but I'd be
+surprised if they're still broken.
+
+What I finished tonight:
+- 8 more Super Admin pages (Hub, Users, Parishes, Directory, System, Store, Development, Designer) now have
+  the same top bar and menu as the rest of the app. 4 of them had no menu at all before - now fixed.
+- All 8 Super Admin pages now have real web addresses, so they're reachable directly (your "even admin"
+  ask) - but only for people who are actually signed in as a Super Admin or Developer. Everyone else sees a
+  plain "you need Super Admin access" message instead of the admin page itself.
+- Updated the Diagnostics page list to match.
+
+Still not done, on purpose: the two biggest admin files (Admin Panel and the full Super Admin Panel) are
+each huge - too big and too central to risk touching tonight without being able to test live. They're next
+on the list for a dedicated session.
+
+One more thing: I can't run the actual git push myself - I don't have a way to type commands into your
+computer's terminal, only to save files to it. So everything above is saved to your files, but you'll still
+need to run the commands I'm about to give you (same as every other round) to actually get it onto GitHub.

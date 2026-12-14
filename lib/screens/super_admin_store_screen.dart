@@ -3,6 +3,7 @@ import '../services/firestore_service.dart';
 import '../widgets/admin_crud_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_page_header.dart';
 
 class SuperAdminStoreScreen extends StatelessWidget {
   const SuperAdminStoreScreen({super.key});
@@ -15,17 +16,7 @@ class SuperAdminStoreScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('Store', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                ],
-              ),
-            ),
+            const AppPageHeader(title: 'Store'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
