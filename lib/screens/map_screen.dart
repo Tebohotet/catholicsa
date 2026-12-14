@@ -14,6 +14,7 @@ import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
+import '../widgets/powered_by_badge.dart';
 import '../app.dart';
 
 const _brass = Color(0xFFA9822F);
@@ -896,6 +897,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                           ),
                         ),
                       ),
+
+                    // 2026-12-14, the project owner's own ask: "It is
+                    // Powered by eFundaSA, even on the map." Bottom-left
+                    // so it doesn't collide with GeoAttribution's own
+                    // usual bottom-right tile-source credit.
+                    const Positioned(
+                      bottom: 6, left: 6,
+                      child: PoweredByBadge(light: true),
+                    ),
                   ],
                 ),
               )

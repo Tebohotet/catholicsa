@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/profile_menu_button.dart';
+import '../../widgets/app_page_header.dart';
 import 'chat_screen.dart';
 
 /// The inbox - every conversation this signed-in user is part of, most
@@ -21,19 +21,7 @@ class MessagesInboxScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('Messages', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                  const Spacer(),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
-            ),
+            const AppPageHeader(title: 'Messages'),
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
                 stream: FirestoreService().streamMyConversations(),

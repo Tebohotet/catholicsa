@@ -9,8 +9,25 @@ import 'screens/readings_screen.dart';
 import 'screens/hymns_screen.dart';
 import 'screens/church_detail_screen.dart';
 import 'screens/parish_detail_screen.dart';
+import 'screens/province_detail_screen.dart';
+import 'screens/diocese_detail_screen.dart';
 import 'screens/admin_panel_screen.dart';
 import 'screens/pdf_viewer_screen.dart';
+import 'screens/bible_screen.dart';
+import 'screens/account_screen.dart';
+import 'screens/messaging/messages_inbox_screen.dart';
+import 'screens/know_your_stuff_screen.dart';
+import 'screens/events_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/my_bible_bookmarks_screen.dart';
+import 'screens/my_bible_notes_screen.dart';
+import 'screens/my_donations_screen.dart';
+import 'screens/my_listings_screen.dart';
+import 'screens/my_orders_screen.dart';
+import 'screens/my_sales_screen.dart';
+import 'screens/shop_screen.dart';
+import 'screens/privacy_policy_screen.dart';
 import 'providers/design_tokens_provider.dart';
 import 'providers/branding_provider.dart';
 import 'widgets/developer_debug_overlay.dart';
@@ -158,6 +175,64 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => AdminPanelScreen(
         parishId: state.pathParameters['parishId']!,
         initialChurchId: state.uri.queryParameters['churchId'],
+      ),
+    ),
+    // Province/Diocese detail - same proven shape as the church/admin
+    // routes above (plain top-level route, single path param, no
+    // parentNavigatorKey - that was the thing actually proven unmatchable
+    // on the church route, see its own long comment above). Added
+    // 2026-12-14 as the first real step of "Phase 2" (see this file's own
+    // class doc comment) - the project owner's own ask: "I have 49 real
+    // pages, I need 49 real links... every page [should] have its own
+    // link, so that users can just copy and paste the link."
+    GoRoute(
+      path: '/province/:provinceId',
+      builder: (context, state) => ProvinceDetailScreen(provinceId: state.pathParameters['provinceId']!),
+    ),
+    GoRoute(
+      path: '/diocese/:dioceseId',
+      builder: (context, state) => DioceseDetailScreen(dioceseId: state.pathParameters['dioceseId']!),
+    ),
+    // The rest of "Phase 2" - real, URL-backed links for the pages that
+    // take no id at all (Account, Messages, My Donations/Orders/Sales/
+    // Listings/Bible Bookmarks/Bible Notes, Shop, Know Your Stuff, Events,
+    // Search, Settings, Privacy Policy, Bible). Same proven-safe shape as
+    // every route above: a plain top-level GoRoute, no parentNavigatorKey.
+    //
+    // Honest, deliberate scope limit: this gives each of these pages a
+    // real URL you can type, bookmark, or copy-paste, and refreshing on
+    // that exact URL now keeps you there instead of bouncing back to a
+    // tab root. It does NOT yet mean every in-app button that opens one
+    // of these screens (the profile menu's "Account"/"Messages" items,
+    // the various "My X" links inside Account, etc.) updates the address
+    // bar when tapped - those still use the original Navigator.push calls
+    // sprinkled across the codebase, and switching every one of those over
+    // to context.go/push is its own separate, much larger sweep (genuinely
+    // dozens of call sites) - not attempted in this pass, consistent with
+    // this file's own "Phase 2, not done yet" note above about the size of
+    // that job. Still-missing routes (admin/super-admin internal screens,
+    // and anything needing more than a single simple id - Course detail,
+    // Lesson editor, Product detail, Chat thread, Priest/User profile,
+    // Server-driven pages) are the next, more careful step after this one.
+    GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+    GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
+    GoRoute(path: '/know-your-stuff', builder: (context, state) => const KnowYourStuffScreen()),
+    GoRoute(path: '/events', builder: (context, state) => const EventsScreen()),
+    GoRoute(path: '/search', builder: (context, state) => const SearchScreen()),
+    GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
+    GoRoute(path: '/my-bible-bookmarks', builder: (context, state) => const MyBibleBookmarksScreen()),
+    GoRoute(path: '/my-bible-notes', builder: (context, state) => const MyBibleNotesScreen()),
+    GoRoute(path: '/my-donations', builder: (context, state) => const MyDonationsScreen()),
+    GoRoute(path: '/my-listings', builder: (context, state) => const MyListingsScreen()),
+    GoRoute(path: '/my-orders', builder: (context, state) => const MyOrdersScreen()),
+    GoRoute(path: '/my-sales', builder: (context, state) => const MySalesScreen()),
+    GoRoute(path: '/shop', builder: (context, state) => const ShopScreen()),
+    GoRoute(path: '/privacy-policy', builder: (context, state) => const PrivacyPolicyScreen()),
+    GoRoute(
+      path: '/bible',
+      builder: (context, state) => BibleScreen(
+        citation: state.uri.queryParameters['citation'],
+        label: state.uri.queryParameters['label'],
       ),
     ),
     StatefulShellRoute.indexedStack(

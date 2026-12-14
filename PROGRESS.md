@@ -962,3 +962,54 @@ the church's own page, and a search for a church now also matches against anythi
 searching "founded 1952" or similar would find it, same as searching by name. Left it off the separate
 "Add Mass Venue" form on purpose, since venues (school halls etc.) were already deliberately kept simpler
 than full churches.
+
+**Added: a "CatholicSA" logo and a "Powered by eFundaSA" credit.** There's no real designed logo yet, so
+for now it's your app's name in the same style the About Us screen already used - but it's built as one
+shared piece now, so swapping in a real logo picture later (once the designers have one) is a quick,
+one-place change instead of hunting through every page. You'll now see it as a small line above the title
+on every page that uses the new shared header. Also added "Powered by eFundaSA" - on the About Us screen
+and on the map itself, since eFundaSA is what the map pictures, directions, and nearby-church search run
+on.
+
+**Noted for the record**: changing the logo or making a major development change needs your OK first -
+but a church's own admin can keep editing their own church's photos, hours, history etc. on their own
+panel without asking, same as before.
+
+
+**Moved 10 more pages to the shared header.** My Bible Notes, My Bible Bookmarks, My Donations, My Orders,
+My Sales, My Listings, Messages, Payment Settings, and the PDF viewer all now use the same shared header
+as Events/Shop/Know Your Stuff - so the logo kicker shows there too now. 13 pages total share one header
+now.
+
+Left a few pages alone on purpose, not because they're broken: your Province, Diocese, Parish, and Church
+pages already share their OWN nicer header (the gradient one with PROVINCE/DIOCESE/etc labels) - moving
+those to the plain header would have made them look worse, not more consistent. The Bible reading screen
+and Course pages have a couple of extra bits (a label above the title, a verified-catechist badge) that
+don't fit the shared header's shape yet without changing it first - left as-is rather than guessing.
+
+Still not touched: the Admin Panel and Super Admin screens - they're big, internal tools, lower priority
+than the pages regular users see, and need a closer look before touching safely.
+
+
+**17 more pages now have a real, working link (9 -> 26 of your 49 pages).** You can now type, bookmark, or
+copy-paste a link straight to: Account, Messages, Know Your Stuff, Events, Search, Settings, My Bible
+Bookmarks, My Bible Notes, My Donations, My Listings, My Orders, My Sales, Shop, Privacy Policy, Bible, and
+now Province and Diocese pages too (same way Church and Admin links already worked). Reloading on one of
+these exact links now keeps you right there.
+
+**Important, so you know exactly what this does and doesn't fix yet**: this is about the LINK existing and
+working when you go straight to it - it does NOT yet mean every button inside the app (like tapping
+"Account" in the profile menu) updates your browser's address bar when you tap it. That's a separate,
+bigger job - rewiring every single button across the app to use the new links instead of the old way of
+opening a page - and given that the very first link like this (the church page) took three tries to get
+right and only actually got fixed once I opened the real live site and tested it directly, I didn't want to
+rush that part blind. I'd rather tell you honestly it's not done than risk breaking something that
+currently works.
+
+**Still with no link yet**: the Admin Panel and Super Admin screens, and a handful of pages needing more
+than a simple ID to open correctly (Course detail, Lesson editor, Product page, Chat, Priest/User profile,
+Payment Settings).
+
+Please check your GitHub Actions run and try a hard refresh on a couple of these new links directly
+(e.g. open /account, /shop, /events) particularly carefully this time - this is the first change this
+session that touches the app's own routing file, which has bitten us before.

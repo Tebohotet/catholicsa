@@ -7,7 +7,7 @@ import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
-import '../widgets/profile_menu_button.dart';
+import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
 
@@ -68,19 +68,7 @@ class _MySalesScreenState extends State<MySalesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('My Sales', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                  const Spacer(),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
-            ),
+            const AppPageHeader(title: 'My Sales'),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),

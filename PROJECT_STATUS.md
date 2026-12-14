@@ -517,6 +517,26 @@ This is a lot of real, valuable work, but trying to build all six at once - espe
 - Keep changes scoped to the one item being worked. Don't bundle unrelated fixes into the same PR.
 - Only public-domain Bible translations get synced/stored in full (Douay-Rheims is confirmed public domain - see `syncFullBible`'s `BIBLE_SOURCES` comments). The project owner has copies of the Ignatius Bible (RSV, 2nd Catholic Edition) and the NRSV on their own machine for personal reference, but holds no license for either, and isn't pursuing one. Do not add a sync source, parser, or any bulk storage of either translation's text - both are under active copyright held by their publishers (Ignatius Press / National Council of Churches).
 - Hymn audio synthesis was instrumental-only until the project owner explicitly asked for real sung lyrics in chat tonight - that feature is now built (see Done section) but not yet working end to end (voice still not audible after the first fix; real diagnostic logging was added - see "Next up"). Instrumental tune/note accuracy is a separate, still-ongoing concern they're getting outside musical advice on. Don't touch the sung-voice code until the "finish debugging" item above is resolved.
+- App branding (the logo/wordmark) and major development changes need the project owner's approval before shipping - don't swap the logo, redesign the shared look-and-feel, or make a structural/architectural change without checking first. This does NOT apply to an individual church admin managing their own church's own content (photos, hours, history, etc.) from their own church panel (`showChurchFormDialog` and friends) - that stays fully self-service, same as always. Noted 2026-12-14, the project owner's own words: "Changing the logo and major development changes will need approvals, but the church admin can do so willingly on their own panel."
+
+## 2026-12-14 - Added: CatholicSA wordmark + "Powered by eFundaSA" credit
+
+New `lib/widgets/app_logo.dart` (`AppLogo`) - a single reusable wordmark widget (church icon + "CatholicSA"
+text, matching the look `landing_screen.dart` already used), built as the one place to swap in a real
+designed logo image later instead of hunting down every hand-typed "CatholicSA". No real logo artwork
+exists yet - this is a deliberate text placeholder per the project owner's own ask: "add the logo to the
+app, for now please just make CatholicSA." Wired into `landing_screen.dart` (replacing its old inline
+icon+text, visually unchanged) and into the shared `AppPageHeader` as a small brand kicker above every
+page's own title, so it now shows on every header-migrated screen too.
+
+New `lib/widgets/powered_by_badge.dart` (`PoweredByBadge`) - small "Powered by eFundaSA" credit text
+(eFundaSA/`efunda_maps` is what the map pictures, directions, and nearby-church search are built on).
+Added to `landing_screen.dart` (general app-wide credit, near the Continue button) and to `map_screen.dart`
+specifically (a small badge bottom-left of the map, chosen to not collide with `GeoAttribution`'s own
+usual bottom-right tile-source credit) - the project owner's own ask: "It is Powered by eFundaSA, even on
+the map."
+
+`flutter analyze` and CI to be re-confirmed after this lands.
 
 ## 2026-12-14 - Fixed: "Run All" page checks stuck forever; added progress, export, ordering, open-page links
 
@@ -574,3 +594,76 @@ New optional `history` field on `Church` (default `''`), plumbed through:
   when `church.history` is non-empty.
 
 `flutter analyze` and CI to be re-confirmed after this lands.
+
+
+## 2026-12-14 - Header sweep: 10 more screens moved to the shared AppPageHeader
+
+Continuing the shared-header rollout (3 screens migrated earlier: Events, Shop, Know Your Stuff). Read
+every remaining screen under `lib/screens/` that still hand-rolled its own `ProfileMenuButton(embedded:
+true)` header, and sorted them into three groups rather than flattening everything into one shape:
+
+**Migrated this round (10, all the same plain stone-header shape AppPageHeader was built to replace)**:
+My Bible Notes, My Bible Bookmarks, My Donations, My Orders, My Sales, My Listings, Messages (inbox),
+server-driven custom pages, Payment Settings, and the in-app PDF viewer (its own zoom/open-externally
+icons now passed through `AppPageHeader`'s `actions`). 13 screens total now use the shared header.
+
+**Deliberately NOT migrated - a different, legitimate header, not a bug**: `province_detail_screen.dart`,
+`diocese_detail_screen.dart`, `parish_detail_screen.dart`, and `church_detail_screen.dart` share their own
+richer gradient header (stone→stoneDark gradient, a PROVINCE/DIOCESE/PARISH eyebrow badge, `QuickNavIcons`)
+consistently across the whole Province→Diocese→Parish→Church drill-down - forcing these into the plain
+`AppPageHeader` would have been a visual regression, not a fix. `bible_screen.dart` (eyebrow label above
+the title in the opposite order AppPageHeader supports, plus bookmark/search actions and `QuickNavIcons`)
+and `course_detail_screen.dart` (a `VerifiedName` widget as its subtitle, not plain text, plus
+`QuickNavIcons`) also don't fit `AppPageHeader`'s current title/subtitle/actions shape without either
+flattening real functionality or extending the shared widget first - left alone rather than guessing.
+
+**Deliberately deferred, not attempted this round**: `admin_panel_screen.dart` (193KB) and
+`super_admin_panel_screen.dart` (173KB), plus `super_admin_hub_screen.dart`, `super_admin_users_screen.dart`,
+`super_admin_parishes_screen.dart`, `super_admin_directory_screen.dart` - internal admin/dev tools, large
+and multi-section, lower priority than the user-facing pages above, and risk being a bigger separate job
+once actually looked at closely (they may have more than one header-shaped Row each).
+
+`flutter analyze` and CI to be re-confirmed after this lands.
+
+
+## 2026-12-14 - Real links: 17 more pages given a real go_router URL (9 -> 26 of 49)
+
+The project owner's own ask: "I have 49 real pages, I need 49 real links... every page [should] have its
+own link, so that users can just copy and paste the link," plus "the reload is killing me." `app.dart`'s
+own class doc comment already called this out as "Phase 2... a much bigger job (genuinely dozens of
+screens)" and this project's own history on this exact area is NOT clean - the church-link route alone
+took three separate fix attempts before the real cause (`parentNavigatorKey` pointing into a
+`StatefulShellRoute` branch is never actually matchable - only confirmed by opening the live site in a
+real browser, not by reasoning about the code) was found. Given that history, and that this bot cannot run
+a live Flutter web build to test against, this pass stayed deliberately conservative rather than rewiring
+everything at once:
+
+**Added (17 new routes, all the exact proven-safe shape - plain top-level `GoRoute`, no
+`parentNavigatorKey`, same as the already-working `/church/:parishId/:churchId` and `/admin/:parishId`)**:
+`/province/:provinceId`, `/diocese/:dioceseId` (single id param, same shape as church/admin), and 15
+no-param pages - `/account`, `/messages`, `/know-your-stuff`, `/events`, `/search`, `/settings`,
+`/my-bible-bookmarks`, `/my-bible-notes`, `/my-donations`, `/my-listings`, `/my-orders`, `/my-sales`,
+`/shop`, `/privacy-policy`, `/bible` (with optional `citation`/`label` query params). `page_registry.dart`'s
+`appPages` catalog updated to match, so Page Management's "Open this page" button and its route-coverage
+count now reflect these too.
+
+**Honest scope limit, stated plainly rather than overclaiming**: this gives each of these 17 pages a real
+URL you can type, bookmark, or copy-paste - and reloading on that exact URL now keeps you there instead of
+bouncing back to a tab root. It does NOT yet mean every in-app button that opens one of these screens (the
+profile menu's own Account/Messages items, the various "My X" links inside Account, etc.) updates the
+address bar when tapped - those still use the original `Navigator.push` calls scattered across the
+codebase. Switching every one of those call sites over to `context.go`/`context.push` is genuinely the
+larger, riskier "dozens of call sites" job `app.dart`'s own comment already warned about, and - given this
+exact area's track record of looking right, deploying clean, and still crashing live - not something to
+attempt blind, without a way to actually test it live first. Flagged honestly as the real next step, not
+skipped silently.
+
+**Still with no route at all**: the Admin Panel's internal sections and every Super Admin screen (internal/
+dev tools), plus anything needing more than one simple id to open correctly - Course detail, Lesson editor,
+Product detail, Chat thread, Priest profile, User profile (public), Server-driven pages, Payment gateway
+settings (needs a parishId). Candidates for the next pass, in roughly that order.
+
+`flutter analyze` and CI to be re-confirmed after this lands - this is the first change this session that
+touches `app.dart`'s own route table, the single most failure-prone file in this app's recent history, so
+please check the live GitHub Actions run and a real refresh-on-each-new-URL test particularly carefully
+before trusting it.
