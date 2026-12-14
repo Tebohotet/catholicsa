@@ -245,50 +245,63 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Expanded(child: Text('Readings', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
-                      Consumer(
-                        builder: (context, ref, _) {
-                          final isSuperAdminAsync = ref.watch(isRealSuperAdminProvider);
-                          final isSuperAdmin = isSuperAdminAsync.maybeWhen(data: (v) => v, orElse: () => false);
-                          if (!isSuperAdmin) return const SizedBox.shrink();
-                          return IconButton(
-                            tooltip: _editMode ? 'Exit edit mode' : 'Edit this page',
-                            icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
-                            onPressed: () => setState(() => _editMode = !_editMode),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        key: _viewHymnsKey,
-                        tooltip: 'View Hymns',
-                        icon: const Icon(Icons.library_music_outlined, color: Colors.white),
-                        // A real tab switch (go_router branch route), not a
-                        // Navigator.push - HymnsScreen is a bottom-nav tab
-                        // root with no back arrow of its own, so pushing a
-                        // second copy of it on top of Readings was a dead
-                        // end with no way back except the OS/browser back
-                        // gesture. Switching tabs instead needs no back
-                        // button at all - the bottom nav itself is how you
-                        // get back, exactly like tapping Readings again.
-                        onPressed: () => context.go('/hymns'),
-                      ),
-                      IconButton(
-                        tooltip: 'Browse the Bible',
-                        icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BibleScreen())),
-                      ),
-                      // Embedded, not floating - this tab root already
-                      // has its own icons right here in this Row
-                      // (edit/Hymns/Bible above). HomeScreen's own
-                      // floating profile button used to sit on top of
-                      // these; it now skips the Readings tab specifically
-                      // and this embedded copy takes its place instead,
-                      // in the flow of the same Row rather than floating
-                      // over it. See home_screen.dart's _index != 2 check.
-                      const ProfileMenuButton(embedded: true),
-                    ],
+                  // CenteredContent (app_theme.dart) - the same wrapper the
+                  // reading text further down this screen already uses.
+                  // 2026-12-14, project owner's own screenshot (wide
+                  // desktop browser window): this title Row, alone among
+                  // everything on this screen, wasn't wrapped in it - so
+                  // the plain Expanded title + far-right icons stretched
+                  // across the FULL window width, leaving a huge, ugly
+                  // blank gap the content below never had. On a phone
+                  // this Row was never wide enough for that gap to show
+                  // in the first place, so this only changes anything on
+                  // a wide window - nothing moves on a phone.
+                  CenteredContent(
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('Readings', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final isSuperAdminAsync = ref.watch(isRealSuperAdminProvider);
+                            final isSuperAdmin = isSuperAdminAsync.maybeWhen(data: (v) => v, orElse: () => false);
+                            if (!isSuperAdmin) return const SizedBox.shrink();
+                            return IconButton(
+                              tooltip: _editMode ? 'Exit edit mode' : 'Edit this page',
+                              icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
+                              onPressed: () => setState(() => _editMode = !_editMode),
+                            );
+                          },
+                        ),
+                        IconButton(
+                          key: _viewHymnsKey,
+                          tooltip: 'View Hymns',
+                          icon: const Icon(Icons.library_music_outlined, color: Colors.white),
+                          // A real tab switch (go_router branch route), not a
+                          // Navigator.push - HymnsScreen is a bottom-nav tab
+                          // root with no back arrow of its own, so pushing a
+                          // second copy of it on top of Readings was a dead
+                          // end with no way back except the OS/browser back
+                          // gesture. Switching tabs instead needs no back
+                          // button at all - the bottom nav itself is how you
+                          // get back, exactly like tapping Readings again.
+                          onPressed: () => context.go('/hymns'),
+                        ),
+                        IconButton(
+                          tooltip: 'Browse the Bible',
+                          icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BibleScreen())),
+                        ),
+                        // Embedded, not floating - this tab root already
+                        // has its own icons right here in this Row
+                        // (edit/Hymns/Bible above). HomeScreen's own
+                        // floating profile button used to sit on top of
+                        // these; it now skips the Readings tab specifically
+                        // and this embedded copy takes its place instead,
+                        // in the flow of the same Row rather than floating
+                        // over it. See home_screen.dart's _index != 2 check.
+                        const ProfileMenuButton(embedded: true),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
