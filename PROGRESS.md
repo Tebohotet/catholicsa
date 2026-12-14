@@ -892,3 +892,32 @@ by definition, regardless of what its own status says.
   shape (see PROJECT_STATUS.md); if it's still missing somewhere else,
   that's a real, separate gap worth a full pass, not assumed fixed
   everywhere just because it's fixed in a lot of places now.
+
+## Your Logs page, checked properly, 2026-12-14
+
+Bad news first: the push from yesterday (the duplicate bottom menu fix) hasn't actually gone live yet. The CI build is currently failing - more on that below. Nothing in this section is live until that's sorted and you push again.
+
+**You sent your Logs page's full 200-entry export, and three real, different bugs were hiding in it - all three fixed.**
+
+1. **The most common one by far, 75 out of 200: the map crashing with "you need to have the map rendered before using the controller."** This mostly hit people who'd already said yes to location sharing before - your phone's GPS can answer almost instantly on a repeat visit, faster than the church list even finishes loading from the database, and the map was trying to jump to your position before it had actually finished appearing on screen. Fixed - the app now waits for the map to genuinely be ready before moving it, instead of guessing.
+
+2. **Second most common, 71 out of 200: notifications quietly failing to register in the background.** Real cause: the small file the browser needs for push notifications was sitting in the wrong folder in the project the whole time - close enough to right that nobody would have noticed just by looking, but Flutter's build never actually picked it up, so the live site never had it at all. Fixed - it's now in the folder that actually gets built and deployed.
+
+3. **From your own screenshot: the menu said "Log out" even though you were already signed out.** That menu never actually checked whether you were signed in - it just always showed the same three options. Fixed - it now shows "Sign in" instead when nobody's signed in, and tapping it takes you to the same sign-in screen "My Profile" already opens.
+
+**One more real thing in your Logs, not fixed yet - need your help to pin it down.** 7 entries show a broken-image error, and it's the same root cause as #2 above (an image link pointing somewhere that doesn't exist, so the app gets a webpage back instead of a picture) - but unlike the notification file, there's no way to tell from the logs alone WHICH image. If you notice a broken/missing photo anywhere in the app (a hymn cover, a church photo), let me know which page it's on and I can track down the exact link.
+
+**Bad news, the CI build itself: your push from yesterday is still sitting there, not live, because the automatic build failed.** The error log you sent shows 138 warnings, and none of them are in any file touched this week - so this isn't something the recent fixes caused. Best guess: the build pipeline always grabs whatever the LATEST version of Flutter happens to be on the day it runs, rather than a fixed version, so a brand new Flutter release landing somewhere in between pushes could be the real cause, with no code change needed to trigger it. I couldn't check this myself - I tried, but this sandbox isn't allowed to download the Flutter tool from here. **Two things that would help a lot**: open your own terminal and run `flutter --version`, and separately run `flutter analyze` and paste me the WHOLE output (not just what you can see on screen in GitHub - copy the full thing). Either one should point straight at the real fix, which is probably just pinning the build to one specific Flutter version so it can't quietly change again.
+
+## Everything else you asked for, 2026-12-14 - written down, not yet started
+
+You sent a lot in one message, and said yourself it's a disorder right now - fair, and the honest first step is getting it all written down clearly rather than me guessing which bit to start on. Six real, separate asks, none of them started yet:
+
+1. A dashboard showing who's online and which page they're on, tied to the Logs page and to Messaging, so when a crash comes in you can go straight to that page and try to reproduce it - plus making the messaging tool itself reusable on your other apps, not just this one.
+2. The "links not working everywhere" issue - this is actually the same known gap already written up elsewhere in this file (only the 4 main tabs and a couple of share-links have real web addresses today; everything you tap INTO from there loses its exact place on a refresh). Not new, just regrouped under this ask.
+3. A "page management" screen - one place that lists every page in the app and where it lives, including the diagnostics and Logs pages themselves.
+4. A reusable page template, so every new page starts from the same shared header/menu/bottom-bar/diagnostics setup instead of needing a manual sweep later (the exact kind of sweep done three separate times this week already, just for the header icons).
+5. Going through every existing page against that same template and reporting what's missing and why.
+6. Real handoff documentation - each parish with its own admin, a super-admin role above that, and plain step-by-step instructions with direct links, written for people who aren't very technical, so someone else could genuinely take this app over one day.
+
+All six are real and worth doing. Trying to do all six at once, on top of CI being red and three fresh fixes not yet confirmed live, is exactly the disorder you said you want out of - so I'm asking you directly which one to start with once the build's fixed, rather than spreading thin across all of them.

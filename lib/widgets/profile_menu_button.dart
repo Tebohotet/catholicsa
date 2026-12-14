@@ -65,7 +65,12 @@ class ProfileMenuButton extends StatelessWidget {
   void _onSelected(BuildContext context, String value) {
     final nav = navigatorKey?.currentState ?? Navigator.of(context);
     switch (value) {
+      // 'signin' falls through to the same push as 'profile' - AccountScreen
+      // already shows its own "Sign in to CatholicSA" form the moment
+      // there's no current user (confirmed by reading that screen - this
+      // menu never needed a separate sign-in destination of its own).
       case 'profile':
+      case 'signin':
         // Named so HomeShell's _onTap can find and pop these two
         // specifically when the bottom nav switches tabs - see that
         // file's own comment for the bug this fixes: "click account
@@ -82,20 +87,37 @@ class ProfileMenuButton extends StatelessWidget {
     }
   }
 
-  static const _items = [
-    PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
-    PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
-    PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero)),
+  // Real, confirmed bug from the project owner's own screenshot,
+  // 2026-12-14: this menu said "Log out" even for a visitor who was
+  // genuinely signed out already - confirmed by reading this file, there
+  // was never a check of AuthService().currentUser anywhere in it, just
+  // one fixed `static const _items` list shown to everyone regardless of
+  // sign-in state. Tapping "Log out" while already signed out is harmless
+  // (AuthService().signOut() on no one just does nothing useful), but
+  // showing it at all is confusing and wrong. Fixed: the menu now reads
+  // the real sign-in state each time it opens and swaps that one item for
+  // "Sign in" when there's no current user - "My Profile" and "Messages"
+  // stay as they were (My Profile already shows its own sign-in form when
+  // signed out, confirmed above; Messages wasn't reported broken and
+  // wasn't touched here).
+  static List<PopupMenuEntry<String>> _items(bool signedIn) => [
+    const PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
+    const PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
+    if (signedIn)
+      const PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero))
+    else
+      const PopupMenuItem(value: 'signin', child: ListTile(leading: Icon(Icons.login, color: AppColors.brass), title: Text('Sign in', style: TextStyle(color: AppColors.brass)), contentPadding: EdgeInsets.zero)),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final signedIn = AuthService().currentUser != null;
     if (embedded) {
       return PopupMenuButton<String>(
         tooltip: 'Account menu',
         icon: const Icon(Icons.person, color: Colors.white),
         onSelected: (v) => _onSelected(context, v),
-        itemBuilder: (_) => _items,
+        itemBuilder: (_) => _items(signedIn),
       );
     }
     return Material(
@@ -106,7 +128,7 @@ class ProfileMenuButton extends StatelessWidget {
         tooltip: 'Account menu',
         icon: const Icon(Icons.person, color: AppColors.stone),
         onSelected: (v) => _onSelected(context, v),
-        itemBuilder: (_) => _items,
+        itemBuilder: (_) => _items(signedIn),
       ),
     );
   }

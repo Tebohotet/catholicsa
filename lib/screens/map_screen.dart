@@ -67,6 +67,23 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> with RouteAware {
   final _mapController = MapController();
+  // Real, confirmed bug from the project owner's own Logs page - by far
+  // the single most common entry there (75 of 200), 2026-12-14:
+  // "Exception: You need to have the FlutterMap widget rendered at least
+  // once before using the MapController." Root cause: `FlutterMap` itself
+  // only gets built once `_churches` has loaded (see its `initialCenter`
+  // below, which reads `_churches!.first`) - so on a fresh load, it isn't
+  // in the widget tree at all yet. `_useMyLocation()` (below) is kicked
+  // off from `initState` at the same time as `_load()`, and calls
+  // `_mapController.move(...)` the moment a position comes back - for
+  // anyone who already granted location permission (a cached GPS fix
+  // can resolve in a handful of milliseconds), that chain of awaits can
+  // easily finish before the Firestore church fetch does, so the map
+  // controller gets used before `FlutterMap` has ever rendered. Fixed
+  // with `onMapReady` (flutter_map's own callback for exactly this) -
+  // see `_mapReady`/`_pendingMove` below and the `MapOptions` in `build`.
+  bool _mapReady = false;
+  (LatLng, double)? _pendingMove;
   List<Church>? _churches;
   Map<String, List<ServiceEntry>> _upcoming = {};
   Map<String, List<ConfessionTime>> _confessions = {};
@@ -405,6 +422,24 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     if (mounted) setState(() => _routePoints = route);
   }
 
+  // Routes every camera move through the same readiness check, not just
+  // the one call site (`_useMyLocation`, below) actually proven to race.
+  // The other callers (`_showAll`, `_selectChurch`) only ever run from a
+  // button tap, so by the time they fire the map has essentially always
+  // rendered - but guarding them too costs nothing and means no future
+  // caller can reintroduce this same exception by accident. A move
+  // requested before the map is ready is remembered and replayed the
+  // moment `onMapReady` fires (see `MapOptions` in `build`), rather than
+  // just silently dropped - so `_useMyLocation()` finishing first still
+  // ends up centred on the right spot once the map actually appears.
+  void _safeMove(LatLng point, double zoom) {
+    if (_mapReady) {
+      _mapController.move(point, zoom);
+    } else {
+      _pendingMove = (point, zoom);
+    }
+  }
+
   Future<void> _useMyLocation() async {
     setState(() => _statusMessage = 'Locating…');
     if (!await Geolocator.isLocationServiceEnabled()) {
@@ -434,7 +469,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       _statusMessage = 'Showing distance from your location.';
       _locationGranted = true;
     });
-    _mapController.move(LatLng(pos.latitude, pos.longitude), 10);
+    _safeMove(LatLng(pos.latitude, pos.longitude), 10);
     await _refreshRoute();
   }
 
@@ -454,24 +489,32 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     // centre on it at a sensible zoom instead of asking flutter_map to
     // fit a zero-area box.
     if (points.length == 1) {
-      _mapController.move(points.first, 14);
+      _safeMove(points.first, 14);
       return;
     }
     final bounds = LatLngBounds.fromPoints(points);
     if (bounds.north == bounds.south && bounds.east == bounds.west) {
-      _mapController.move(points.first, 14);
+      _safeMove(points.first, 14);
       return;
     }
-    _mapController.fitCamera(CameraFit.bounds(
-      bounds: bounds,
-      padding: const EdgeInsets.all(48),
-    ));
+    // Only the single-point/zero-span cases above go through _safeMove's
+    // pending-replay (they're also the only ones the real crash this
+    // round was found from, "Show all" with one church) - this one stays
+    // a direct, _mapReady-guarded call: it's always from a button tap,
+    // so the map is effectively always ready, and CameraFit.bounds has
+    // no simple (point, zoom) shape to queue the same way.
+    if (_mapReady) {
+      _mapController.fitCamera(CameraFit.bounds(
+        bounds: bounds,
+        padding: const EdgeInsets.all(48),
+      ));
+    }
   }
 
   void _selectChurch(Church c) {
     setState(() => _selectedChurchId = _selectedChurchId == c.id ? null : c.id);
     if (_selectedChurchId == c.id) {
-      _mapController.move(LatLng(c.geopoint.latitude, c.geopoint.longitude), 12);
+      _safeMove(LatLng(c.geopoint.latitude, c.geopoint.longitude), 12);
       _refreshRoute();
     } else {
       setState(() => _routePoints = null);
@@ -684,6 +727,20 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                             : const LatLng(-30.5595, 22.9375),
                         initialZoom: 10,
                         onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
+                        // flutter_map's own signal that the MapController is
+                        // now actually safe to use - see the long comment on
+                        // `_mapReady` above for why this was missing and what
+                        // it broke. Replays whatever `_safeMove` queued (most
+                        // commonly `_useMyLocation()` finishing before this
+                        // widget had rendered at all) the instant it's safe.
+                        onMapReady: () {
+                          _mapReady = true;
+                          final pending = _pendingMove;
+                          if (pending != null) {
+                            _pendingMove = null;
+                            _mapController.move(pending.$1, pending.$2);
+                          }
+                        },
                       ),
                       children: [
                         const GeoTileLayer(),
