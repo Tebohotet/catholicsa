@@ -50,7 +50,15 @@ class PageRegistryEntry {
   // Relative to lib/ - where to actually go fix this page.
   final String sourceFile;
   final List<TestCase> Function()? diagnostics;
-  const PageRegistryEntry({required this.name, this.route, required this.sourceFile, this.diagnostics});
+  // 2026-12-17, project owner's own ask - "my navigation routes, I need
+  // to see if the app is universal, what is missing and why." A `route`
+  // of null only ever said THAT a page has no real URL today, not why -
+  // this says why, confirmed 2026-12-17 by actually reading each
+  // unrouted screen's own constructor (what real data it requires), not
+  // guessed. Left null for a page that already has a route - nothing to
+  // explain there.
+  final String? noRouteReason;
+  const PageRegistryEntry({required this.name, this.route, required this.sourceFile, this.diagnostics, this.noRouteReason});
 }
 
 // --- Shared diagnostics builders -------------------------------------
@@ -153,7 +161,14 @@ List<TestCase> accountDiagnostics() => [
 // rather than guessed at.
 final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart'),
-  const PageRegistryEntry(name: 'Onboarding', sourceFile: 'screens/onboarding_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Onboarding',
+    sourceFile: 'screens/onboarding_screen.dart',
+    noRouteReason: "Dead code, not just unrouted: app.dart removed the onboarding carousel on "
+        "2026-11-28 in favor of small first-run tips on each tab, and nothing has pushed this "
+        "screen since. Confirmed by reading app.dart's own routes - this file isn't reached from "
+        "anywhere. Safe to delete once that's double-checked; not done here.",
+  ),
   const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics),
   const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics),
   const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics),
@@ -165,20 +180,68 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
   const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics),
   const PageRegistryEntry(name: 'Messages inbox', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
-  const PageRegistryEntry(name: 'Chat thread', sourceFile: 'screens/messaging/chat_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Chat thread',
+    sourceFile: 'screens/messaging/chat_screen.dart',
+    noRouteReason: 'Needs otherUid + otherName. otherUid is a plain id - could get a route like '
+        "/messages/:otherUid (otherName as a query parameter, the same pattern Admin Panel's own "
+        'link already uses for churchId). A real, fixable gap, not yet done.',
+  ),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart'),
   const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Association detail', sourceFile: 'screens/association_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Course list', sourceFile: 'screens/course_list_screen.dart'),
-  const PageRegistryEntry(name: 'Course detail', sourceFile: 'screens/course_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Lesson editor', sourceFile: 'screens/lesson_editor_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Association detail',
+    sourceFile: 'screens/association_detail_screen.dart',
+    noRouteReason: 'Needs the whole association record passed in, not just an id - a URL could '
+        'carry parishId but has nowhere to carry the rest. Would need a small change to this '
+        "screen so it fetches the association by id itself, the way Church detail's screen does, "
+        'before it could get a real route.',
+  ),
+  const PageRegistryEntry(
+    name: 'Course list',
+    sourceFile: 'screens/course_list_screen.dart',
+    noRouteReason: 'Needs parishId + churchId + churchName. The two ids are routable; churchName '
+        'would need to become a query parameter or be looked up inside the screen instead of '
+        'passed in - same shape as Association/Product detail above, not yet done.',
+  ),
+  const PageRegistryEntry(
+    name: 'Course detail',
+    sourceFile: 'screens/course_detail_screen.dart',
+    noRouteReason: 'Needs parishId + churchId + courseId - three plain ids, all fetchable from a '
+        'URL path, the same proven shape already used for Church/Parish/Province/Diocese detail. '
+        'A real, fixable gap, not yet done.',
+  ),
+  const PageRegistryEntry(
+    name: 'Lesson editor',
+    sourceFile: 'screens/lesson_editor_screen.dart',
+    noRouteReason: 'Admin-only editing screen - needs an optional existing lesson object plus a '
+        'computed nextOrder, not just an id. Deliberately reachable only by push, same as the '
+        'other AdminSectionHost sub-pages (Dev Flags, Saints Database, and the rest) - a scope '
+        "choice made when the Super Admin routes were added, see this file's own comment above "
+        'and app.dart - not a bug.',
+  ),
   const PageRegistryEntry(name: 'Know Your Stuff', route: '/know-your-stuff', sourceFile: 'screens/know_your_stuff_screen.dart', diagnostics: knowYourStuffDiagnostics),
-  const PageRegistryEntry(name: 'Quiz', sourceFile: 'screens/quiz_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Quiz',
+    sourceFile: 'screens/quiz_screen.dart',
+    noRouteReason: 'Needs parishId + churchId + courseId + lessonId - four plain ids. Could get a '
+        'route the same safe way as Course detail above, just a longer path. Not yet done.',
+  ),
   const PageRegistryEntry(name: 'Events', route: '/events', sourceFile: 'screens/events_screen.dart', diagnostics: eventsDiagnostics),
   const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart'),
   const PageRegistryEntry(name: 'Settings', route: '/settings', sourceFile: 'screens/settings_screen.dart'),
-  const PageRegistryEntry(name: 'Priest profile', sourceFile: 'screens/priest_profile_screen.dart'),
-  const PageRegistryEntry(name: 'User profile (public)', sourceFile: 'screens/user_profile_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Priest profile',
+    sourceFile: 'screens/priest_profile_screen.dart',
+    noRouteReason: 'Needs parishId + priestId - two plain ids, the same safe shape as Church '
+        'detail. A real, fixable gap, not yet done.',
+  ),
+  const PageRegistryEntry(
+    name: 'User profile (public)',
+    sourceFile: 'screens/user_profile_screen.dart',
+    noRouteReason: 'Needs only uid - one plain id, the simplest of all the fixable gaps on this '
+        'page. Same safe shape as Church detail. Not yet done.',
+  ),
   const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics),
   const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics),
   const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics),
@@ -186,10 +249,28 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics),
   const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics),
   const PageRegistryEntry(name: 'Shop', route: '/shop', sourceFile: 'screens/shop_screen.dart', diagnostics: shopDiagnostics),
-  const PageRegistryEntry(name: 'Product detail', sourceFile: 'screens/product_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Payment gateway settings', sourceFile: 'screens/payment_gateway_settings_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Product detail',
+    sourceFile: 'screens/product_detail_screen.dart',
+    noRouteReason: 'Needs the whole product record passed in, not just an id - same situation as '
+        'Association detail above. Needs a small screen change to fetch by id before it could get '
+        'a real route.',
+  ),
+  const PageRegistryEntry(
+    name: 'Payment gateway settings',
+    sourceFile: 'screens/payment_gateway_settings_screen.dart',
+    noRouteReason: 'Needs only parishId - could get a route the same way Admin Panel did, but '
+        "it's an AdminSectionHost sub-page and was deliberately left push-only, same scope choice "
+        'as Lesson editor above. Worth revisiting if admins ever need to send a direct link to '
+        'this one specifically; not a bug today.',
+  ),
   const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart'),
-  const PageRegistryEntry(name: 'Server-driven page', sourceFile: 'screens/server_driven_page_screen.dart'),
+  const PageRegistryEntry(
+    name: 'Server-driven page',
+    sourceFile: 'screens/server_driven_page_screen.dart',
+    noRouteReason: 'Needs only pageId - one plain id, the simplest possible case. No particular '
+        "reason it hasn't got a route yet - genuinely just missed so far.",
+  ),
   const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart'),
   const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart'),
   const PageRegistryEntry(name: 'Super Admin: directory', route: '/super-admin/directory', sourceFile: 'screens/super_admin_directory_screen.dart'),
@@ -199,6 +280,15 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'Super Admin: designer', route: '/super-admin/designer', sourceFile: 'screens/super_admin_designer_screen.dart'),
   const PageRegistryEntry(name: 'Super Admin: development', route: '/super-admin/development', sourceFile: 'screens/super_admin_development_screen.dart'),
   const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart'),
-  const PageRegistryEntry(name: 'Page Management (this screen)', sourceFile: 'screens/page_management_screen.dart'),
-  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', sourceFile: 'screens/our_item_page.dart'),
+  const PageRegistryEntry(
+    name: 'Page Management (this screen)',
+    sourceFile: 'screens/page_management_screen.dart',
+    noRouteReason: "Needs no id at all - genuinely just missed. The irony: the one screen that "
+        "tracks every other page's URL doesn't have its own.",
+  ),
+  const PageRegistryEntry(
+    name: 'Diagnostics (Our Item Page)',
+    sourceFile: 'screens/our_item_page.dart',
+    noRouteReason: 'Needs no id at all - same as Page Management above, just missed.',
+  ),
 ];

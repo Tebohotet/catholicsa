@@ -26,6 +26,14 @@ enum _SortMode { catalogOrder, name, wiredFirst, linkedFirst }
 /// here) even if this screen is closed and reopened - also directly
 /// answering the project owner's next question in the same message,
 /// "can I open other pages while the other is loading."
+///
+/// 2026-12-17: added the "why" half of the project owner's own ask -
+/// "my navigation routes, I need to see if the app is universal, what
+/// is missing and why." Expanding a page with no real URL today now
+/// shows the actual, specific reason (from `PageRegistryEntry.
+/// noRouteReason` in page_registry.dart), confirmed by reading that
+/// screen's own constructor rather than guessed - not just the bare
+/// "No link yet" the subtitle already showed.
 class PageManagementScreen extends StatefulWidget {
   const PageManagementScreen({super.key});
 
@@ -109,7 +117,7 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
             child: Text(
               '${appPages.length} real pages catalogued · $routedCount have a real URL today · '
               '$wiredCount have page-specific diagnostics wired up (everything else falls back to the '
-              'generic checks on Our Item Page).',
+              'generic checks on Our Item Page). Open any page below with no link to see why.',
               style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
           ),
@@ -250,6 +258,26 @@ class _PageEntryTile extends StatelessWidget {
           ],
         ),
         children: [
+          // 2026-12-17, project owner's own ask - "what is missing and
+          // why." Shown first, above the diagnostics area below, since a
+          // page with no real URL today is the bigger gap of the two.
+          if (entry.route == null && entry.noRouteReason != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(6)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('No real URL today - why:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87)),
+                    const SizedBox(height: 4),
+                    Text(entry.noRouteReason!, style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: !hasDiagnostics
