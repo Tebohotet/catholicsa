@@ -647,6 +647,15 @@ by definition, regardless of what its own status says.
   icons; Readings highlights "Jump to a date" and the "View Hymns" icon;
   Hymns highlights "Browse all hymns" and the "View Readings" icon.
   None of the four tours tried live yet.
+- 🟡 **Hymns/Readings header no longer stretches apart on a wide
+  browser window, added 2026-12-17** - the title and icon row is now
+  boxed the same width as the rest of the page, matching your
+  screenshot's fix request. Not yet tried live on a real wide window.
+- 🟡 **Double bottom bar on a single-province/diocese parish (e.g. "St
+  Jude Parish") fixed, added 2026-12-17** - confirmed genuinely broken
+  from your own fresh incognito screenshot, not a stale one. Try
+  Browse on a province/diocese that only has one of the next thing
+  down, all the way to a parish, and check only one bottom bar shows.
 
 ## Platform Infrastructure
 
@@ -1126,3 +1135,67 @@ on the list for a dedicated session.
 One more thing: I can't run the actual git push myself - I don't have a way to type commands into your
 computer's terminal, only to save files to it. So everything above is saved to your files, but you'll still
 need to run the commands I'm about to give you (same as every other round) to actually get it onto GitHub.
+
+---
+
+**2026-12-17 - bad news first: 2 of my own mistakes, then 3 real fixes, then today's routes audit**
+
+Twice this round, when you pasted a block of git commands, the commit ran straight onto `main` instead of a
+branch - my mistake both times, not yours. The command block checked the branch with `git status` partway
+through, but bash doesn't stop just because that command told it something was wrong, so everything after it
+still ran. First time was the header-gap fix below, second was the double-bottom-bar fix below. Both times
+the push itself didn't actually reach GitHub (it was rejected because your `main` was behind), so nothing's
+broken - but I gave you a recovery command block both times to move the stray commit onto a proper branch.
+**I'm not sure you finished running the second one** - worth checking `git status` says you're on `main`
+with nothing stray sitting on it before you trust anything below is actually on GitHub.
+
+While sorting that out, I found something good: 2 real, finished pieces of work from earlier tonight that
+were never committed - your Firebase notification crash-guard fix and its cache header. I almost called
+those "harmless noise" and skipped them - you caught that by pasting your own VS Code screenshots, and I'm
+glad you did. Those are genuinely done and worth committing. I also found 3 other changed files that
+reference a text-to-speech plugin (`flutter_tts`) that isn't actually declared in your project - committing
+those as-is risks breaking the Windows/Mac build, so I've left those alone on purpose. Your call on those
+later, no rush.
+
+**Fixed - the gap in the Hymns/Readings header on a wide browser window** (your screenshot showed the title
+and the icons on the right spread far apart with empty space between). The title text had nothing stopping
+it from stretching across the whole window on a wide screen - now it's boxed the same width as everything
+else on those two pages. Map's header is untouched (different setup, too risky to guess at) and the Parish/
+Church page's darker header style is untouched too (that's on purpose, not this bug).
+
+**Fixed - the real double bottom bar you caught on St Jude Parish** (your fresh screenshot after the deploy
+proved this one was still genuinely broken, not already fixed like I'd guessed earlier - sorry for the wrong
+guess). Browse → one province → one diocese → one parish skips straight through each "only one, don't make
+you pick" step, and two of those three skip steps were missing the same fix Parish pages already had, so the
+app's own bottom bar showed twice. Fixed both.
+
+**Today - the routes & uniformity audit you asked to do first.** You asked for a lot at once (a messaging
+tool you can reuse elsewhere, centred/uniform menus, every page having its own web address, seeing who's
+online and on what page, a new admin level above Super Admin, documentation for whoever takes this over,
+killing bugs everywhere) and picked this as the first step, so I could tell you the real size of the job
+before changing more. Good news: your existing Page Management page (Super Admin → Page Management) was
+already tracking this well - 49 real pages, 35 already have a real web address. I checked all 49 by hand
+against the real routing code, and it's accurate, not out of date.
+
+For the 14 pages with no address yet, I read each one's own code to find the REAL reason, not a guess, and
+now the Page Management page shows that reason when you tap one open:
+- 2 of them (Page Management itself, and the Diagnostics page) need no information at all to open - they
+  just got missed. Easiest possible fix, whenever you want it done.
+- 6 more just need a simple id or two (Course detail, Priest profile, User profile, the server-driven page
+  tool, Quiz, and a chat conversation) - same easy fix as the pages that already have addresses.
+- 2 need a whole record handed to them, not just an id (Association detail, Product detail) - a small change
+  to those two screens first, then they can get an address too.
+- 1 (the course list for a church) needs a name along with its ids - same kind of small fix.
+- 2 are admin-editing screens I deliberately left without a direct address, on purpose, same as other admin
+  sub-pages.
+- 1 (Onboarding) isn't just missing an address - it's not used anywhere anymore since you had the old
+  carousel removed. Safe to delete once we double check, not done yet.
+
+I also noticed you already have a Logs page (Super Admin → Logs) showing real app errors with a copy button
+- but it doesn't show who's online or what page anyone's on. That's the genuinely new part of your messaging/
+presence ask, still queued as its own package like you asked.
+
+**Not done yet, on purpose**: I haven't added the easy-win addresses yet, or started the messaging package,
+or the new admin level - you asked for the audit first specifically so we'd know the real scope before
+changing more, so I stopped there and I'm waiting on you for what's next. The "menu says Log out even when
+you're signed out" bug and centring every page's top menu are also still open, not looked at yet this round.
