@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/async_section.dart';
 import '../widgets/admin_crud_section.dart';
+import '../widgets/manageable_log_list.dart';
 import '../services/auth_service.dart';
 
 
@@ -3544,11 +3545,28 @@ class _CrossReferencesSectionState extends State<CrossReferencesSection> {
   }
 }
 
-/// Read-only, deliberately - there's no edit or delete anywhere in this
-/// widget, matching the rule which permits neither for anyone. Public
-/// (not the original private _AuditLogSection) so it can also be opened
-/// as its own focused page from the hub, not only reached by scrolling
-/// the old Roles screen below.
+/// Public (not the original private _AuditLogSection) so it can also be
+/// opened as its own focused page from the hub, not only reached by
+/// scrolling the old Roles screen below.
+///
+/// 2026-12-20, project owner's own ask (item 9, "a 'clean the audit'
+/// option"): this used to be read-only by deliberate design - the old
+/// comment here said plainly "there's no edit or delete anywhere in this
+/// widget, matching the rule which permits neither for anyone". The
+/// Refresh/Select/Clear selected/Clear all/filter/sort toolbar below
+/// reverses that rule on purpose, not by accident - see
+/// AuditLogService.clearAll()/deleteByIds() and firestore.rules' own
+/// updated `auditLogs` match block (it previously allowed only read +
+/// create - delete had to be added there too for any of this to actually
+/// work) - and see PROJECT_STATUS.md for the full flag: an audit trail
+/// that can be erased is weaker evidence than one that can't.
+///
+/// The toolbar itself is `ManageableLogList` (widgets/
+/// manageable_log_list.dart) - built generic on the project owner's own
+/// follow-up ask ("A Full Clear Method, I can reuse again even for other
+/// Items"), so the same Refresh/Select/Clear selected/Clear all/date
+/// filter/sort now also powers the separate crash/error Logs page (see
+/// logs_section.dart) instead of each screen hand-rolling its own.
 class AuditLogSection extends StatelessWidget {
   const AuditLogSection();
 
@@ -3562,38 +3580,40 @@ class AuditLogSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: AuditLogService().getRecentLogs(limit: 50),
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-        final logs = snap.data ?? [];
-        if (logs.isEmpty) return const Text('No audit entries yet.', style: TextStyle(fontSize: 12, color: Colors.black54));
-        return Column(
-          children: logs.map((l) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.circle, size: 6, color: AppColors.brass),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l['action'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      Text(
-                        '${l['actorEmail'] ?? l['actorUid'] ?? ''}${l['detail'] != null ? ' → ${l['detail']}' : ''}',
-                        style: const TextStyle(fontSize: 11, color: Colors.black54),
-                      ),
-                    ],
+    return ManageableLogList<Map<String, dynamic>>(
+      fetch: () => AuditLogService().getRecentLogs(limit: 50),
+      clearAll: () => AuditLogService().clearAll(),
+      deleteByIds: (ids) => AuditLogService().deleteByIds(ids),
+      idOf: (l) => l['id'] as String,
+      timestampOf: (l) => l['timestamp'] as Timestamp?,
+      emptyMessage: 'No audit entries yet.',
+      entryNounSingular: 'audit entry',
+      entryNounPlural: 'audit entries',
+      clearAllConfirmMessage:
+          "This permanently deletes up to the 500 most recent audit entries (who did what, and when). This can't be undone.",
+      rowBuilder: (context, l) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.circle, size: 6, color: AppColors.brass),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l['action'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(
+                    '${l['actorEmail'] ?? l['actorUid'] ?? ''}${l['detail'] != null ? ' → ${l['detail']}' : ''}',
+                    style: const TextStyle(fontSize: 11, color: Colors.black54),
                   ),
-                ),
-                Text(_timeAgo(l['timestamp'] as Timestamp?), style: const TextStyle(fontSize: 10, color: Colors.black38)),
-              ],
+                ],
+              ),
             ),
-          )).toList(),
-        );
-      },
+            Text(_timeAgo(l['timestamp'] as Timestamp?), style: const TextStyle(fontSize: 10, color: Colors.black38)),
+          ],
+        ),
+      ),
     );
   }
 }

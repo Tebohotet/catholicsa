@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
@@ -183,9 +184,33 @@ class _UserResultTileState extends State<_UserResultTile> {
     }
   }
 
+  // Item 9 ("online-status tracking"): "online" is just "lastSeen within
+  // the last 3 minutes" - a bit longer than PresenceService's own 2-minute
+  // heartbeat, so someone who's genuinely still on the app doesn't flicker
+  // to "offline" between two heartbeats. There's no real presence system
+  // behind this (see presence_service.dart's own doc comment) - someone
+  // who just closes the tab keeps showing "online" for up to those 3
+  // minutes before their last real `lastSeen` ages out.
+  bool _isOnline(Timestamp? lastSeen) {
+    if (lastSeen == null) return false;
+    return DateTime.now().difference(lastSeen.toDate()) < const Duration(minutes: 3);
+  }
+
+  String _lastSeenText(Timestamp? lastSeen) {
+    if (lastSeen == null) return 'Never seen';
+    final diff = DateTime.now().difference(lastSeen.toDate());
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
   @override
   Widget build(BuildContext context) {
     final u = widget.user;
+    final lastSeen = u['lastSeen'] as Timestamp?;
+    final online = _isOnline(lastSeen);
+    final lastPage = u['lastPage'] as String?;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       color: AppColors.paperDark,
@@ -194,11 +219,44 @@ class _UserResultTileState extends State<_UserResultTile> {
         children: [
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            leading: u['photoUrl'] != null
-                ? CircleAvatar(backgroundImage: NetworkImage(u['photoUrl']))
-                : const CircleAvatar(child: Icon(Icons.person, size: 18)),
+            leading: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                u['photoUrl'] != null
+                    ? CircleAvatar(backgroundImage: NetworkImage(u['photoUrl']))
+                    : const CircleAvatar(child: Icon(Icons.person, size: 18)),
+                // Small green/grey dot, same "online right now" convention
+                // as most chat apps - deliberately subtle (no label on the
+                // avatar itself), the text line below spells it out.
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: online ? Colors.green : Colors.black26,
+                      border: Border.all(color: AppColors.paperDark, width: 2),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             title: Text(u['displayName'] ?? '(no name)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            subtitle: Text(u['email'] ?? '', style: const TextStyle(fontSize: 12)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(u['email'] ?? '', style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  online
+                      ? 'Online now${lastPage != null ? ' · $lastPage' : ''}'
+                      : '${_lastSeenText(lastSeen)}${lastPage != null ? ' · last on $lastPage' : ''}',
+                  style: TextStyle(fontSize: 11, color: online ? Colors.green[700] : Colors.black45),
+                ),
+              ],
+            ),
             trailing: IconButton(
               tooltip: widget.expanded ? 'Hide quick-edit' : 'Quick-edit (name, phone, Admin Of)',
               icon: Icon(widget.expanded ? Icons.expand_less : Icons.edit_outlined, size: 20, color: AppColors.stone),
