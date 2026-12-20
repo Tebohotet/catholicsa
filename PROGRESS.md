@@ -1379,3 +1379,52 @@ Still not done: item 11 (Church page icon alignment) - this screenshot
 answered a different question (the double menu bar), so I still need a
 screenshot of whatever icon looked shifted, to pin that one down
 separately.
+
+
+## 2026-12-20 (same day, round 7) - What to test next
+
+Real bug found from your Logs screen: the marketplace listing images
+were crashing the app repeatedly when a listing's photo link was broken
+(the Logs screen showed this happening every few minutes). Fixed - a
+broken marketplace photo now just shows a plain "image not supported"
+icon instead of crashing.
+
+Also done this round, from your big screenshot message:
+
+- Devotions, Finances, Marketplace, and the History section on a
+  church's page now hide themselves completely when there's nothing
+  there, instead of showing "No devotions listed yet." / "This parish
+  has not made finances public." / "Nothing listed for sale at this
+  church yet." text. (Comments, Parochial Notice, Clergy, Associations
+  and Photos still show as before - those aren't "no data", they're
+  normal empty states or static links.)
+- Found the real cause of item 11 (Church page icons sitting to the
+  left): the icon row at the top of the Church page was squeezed into
+  the same narrower centered column as the page's body text, while
+  other full-width bars (like the Readings page's date bar you pointed
+  to) aren't. Fixed on the Church page - the icon row now uses the
+  full screen width like it should.
+- Added the search (magnifying glass) icon to the Church page's top
+  bar - it was missing there even though Parish and Browse already have
+  it.
+
+Please test:
+- Open a church with no devotions/finances/marketplace listings/history
+  text entered - those sections should no longer show up at all on its
+  page (the numbering of the sections that ARE there should still read
+  cleanly in order).
+- On a wide/maximized browser window, open a church's page - the top
+  icon row (back arrow, search, Hymns, Bible, profile) should now
+  stretch to the real edges of the window instead of stopping partway
+  across.
+- Tap the new search icon on a church's page - should take you to
+  Search, scoped to that church's own parish.
+
+Still not done (same list as before, from your big message): Copy
+Selected on the Logs screen; the same full-width icon-row fix on
+Parish/Diocese/Province/Readings; search icon on Diocese/Province;
+the "manage this X" admin controls for Province/Diocese/Parish; the
+liturgical day title banner on Readings; the admin panel screen URLs
+question; and your theory that the double nav bar only showed up in
+admin because you could see hidden items - all queued for upcoming
+rounds.

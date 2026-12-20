@@ -1437,3 +1437,118 @@ explaining why, matching `parish_detail_screen.dart`'s existing pattern.
 **Please test:** open any church's own detail page and confirm the
 bottom nav bar now shows exactly once, not twice, and that tapping any of
 its destinations still works normally.
+
+
+## 2026-12-20 (same day, round 7) - Church page: crash fix, hide-when-empty sections, full-width icon row, search icon
+
+From the project owner's large follow-up message (9 screenshots) after
+round 6's fix. Four separate things landed this round, all scoped to
+`church_detail_screen.dart` and `church_detail/marketplace_section.dart`
+since they touch the same areas of the same screen:
+
+**1. Real production crash (confirmed via the Logs admin screen):**
+`ImageCodecException: Failed to detect image file format using the file
+header. File header was [0x3c 0x21 0x44 0x4f 0x43 0x54 0x59 0x50 0x45
+0x20]` - those bytes decode to ASCII `"<!DOCTYPE "`, meaning some stored
+marketplace listing's `imageUrl` is returning an HTML error page instead
+of real image bytes, and the plain `Image.network(...)` call rendering
+it had no `errorBuilder`, so Flutter threw instead of degrading
+gracefully. Fixed by adding an `errorBuilder` (same pattern already used
+elsewhere in the codebase, e.g. `parish_detail_screen.dart`) that shows
+a plain "image not supported" icon instead.
+
+Note: a project-wide grep found several OTHER `Image.network(...)` calls
+still missing an `errorBuilder` (admin_panel_screen.dart proof-of-payment
+images x2, church_detail/photo_gallery.dart x2, church_detail_screen.dart's
+own sample banner/logo/QR images, lesson_editor_screen.dart,
+product_detail_screen.dart, search_screen.dart,
+widgets/hierarchy_summary_sections.dart) - only the marketplace one was
+fixed this round since it's the one confirmed actually crashing in
+production logs; the rest are queued for a follow-up round.
+
+A second crash also showed in the same Logs screenshot - `Uncaught zone
+error: Null check operator used on a null value` - but the stack trace
+was only available against the minified `main.dart.js` build, with no
+source map in this environment, so the exact Dart source location could
+not be pinpointed from the log alone. Flagged for the still-pending
+"Copy Selected" log feature (see below) to help capture more detail if
+it recurs.
+
+**2. Hide-when-empty sections (task: hide null data on Church page):**
+Reused the existing `VariableSections`/`VariableSection` widget (built
+for item 10 in an earlier round, already used on Parish/Diocese/Province
+and Browse's national root) rather than inventing something new. Added
+`import '../widgets/variable_sections.dart';` and replaced the
+hardcoded section IV-XII block with one `VariableSections(startNumeral:
+4, sections: [...])` call so the whole run auto-renumbers around any
+hidden sections. Real `isEmptyFuture` checks given to:
+- Devotions: `FirestoreService().getDevotionsForChurch(parishId,
+  churchId).then((l) => l.isEmpty)`
+- Marketplace: `FirestoreService().getApprovedProducts(parishId,
+  churchId).then((l) => l.isEmpty)`
+- History: `Future.value(church.history.trim().isEmpty)`
+- Finances: new helper `_financesIsEmpty(Parish parish, String
+  churchId)` (checks `parish.featureFlags['finances']` first, then
+  `FirestoreService().getFundraisers(...)` emptiness)
+
+Clergy, Associations & Societies, Photos & Videos, Comments, and
+Parochial Notice were deliberately kept always-shown
+(`isEmptyFuture: Future.value(false)`) - Comments should still invite
+the first comment, Photos already has its own sample-preview toggle,
+and Parochial Notice is a static "tap to view" link, not data. They're
+included in the same `VariableSections` list purely so the whole IV-XII
+run shares one renumbering pass.
+
+**3. Full-width icon row (item 11's real root cause, finally pinned
+down):** the project owner's own full-screen, same-window screenshots
+plus a comparison against the Readings page's date-nav bar (which
+reaches both true window edges, unlike the icon row) showed this is an
+app-wide inconsistency, not a Church-only bug: `church_detail_screen.dart`
+(and every other detail screen) wraps its ENTIRE header - icon row AND
+the avatar/name/address row below it - in a hand-rolled
+`Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth:
+960), child: Column(...)))`, same maxWidth as the shared `CenteredContent`
+widget in `app_theme.dart`. That's appropriate for the avatar/name/
+address row (it's reading content), but it meant the icon row (back
+arrow/search/Hymns/Bible/profile) only ever reached the edge of that
+960px box, not the real edge of the screen, while other full-width
+controls elsewhere on the page correctly reach both edges.
+
+Fixed on Church only this round (lowest-risk first): removed the
+`Center`+`ConstrainedBox(960)` wrapper entirely from around the whole
+header Column, so both the icon row and the avatar/name/address row now
+use the full available width. Safe because the avatar/name/address Row
+already has `Expanded`+`maxLines`+`ellipsis` guards and just gains more
+breathing room rather than breaking. Confirmed via a live, controlled
+A/B browser test at a fixed 1920x1080 viewport (before the project
+owner's screenshots arrived) that Readings exhibits the exact same
+capped-icon-row behavior - same fix is still needed on
+`parish_detail_screen.dart`, `diocese_detail_screen.dart`,
+`province_detail_screen.dart`, and `readings_screen.dart`, queued for a
+follow-up round.
+
+**4. Missing search icon (task: icon parity across pages):** confirmed
+via grep that `parish_detail_screen.dart` (and `browse_screen.dart`)
+already have an `Icons.search` `IconButton` in their header Row, routing
+to `/search?parishId=...&parishName=...`, while Church, Diocese, and
+Province did not. Added the same icon + same route pattern to Church's
+icon row, scoped to the church's own parish (`parishId`/`parish.name`).
+Diocese/Province still need this too, but `app.dart`'s `/search` route
+currently only accepts `scopeParishId`/`scopeParishName` query params -
+no diocese/province-level scoping exists yet in `SearchScreen` at all,
+so that part needs either a plain unscoped `/search` link or a deeper
+`SearchScreen` extension - decision deferred to that follow-up round.
+
+**Still queued, not started this round:** "Copy Selected" button on
+`ManageableLogList` (admin Logs screen); the full-width icon-row fix on
+Parish/Diocese/Province/Readings; search icon on Diocese/Province; the
+remaining unguarded `Image.network(...)` calls listed above; the
+liturgical-day title banner on Readings (Universalis.com-style, with a
+liturgical-color dot); the "manage this X" admin entry points for
+Province/Diocese/Parish (confirmed by the project owner as its own
+dedicated round, not scoped down); description subtitles for Province/
+Diocese/Parish pages (Browse's root already has one); "the URLs for all
+the admin panel screens" (meaning still unclear); and the project
+owner's own theory that the double bottom nav (round 6) only showed up
+in admin because admin can see hidden items (not yet confirmed either
+way).
