@@ -1428,3 +1428,50 @@ liturgical day title banner on Readings; the admin panel screen URLs
 question; and your theory that the double nav bar only showed up in
 admin because you could see hidden items - all queued for upcoming
 rounds.
+
+
+## 2026-12-20 (same day, round 8) - What to test next
+
+Bad news first: round 7's "full-width icon row" fix on the Church page
+was wrong. I'd taken the Readings page's date-nav bar (the "< Today 20
+December 2026 >" row) as the example of how things should look, since it
+reached both edges of the window - but you pointed out that row looks
+wrong too, and I should have treated IT as the bug, not the model to
+copy. Every page should stay centered, the same width as the page
+content - only the date-nav row on Readings was the odd one out,
+reaching further than everything else on that page.
+
+Fixed properly this time:
+- Church's header (back arrow/search/Hymns/Bible/profile icons) is back
+  to the same centered width as the rest of the page, same as before
+  round 7 - sorry for the back-and-forth on this one.
+- Readings' date-nav row (the arrows and the date) is now capped to the
+  same centered width as the title row above it, instead of stretching
+  to the window's true edges.
+- Diocese and Province now also have the search (magnifying glass) icon
+  in their header, same as Parish/Church/Browse - this part didn't touch
+  how anything looks, just added the missing button.
+
+Please test:
+- Open a church's page on a wide/maximized window - the header icons
+  should look exactly like they did before round 7 (centered, not
+  stretched to the edges).
+- Open Readings on a wide/maximized window - the arrows and date row
+  should now line up directly under the title/icons row above it, not
+  reach past it to the window's edges.
+- On a Diocese or Province page, the search icon should now be there
+  next to the other header icons.
+
+On your "Our Template" ask: understood - you want one shared, reusable
+header (and eventually a full shared page layout) that every page just
+plugs into, so a fix in one place fixes every page, instead of me
+hand-editing each page's own copy every time. Good news: about a third
+of the app's screens already do this, through a widget called
+AppPageHeader - Shop, Hymns, Account, and about 20 others all use it
+already. Church/Parish/Diocese/Province/Readings are the screens that
+still have their own hand-written copy instead of using it, which is
+exactly why these fixes keep needing to be redone per page. Migrating
+those 5 onto the real shared widget (rather than patching their own
+copies again) is the next round - it touches how all 5 pages are built,
+so I want to do it as its own careful piece of work and show it to you
+before it goes out, not rush it in with everything else.

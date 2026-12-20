@@ -102,6 +102,17 @@ class DioceseDetailScreen extends StatelessWidget {
                                     onPressed: () => context.go('/browse'),
                                   ),
                                 const Spacer(),
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  icon: const Icon(Icons.search, color: Colors.white, size: 20),
+                                  // 2026-12-20: Parish/Browse already had this
+                                  // icon, Diocese didn't. Unscoped for now -
+                                  // app.dart's '/search' route only supports
+                                  // parishId/parishName scoping, there's no
+                                  // diocese-level scoping in SearchScreen yet.
+                                  onPressed: () => context.push('/search'),
+                                ),
                                 const QuickNavIcons(),
                                 const ProfileMenuButton(embedded: true),
                               ],
