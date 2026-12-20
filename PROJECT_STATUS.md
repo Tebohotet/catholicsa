@@ -1262,3 +1262,55 @@ gets removed, double-check whether that was the only place still using
 **Still not done:** item 9 (Super Admin last-seen tracking), item 10 (hide
 empty sections), item 11 (Church page icon alignment - couldn't pin down
 exactly what's shifted without the original screenshot).
+
+
+## 2026-12-20 (same day, round 3) - About Us menu entry, item 10 (hide empty sections)
+
+**About Us menu fix (genuine gap, not something already covered):** PR #23/
+#24 built the `/about` destination but never pointed any button at it -
+caught via the project owner's own screenshot + plain report ("About us is
+not in the menu"). Fixed in `profile_menu_button.dart`: added an
+`'about'` case to `_onSelected` (`context.push('/about')`) and a matching
+"About Us" entry to both the signed-in and signed-out versions of the menu
+(it's not sign-in-gated, unlike My Profile/Messages). This was committed
+to the device in the same round PR #24 was merged, but had NOT yet been
+through its own git commit - that's what this round's PR covers.
+
+**Item 10 - hide empty sections, auto-renumber the rest:** New widget
+`lib/widgets/variable_sections.dart` (`VariableSections`/`VariableSection`)
+- waits for every section's emptiness check together (so the numeral a
+visible section gets is correct from the first frame, not something that
+jumps around as slower Firestore reads finish), skips any section whose
+list came back empty, and renumbers what's left starting from a given
+Roman numeral. Reuses each existing `*SummarySection` widget's content
+completely unchanged - this only adds a visibility+numbering layer around
+them, it doesn't touch how Notices/Prayers/Courses/Gallery/Marketplace
+actually render. Each section's Future is built once and reused for both
+its own emptiness check and the content widget's own `future:` prop, so
+nothing gets fetched from Firestore twice.
+
+Applied to the 4 places with this same "Notices/Prayers/Courses/Gallery/
+Marketplace" rollup and hand-numbered `SectionLabel`s:
+- `parish_detail_screen.dart` (sections III-VII)
+- `diocese_detail_screen.dart` (sections II-VI)
+- `province_detail_screen.dart` (sections II-VI)
+- `browse_screen.dart`'s national "South Africa" root (sections II-VI;
+  section I, the Ecclesiastical Provinces list itself, is this page's own
+  content rather than an optional rollup, so it keeps its fixed numeral
+  and isn't part of the hide/renumber group)
+
+`shop_screen.dart` was checked too - it only shows a single Marketplace
+listing with no numbered sections at all, so there's nothing to hide/
+renumber there; left unchanged.
+
+Note: `diocese_detail_screen.dart`/`province_detail_screen.dart` call
+their Notices/Prayers/Courses/Gallery/Marketplace fetches without an
+`includeHidden` admin override (unlike Parish's `_canManage` and Browse's
+`isAdmin`) - confirmed this is how the code already was before this round,
+not something broken here. Worth a look in a future round so a Super Admin
+sees hidden content at Diocese/Province level too, same as everywhere
+else.
+
+**Still not done:** item 9 (Super Admin last-seen tracking), item 11
+(Church page icon alignment - still need the original screenshot resent
+to pin down exactly what's shifted).

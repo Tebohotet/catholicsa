@@ -8,6 +8,7 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
+import '../widgets/variable_sections.dart';
 import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
 
@@ -175,25 +176,47 @@ class ProvinceDetailScreen extends StatelessWidget {
                             ),
                           ),
 
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'II', title: 'Parochial Notices'),
-                          NoticesSummarySection(future: FirestoreService().getProvinceNotices(provinceId), tagKey: 'dioceseName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'III', title: 'Prayers'),
-                          PrayersSummarySection(future: FirestoreService().getProvincePrayers(provinceId), tagKey: 'dioceseName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'IV', title: 'Courses'),
-                          CoursesSummarySection(future: FirestoreService().getProvinceCourses(provinceId), tagKey: 'dioceseName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'V', title: 'Gallery'),
-                          GallerySummarySection(future: FirestoreService().getProvinceApprovedMedia(provinceId)),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VI', title: 'Marketplace'),
-                          ProductsSummarySection(future: FirestoreService().getProvinceProducts(provinceId), tagKey: 'dioceseName'),
+                          // 2026-12-20, project owner's own ask (item 10) -
+                          // same hide-empty-sections treatment as
+                          // ParishDetailScreen's own copy of this comment;
+                          // see widgets/variable_sections.dart.
+                          Builder(builder: (context) {
+                            final noticesFuture = FirestoreService().getProvinceNotices(provinceId);
+                            final prayersFuture = FirestoreService().getProvincePrayers(provinceId);
+                            final coursesFuture = FirestoreService().getProvinceCourses(provinceId);
+                            final galleryFuture = FirestoreService().getProvinceApprovedMedia(provinceId);
+                            final productsFuture = FirestoreService().getProvinceProducts(provinceId);
+                            return VariableSections(
+                              startNumeral: 2,
+                              sections: [
+                                VariableSection(
+                                  title: 'Parochial Notices',
+                                  isEmptyFuture: noticesFuture.then((l) => l.isEmpty),
+                                  content: NoticesSummarySection(future: noticesFuture, tagKey: 'dioceseName'),
+                                ),
+                                VariableSection(
+                                  title: 'Prayers',
+                                  isEmptyFuture: prayersFuture.then((l) => l.isEmpty),
+                                  content: PrayersSummarySection(future: prayersFuture, tagKey: 'dioceseName'),
+                                ),
+                                VariableSection(
+                                  title: 'Courses',
+                                  isEmptyFuture: coursesFuture.then((l) => l.isEmpty),
+                                  content: CoursesSummarySection(future: coursesFuture, tagKey: 'dioceseName'),
+                                ),
+                                VariableSection(
+                                  title: 'Gallery',
+                                  isEmptyFuture: galleryFuture.then((l) => l.isEmpty),
+                                  content: GallerySummarySection(future: galleryFuture),
+                                ),
+                                VariableSection(
+                                  title: 'Marketplace',
+                                  isEmptyFuture: productsFuture.then((l) => l.isEmpty),
+                                  content: ProductsSummarySection(future: productsFuture, tagKey: 'dioceseName'),
+                                ),
+                              ],
+                            );
+                          }),
 
                           const SizedBox(height: 40),
                         ],
