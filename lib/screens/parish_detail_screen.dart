@@ -87,16 +87,16 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
       // comment above) - null, not just omitted, when false, so no second
       // bar gets stacked under HomeShell's own when this screen is
       // embedded directly inside a tab instead of navigated to.
-      bottomNavigationBar: !widget.showOwnBottomNav ? null : NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-        ],
-      ),
+      // 2026-12-20: removed this screen's own copy of the bottom nav bar
+      // entirely - every page now lives inside one persistent outer shell
+      // (see home_screen.dart's HomeShell) that already provides exactly
+      // one bottom nav bar underneath EVERYTHING, tabs and non-tabs alike,
+      // so this screen rendering its own here would just stack a second
+      // one on top. `showOwnBottomNav` is left as a real constructor field
+      // (still passed by browse_screen.dart/province_detail_screen.dart)
+      // purely so those call sites don't need their own edit too - it no
+      // longer does anything here.
+      bottomNavigationBar: null,
       body: FutureBuilder<Parish>(
         future: FirestoreService().getParish(widget.parishId),
         builder: (context, snap) {
@@ -126,12 +126,34 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           children: [
                             Row(
                               children: [
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
+                                // 2026-12-20: guarded with Navigator.canPop,
+                                // same check _StoneHeader (browse_screen.dart)
+                                // already used correctly - this was the real
+                                // root cause of the reported "back button takes
+                                // you to an empty page" bug (project owner's
+                                // item 5): Browse's single-active-parish
+                                // shortcut embeds this screen directly with
+                                // nothing underneath to pop back to, so an
+                                // unconditional Navigator.pop() here popped the
+                                // whole app shell instead. Falls back to the
+                                // Browse tab, the one place this screen is
+                                // always reachable from, whenever there's
+                                // genuinely nothing to pop to (e.g. this exact
+                                // URL was opened fresh/bookmarked).
+                                if (Navigator.canPop(context))
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                                    onPressed: () => Navigator.pop(context),
+                                  )
+                                else
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                                    onPressed: () => context.go('/browse'),
+                                  ),
                                 const Spacer(),
                                 IconButton(
                                   padding: EdgeInsets.zero,

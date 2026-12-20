@@ -1239,3 +1239,29 @@ All of this is sitting ready on your computer, not yet committed to git or pushe
 run your own git commands to put it on a branch and open a PR. I'll give you the commands one at a time
 again, not as one block, same reason as last time.
 you're signed out" bug and centring every page's top menu are also still open, not looked at yet this round.
+
+
+## 2026-12-20 (later same day) - What to test: persistent nav bar rebuild
+
+The app's navigation was rebuilt this round so every page has the same
+bottom menu bar, not just Map/Browse/Readings/Hymns. Please check once this
+is deployed to a preview/live:
+
+- The app should now open straight on the Map tab, not the About Us page.
+- Every page you reach (Church, Parish, Account, Settings, My Orders, Super
+  Admin, the Bible reading view, etc.) should now show the same bottom menu
+  bar as Map/Browse/Readings/Hymns - tap any icon on it from anywhere and it
+  should take you straight there.
+- From Browse, open a Parish page and tap its back arrow - it should take
+  you back to Browse, not an empty page.
+- On a Church page, the "< Back to Home" text itself should now be
+  clickable, not just the little arrow next to it.
+- Please still look for: any page showing the bottom bar TWICE (one on top
+  of the other) - that would mean I missed a spot; and the Bible reading
+  page / Account / Settings pages not updating the address bar when you
+  navigate to them (known gap, not fixed yet this round).
+
+Still queued from your last big list (not done yet): centering the
+Readings arrows and Hymns page, Map's header icons matching the rest of the
+app, the Super Admin "last seen" tracking for Users, auto-hiding empty
+sections, and the Church page icon alignment.

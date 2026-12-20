@@ -1157,3 +1157,73 @@ to run their own `git` commands (branch, commit, push, PR) same as every round b
 same project there were 2 accidental direct-to-`main` commits caused by a multi-line command block running
 straight through a non-fatal `git status` warning, commands should keep being given one at a time, not pasted
 as a block.
+
+
+## 2026-12-20 (later same day) - Full persistent-shell rebuild, round 1 of the 11-item list
+
+Project owner approved a full architectural rebuild (not small patches) after
+reviewing live screenshots and sending an 11-item list plus a meta-question
+("why can't we create a nav widget... structure the same"). Root cause of
+three separate complaints (Browse back button going to an empty page, Bible
+reading page missing nav entirely, the app feeling "patched together") was
+the same thing: every page except the 4 bottom-nav tabs was its own
+top-level route with its own hand-copied bottom-nav/back-button code.
+
+**Done this round:**
+- `lib/screens/home_screen.dart` rewritten: `HomeShell` now takes a plain
+  `child` (not a `StatefulNavigationShell`) and is built by a NEW outer
+  `ShellRoute` that wraps literally every route in the app. It owns the one
+  persistent bottom nav bar + mini hymn-player bar for every page, tab or
+  not. Removed the old floating profile-button overlay and its PopScope
+  back-handling entirely - no longer needed with one shared Navigator.
+  Added `appShellNavigatorKey` (the new outer shell's Navigator) and
+  `currentTabShell` (lets the outer nav bar still reset a tab to its root
+  on re-tap, same as before).
+- `lib/app.dart` restructured to match: `/` is now a redirect-only route to
+  `/map` (app opens on Map, not About Us - item 2). New `/about` route
+  hosts the old About Us page (`LandingScreen`), reached from the menu
+  instead of being the landing page. Every previously-top-level route
+  (church/parish/province/diocese/account/messages/settings/My X/shop/
+  bible/super-admin + 8 sub-routes/the trailing parish-slug wildcard) is
+  now nested inside the new outer `ShellRoute`, alongside the existing
+  4-tab `StatefulShellRoute` (which keeps its own preserved per-branch
+  state, just one level deeper now).
+- Removed the now-duplicate `bottomNavigationBar` blocks from
+  `parish_detail_screen.dart`, `church_detail_screen.dart`, and
+  `bible_screen.dart` (the only 3 screens that had their own copy) - they'd
+  otherwise show a SECOND bar stacked under the new persistent one.
+- Fixed the real root cause of item 5 (Browse's back button leading to an
+  empty page): `parish_detail_screen.dart`'s back arrow had no
+  `Navigator.canPop()` guard, unlike Browse's own header. Now guarded,
+  falling back to `/browse` when there's nothing to pop to.
+- Fixed item 8's "the text must be a hyperlink too" on
+  `church_detail_screen.dart`'s "< Back to Home" line - the arrow and text
+  were two separate widgets with no tap handler on the text; now one
+  combined `InkWell` (underlined text) so tapping either works.
+
+**Not done yet this round (still queued, same 11-item list):**
+- Item 2: `ProfileMenuButton`'s own Sign-in/Account tap still does a raw
+  `Navigator.push`, not `context.push` - URL still won't update there.
+- Item 3: centering the Readings prev/next-day arrows (found the likely
+  cause - an extra calendar icon on the right side only, unbalancing the
+  row - not yet fixed).
+- Item 4: centering Hymns page content.
+- Item 6: Bible reading screen (and a few other remaining `Navigator.push`
+  call sites) still don't update the URL even though it now shows the nav
+  bar.
+- Item 7: Map's header still doesn't have the shared `QuickNavIcons` +
+  profile-button row every other page has.
+- Item 9: Super Admin Users - last-seen/last-page/online-status tracking.
+- Item 10: hiding empty sections/headings automatically.
+- Item 11: Church page's icon row nudged left - not yet located.
+- `province_detail_screen.dart`/`diocese_detail_screen.dart` still have the
+  same unguarded back-button pattern as Parish did - not yet fixed (lower
+  risk than Parish since they're reached less directly, but same bug
+  class).
+
+No `flutter`/`dart` toolchain is available in this session to compile-check
+any of this locally - everything above was checked by hand (bracket/brace
+balance verified with a proper Dart-aware scanner, not just a naive count)
+plus careful reading. GitHub Actions' own `flutter analyze`/`build web` on
+the PR is the first real compile check this gets. Please test carefully
+before merging - this is a bigger change than previous rounds.
