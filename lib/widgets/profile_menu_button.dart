@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../screens/account_screen.dart';
-import '../screens/messaging/messages_inbox_screen.dart';
+import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
@@ -62,27 +61,35 @@ class ProfileMenuButton extends StatelessWidget {
     }
   }
 
+  // 2026-12-20, project owner's own ask (item 2 of the big list): the URL
+  // never used to change when tapping Account/Messages from this menu -
+  // this was still a raw Navigator.push from before the persistent-shell
+  // rebuild (see home_screen.dart/app.dart), left over from when Account/
+  // Messages were pushed onto one tab's own private Navigator (hence the
+  // navigatorKey param above, and the accountRouteName/messagesRouteName
+  // constants - both now unused by this method, kept only because
+  // messages_inbox_screen.dart still references accountRouteName for its
+  // own unrelated push). Now a real go_router navigation, same as every
+  // other menu/icon in the app: updates the address bar, and keeps the
+  // persistent bottom nav bar underneath exactly like any other page.
   void _onSelected(BuildContext context, String value) {
-    final nav = navigatorKey?.currentState ?? Navigator.of(context);
     switch (value) {
-      // 'signin' falls through to the same push as 'profile' - AccountScreen
+      // 'signin' leads to the same place as 'profile' - AccountScreen
       // already shows its own "Sign in to CatholicSA" form the moment
       // there's no current user (confirmed by reading that screen - this
       // menu never needed a separate sign-in destination of its own).
       case 'profile':
       case 'signin':
-        // Named so HomeShell's _onTap can find and pop these two
-        // specifically when the bottom nav switches tabs - see that
-        // file's own comment for the bug this fixes: "click account
-        // while on a page, it stays there even when you went to
-        // another page you still see account or messages."
-        nav.push(MaterialPageRoute(builder: (_) => const AccountScreen(), settings: const RouteSettings(name: accountRouteName)));
+        context.push('/account');
         break;
       case 'messages':
-        nav.push(MaterialPageRoute(builder: (_) => const MessagesInboxScreen(), settings: const RouteSettings(name: messagesRouteName)));
+        context.push('/messages');
         break;
       case 'logout':
         _signOut(context);
+        break;
+      case 'about':
+        context.push('/about');
         break;
     }
   }
@@ -104,14 +111,23 @@ class ProfileMenuButton extends StatelessWidget {
   // "Messages" are gone entirely, not just left pointing at a sign-in
   // form. Only "Sign in" shows. Signed in, nothing changes - all three
   // show as before.
+  // 'About Us' added here 2026-12-20, project owner's own ask (item 2):
+  // "I am thinking of moving about us to the menu" - it used to be the
+  // app's own landing page (see app.dart's old "/" route); now it's a
+  // real page at /about with no button pointing at it anywhere, which is
+  // just as broken as not having the page at all. Shown regardless of
+  // sign-in state (unlike Profile/Messages) - it's informational, not
+  // account-specific, same as Settings/Privacy Policy would be.
   static List<PopupMenuEntry<String>> _items(bool signedIn) => signedIn
       ? const [
           PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
+          PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About Us'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero)),
         ]
       : const [
           PopupMenuItem(value: 'signin', child: ListTile(leading: Icon(Icons.login, color: AppColors.brass), title: Text('Sign in', style: TextStyle(color: AppColors.brass)), contentPadding: EdgeInsets.zero)),
+          PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About Us'), contentPadding: EdgeInsets.zero)),
         ];
 
   @override

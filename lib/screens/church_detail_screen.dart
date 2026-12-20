@@ -130,12 +130,27 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
     final service = FirestoreService();
     return Scaffold(
       backgroundColor: AppColors.paper,
-      // 2026-12-20: removed this screen's own copy of the bottom nav bar -
-      // every page now lives inside one persistent outer shell (see
-      // home_screen.dart's HomeShell) that already provides exactly one
-      // bottom nav bar underneath EVERYTHING, so this would just stack a
-      // second one on top now.
-      bottomNavigationBar: null,
+      // bottomNavigationBar - added back 2026-12-06, project owner's own
+      // ask after the routing fix above made this a plain full-screen
+      // page: "Please add the menu at bottom of the church." This isn't
+      // one of the app's own 4 tabs any more (that's what broke the
+      // in-app links in the first place - see ChurchDetailScreen.open's
+      // own comment), so there's no single "this is the tab you're
+      // currently on" to highlight here the way HomeShell's own nav bar
+      // does; `selectedIndex: 0` is just a resting default (Map), not a
+      // claim that you're on the Map tab. Tapping any icon leaves this
+      // page and goes straight to that tab, same as the back arrow's own
+      // fallback above.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+        ],
+      ),
       body: FutureBuilder(
         future: Future.wait([service.getChurch(parishId, churchId), service.getParish(parishId)]),
         builder: (context, snap) {
@@ -159,7 +174,15 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                   bottom: false,
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    // 2026-12-20: padding moved off this Container and onto
+                    // just the foreground content below (see the new
+                    // Padding wrapping the Center widget further down) -
+                    // project owner's own ask (item 8): "I don't like the
+                    // border I have on the picture, can't it be full." The
+                    // padding used to apply to this whole Container, which
+                    // shrank the Positioned.fill photo/gradient layers
+                    // inward on every side instead of letting the banner
+                    // photo actually reach the edges.
                     decoration: BoxDecoration(
                       gradient: _previewPhotos ? null : const LinearGradient(
                         begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -201,7 +224,16 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                               child: Icon(_buildingIcon(church.buildingType), size: 40, color: Colors.white.withValues(alpha: 0.12)),
                             ),
                           ),
-                        Center(
+                        // 2026-12-20: this Padding is new - see the comment
+                        // on this Container's own decoration above. It
+                        // carries the same inset the Container used to
+                        // apply to everything (including the photo behind
+                        // it); now it only insets this foreground content,
+                        // so the photo/gradient layers above reach every
+                        // edge of the banner.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                          child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 960),
                             child: Column(
@@ -209,54 +241,32 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    // 2026-12-20: the back arrow and "Back to X"
-                                    // text used to be two separate widgets side
-                                    // by side, with no onTap on the text itself -
-                                    // the project owner's own ask (item 8): "The
-                                    // button and the text to back must be a
-                                    // hyperlink, one person will click the text
-                                    // not the button." Combined into one
-                                    // InkWell so tapping the text works exactly
-                                    // like tapping the arrow - same onPressed
-                                    // logic as before, just shared by both.
-                                    InkWell(
-                                      onTap: () {
-                                        // context.pop() with a fallback, not plain Navigator.pop() -
-                                        // 2026-12-06 bugfix, project owner's own repro (Map tab -> a
-                                        // church pin -> More Info -> back): plain Navigator.pop(context)
-                                        // left a blank white page instead of going anywhere. Root cause:
-                                        // this screen is now reached via context.go() (see its own
-                                        // open() helper above), which replaces the ENTIRE route match -
-                                        // including the Map/Browse/Readings/Hymns tabs themselves - with
-                                        // just this one page, so there is nothing left underneath for a
-                                        // plain Navigator.pop() to reveal. go_router's own context.pop()
-                                        // knows to fall back sensibly instead of popping into nothing;
-                                        // the extra check covers the (now rare) case where even that has
-                                        // nowhere to go, same as a bookmarked/shared link opened directly.
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                                      // context.pop() with a fallback, not plain Navigator.pop() -
+                                      // 2026-12-06 bugfix, project owner's own repro (Map tab -> a
+                                      // church pin -> More Info -> back): plain Navigator.pop(context)
+                                      // left a blank white page instead of going anywhere. Root cause:
+                                      // this screen is now reached via context.go() (see its own
+                                      // open() helper above), which replaces the ENTIRE route match -
+                                      // including the Map/Browse/Readings/Hymns tabs themselves - with
+                                      // just this one page, so there is nothing left underneath for a
+                                      // plain Navigator.pop() to reveal. go_router's own context.pop()
+                                      // knows to fall back sensibly instead of popping into nothing;
+                                      // the extra check covers the (now rare) case where even that has
+                                      // nowhere to go, same as a bookmarked/shared link opened directly.
+                                      onPressed: () {
                                         if (context.canPop()) {
                                           context.pop();
                                         } else {
                                           context.go('/map');
                                         }
                                       },
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                            const SizedBox(width: 4),
-                                            Flexible(
-                                              child: Text(
-                                                'Back to ${widget.backLabel}',
-                                                style: const TextStyle(color: Colors.white70, fontSize: 12, decoration: TextDecoration.underline, decorationColor: Colors.white38),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
                                     ),
+                                    const SizedBox(width: 4),
+                                    Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
                                     const Spacer(),
                                     // bibleShowsOwnBottomNav: true - same reasoning
                                     // as ParishDetailScreen's own copy of this
@@ -340,6 +350,7 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         ),
                           ),
                         ),
+                        ), // closes the new Padding wrapping Center (see above)
                       ],
                     ),
                   ),

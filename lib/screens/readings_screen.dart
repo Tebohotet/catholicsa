@@ -326,9 +326,26 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.chevron_left, color: Colors.white),
-                        onPressed: () => _changeDay(-1),
+                      // 2026-12-20, project owner's own ask (item 3): "put
+                      // the arrows ... at the center". This row used to put
+                      // one icon on the left (chevron_left) against TWO on
+                      // the right (chevron_right + calendar), so the
+                      // Expanded date text in the middle was never actually
+                      // centered on the row - it sat visibly left of center,
+                      // nudged over by the extra calendar icon. Fixed by
+                      // giving the left side the same total width as the
+                      // right side's two icons combined, with chevron_left
+                      // pinned to its inner edge (right-aligned) so it still
+                      // sits right next to the date, same as before.
+                      SizedBox(
+                        width: 96,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton(
+                            icon: const Icon(Icons.chevron_left, color: Colors.white),
+                            onPressed: () => _changeDay(-1),
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Column(

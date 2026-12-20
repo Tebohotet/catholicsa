@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
@@ -79,12 +80,27 @@ class ProvinceDetailScreen extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
+                                // 2026-12-20: guarded with Navigator.canPop,
+                                // same fix as parish_detail_screen.dart's own
+                                // back arrow - same bug class, just not yet
+                                // reported for this screen specifically.
+                                // Falls back to Browse (the one place this
+                                // screen is always reachable from) when
+                                // there's nothing to pop to.
+                                if (Navigator.canPop(context))
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                                    onPressed: () => Navigator.pop(context),
+                                  )
+                                else
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                                    onPressed: () => context.go('/browse'),
+                                  ),
                                 const Spacer(),
                                 const QuickNavIcons(),
                                 const ProfileMenuButton(embedded: true),
