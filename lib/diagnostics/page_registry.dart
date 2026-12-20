@@ -58,7 +58,34 @@ class PageRegistryEntry {
   // guessed. Left null for a page that already has a route - nothing to
   // explain there.
   final String? noRouteReason;
-  const PageRegistryEntry({required this.name, this.route, required this.sourceFile, this.diagnostics, this.noRouteReason});
+  // 2026-12-20, project owner's own ask - "add a basics label, I want to
+  // see if every page has the basics, nav on center, URL, Access Roles
+  // (who can access it)." Same honesty rule as noRouteReason above: null
+  // means genuinely not yet audited, not "assumed fine." Filled in below
+  // only where actually confirmed by reading that screen's own header
+  // code and access checks - not guessed at from the page's name.
+  //
+  // navBasics: a short plain-English note on whether this page's header
+  // matches the app's established pattern (centered/capped width, a
+  // subtitle under the title, a working way back to Account/sign out -
+  // either the shared AppPageHeader widget or a hand-rolled copy that
+  // does the same things). null = not yet checked.
+  final String? navBasics;
+  // accessRoles: who can actually open this page and see real data on
+  // it, confirmed from the real enforcing code (a route-level gate like
+  // SuperAdminGate, a screen's own AuthService check, or genuinely public
+  // with no gate at all) - not the UI alone, since a few screens only
+  // hide a button rather than guard the page. null = not yet audited.
+  final String? accessRoles;
+  const PageRegistryEntry({
+    required this.name,
+    this.route,
+    required this.sourceFile,
+    this.diagnostics,
+    this.noRouteReason,
+    this.navBasics,
+    this.accessRoles,
+  });
 }
 
 // --- Shared diagnostics builders -------------------------------------
@@ -153,6 +180,15 @@ List<TestCase> accountDiagnostics() => [
   TestCase('isSuperAdminOrDeveloper', () => AuthService().isSuperAdminOrDeveloper()),
 ];
 
+// 2026-12-20: shared text for every /super-admin/* route - confirmed by
+// reading widgets/super_admin_gate.dart, which every one of these routes
+// is wrapped in (see app.dart). One string so all 8 pages stay consistent
+// if this ever needs wording changed, rather than 8 separate copies.
+const _superAdminAccess = 'Super Admin or Developer only - enforced by SuperAdminGate '
+    "wrapping the route in app.dart (checks AuthService().isSuperAdminOrDeveloper()). That "
+    "widget's own comment is explicit this is a UI-only gate, not the real security boundary - "
+    "firestore.rules' own isSuperAdmin()/isDeveloper() checks protect the actual data regardless.";
+
 // --- The catalog --------------------------------------------------------
 // Routes taken directly from app.dart's own GoRouter config - the only
 // source of truth for what actually has a real URL today. Everything
@@ -169,16 +205,47 @@ final List<PageRegistryEntry> appPages = [
         "screen since. Confirmed by reading app.dart's own routes - this file isn't reached from "
         "anywhere. Safe to delete once that's double-checked; not done here.",
   ),
-  const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics),
-  const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics),
-  const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics),
-  const PageRegistryEntry(name: 'Hymns', route: '/hymns', sourceFile: 'screens/hymns_screen.dart', diagnostics: hymnsDiagnostics),
+  const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics,
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
+  const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics,
+      navBasics: "Hand-rolled header (_StoneHeader, matches AppPageHeader's look) - body content "
+          'centered via CenteredContent.',
+      accessRoles: 'Public - no sign-in needed. Admin controls (add church, manage parish) only show for an '
+          'account that is this parish\'s own admin, or Super Admin/Developer.'),
+  const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics,
+      navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
+          'both the title row and the date-nav row below it are now centered to match (previously the '
+          'date-nav row reached the true window edges, a confirmed bug).',
+      accessRoles: 'Public - no sign-in needed. The pencil "edit this page" icon only shows for a real '
+          'Super Admin (isRealSuperAdminProvider).'),
+  const PageRegistryEntry(name: 'Hymns', route: '/hymns', sourceFile: 'screens/hymns_screen.dart', diagnostics: hymnsDiagnostics,
+      navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
+          'the header was already centered, but the search box and hymn list below it were not (confirmed '
+          'from the project owner\'s own screenshot) - fixed this round to match.',
+      accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.'),
   const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart'),
-  const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Parish detail', route: '/:parishSlug', sourceFile: 'screens/parish_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart'),
+  const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart',
+      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960) (reverted back to this in '
+          'round 8, after round 7 briefly removed it by mistake).',
+      accessRoles: 'Public - no sign-in needed. "Manage this church" button only shows for this parish\'s '
+          'own admin, or Super Admin/Developer.'),
+  const PageRegistryEntry(name: 'Parish detail', route: '/:parishSlug', sourceFile: 'screens/parish_detail_screen.dart',
+      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960).',
+      accessRoles: 'Public - no sign-in needed. "Manage this parish" button/admin controls only show for '
+          "this parish's own admin, or Super Admin/Developer."),
+  const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
+      accessRoles: '** FLAGGED 2026-12-20 ** - confirmed by reading this screen: reached directly by this '
+          "URL, it has NO access check of its own - it fetches the signed-in account's role for this "
+          'parish (_role, via AuthService().getAdminProfile) but only ever uses that to toggle a couple of '
+          'specific buttons (priest-only finance/approve controls); it never blocks the page, the church '
+          'list, or most editing controls from rendering for an account with no real role here at all - '
+          "the same gap Super Admin's own routes had before SuperAdminGate (widgets/super_admin_gate.dart) "
+          'was added 2026-12-14 specifically to close it there. Firestore rules likely still reject the '
+          "actual writes server-side (not re-confirmed this round), but the page itself doesn't check "
+          'before rendering. Tracked as its own task, not fixed in this round.'),
   const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
-  const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics),
+  const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics,
+      navBasics: 'Uses the shared AppPageHeader widget.'),
   const PageRegistryEntry(name: 'Messages inbox', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
   const PageRegistryEntry(
     name: 'Chat thread',
@@ -187,8 +254,12 @@ final List<PageRegistryEntry> appPages = [
         "/messages/:otherUid (otherName as a query parameter, the same pattern Admin Panel's own "
         'link already uses for churchId). A real, fixable gap, not yet done.',
   ),
-  const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart'),
-  const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart'),
+  const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
+      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      accessRoles: 'Public - no sign-in needed.'),
+  const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart',
+      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      accessRoles: 'Public - no sign-in needed.'),
   const PageRegistryEntry(
     name: 'Association detail',
     sourceFile: 'screens/association_detail_screen.dart',
@@ -248,7 +319,8 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'My Listings', route: '/my-listings', sourceFile: 'screens/my_listings_screen.dart'),
   const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics),
   const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics),
-  const PageRegistryEntry(name: 'Shop', route: '/shop', sourceFile: 'screens/shop_screen.dart', diagnostics: shopDiagnostics),
+  const PageRegistryEntry(name: 'Shop', route: '/shop', sourceFile: 'screens/shop_screen.dart', diagnostics: shopDiagnostics,
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
   const PageRegistryEntry(
     name: 'Product detail',
     sourceFile: 'screens/product_detail_screen.dart',
@@ -271,15 +343,24 @@ final List<PageRegistryEntry> appPages = [
     noRouteReason: 'Needs only pageId - one plain id, the simplest possible case. No particular '
         "reason it hasn't got a route yet - genuinely just missed so far.",
   ),
-  const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: directory', route: '/super-admin/directory', sourceFile: 'screens/super_admin_directory_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: users', route: '/super-admin/users', sourceFile: 'screens/super_admin_users_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: store', route: '/super-admin/store', sourceFile: 'screens/super_admin_store_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: system', route: '/super-admin/system', sourceFile: 'screens/super_admin_system_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: designer', route: '/super-admin/designer', sourceFile: 'screens/super_admin_designer_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: development', route: '/super-admin/development', sourceFile: 'screens/super_admin_development_screen.dart'),
-  const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart'),
+  const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: directory', route: '/super-admin/directory', sourceFile: 'screens/super_admin_directory_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: users', route: '/super-admin/users', sourceFile: 'screens/super_admin_users_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: store', route: '/super-admin/store', sourceFile: 'screens/super_admin_store_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: system', route: '/super-admin/system', sourceFile: 'screens/super_admin_system_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: designer', route: '/super-admin/designer', sourceFile: 'screens/super_admin_designer_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: development', route: '/super-admin/development', sourceFile: 'screens/super_admin_development_screen.dart',
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+  const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart',
+      accessRoles: _superAdminAccess),
   const PageRegistryEntry(
     name: 'Page Management (this screen)',
     sourceFile: 'screens/page_management_screen.dart',

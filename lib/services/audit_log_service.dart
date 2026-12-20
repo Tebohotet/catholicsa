@@ -16,6 +16,18 @@ class AuditLogService {
     required String targetId,
     String? targetPath,
     String? detail,
+    // 2026-12-20, project owner's own ask on the Page Management "Basics"
+    // audit: "Now on Audits without the url, how will we know where the
+    // user went? Which page they access?" Confirmed by reading every real
+    // call site (all 4, in super_admin_panel_screen.dart) that none of
+    // them passed `targetPath` either - this field genuinely didn't record
+    // which page the actor was actually on when they took the logged
+    // action. Pass the current page's real URL (e.g. via GoRouterState.of
+    // (context).uri.toString()) from the call site - left optional rather
+    // than required so existing callers keep compiling while they're
+    // updated one at a time, same incremental approach this class's own
+    // doc comment above already describes for action coverage.
+    String? pageRoute,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return; // nothing to attribute this to - skip rather than log an anonymous action
@@ -26,6 +38,7 @@ class AuditLogService {
       'targetId': targetId,
       'targetPath': targetPath,
       'detail': detail,
+      'pageRoute': pageRoute,
       'timestamp': FieldValue.serverTimestamp(),
     });
   }

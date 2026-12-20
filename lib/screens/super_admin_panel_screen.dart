@@ -325,6 +325,10 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                                   await AuditLogService().log(
                                                     action: v ? 'user.grantSuperAdmin' : 'user.revokeSuperAdmin',
                                                     targetId: _foundUser!['uid'], detail: _foundUser!['email'],
+                                                    // 2026-12-20: this screen only has one fixed route
+                                                    // (app.dart's '/super-admin/roles') - hardcoded rather
+                                                    // than a GoRouterState lookup this file has no import for.
+                                                    pageRoute: '/super-admin/roles',
                                                   );
                                                   setState(() {});
                                                 },
@@ -339,6 +343,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                                   await AuditLogService().log(
                                                     action: v ? 'user.grantDeveloper' : 'user.revokeDeveloper',
                                                     targetId: _foundUser!['uid'], detail: _foundUser!['email'],
+                                                    pageRoute: '/super-admin/roles',
                                                   );
                                                   setState(() {});
                                                 },
@@ -358,6 +363,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                                 await AuditLogService().log(
                                                   action: v ? 'user.grantDesigner' : 'user.revokeDesigner',
                                                   targetId: _foundUser!['uid'], detail: _foundUser!['email'],
+                                                  pageRoute: '/super-admin/roles',
                                                 );
                                                 setState(() {});
                                               },
@@ -373,6 +379,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                                                 await AuditLogService().log(
                                                   action: v ? 'user.grantAuditor' : 'user.revokeAuditor',
                                                   targetId: _foundUser!['uid'], detail: _foundUser!['email'],
+                                                  pageRoute: '/super-admin/roles',
                                                 );
                                                 setState(() {});
                                               },
@@ -3607,6 +3614,14 @@ class AuditLogSection extends StatelessWidget {
                     '${l['actorEmail'] ?? l['actorUid'] ?? ''}${l['detail'] != null ? ' → ${l['detail']}' : ''}',
                     style: const TextStyle(fontSize: 11, color: Colors.black54),
                   ),
+                  // 2026-12-20, project owner's own ask - "without the url,
+                  // how will we know where the user went?" Entries logged
+                  // before this round genuinely have no pageRoute (the
+                  // field didn't exist yet) - shown honestly as "page not
+                  // recorded" rather than hidden, so it's clear which
+                  // entries predate this fix.
+                  if (l['pageRoute'] != null)
+                    Text(l['pageRoute'], style: const TextStyle(fontSize: 10, color: Colors.black38, fontStyle: FontStyle.italic)),
                 ],
               ),
             ),

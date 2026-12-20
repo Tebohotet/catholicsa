@@ -85,6 +85,13 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
   Widget build(BuildContext context) {
     final wiredCount = appPages.where((p) => p.diagnostics != null).length;
     final routedCount = appPages.where((p) => p.route != null).length;
+    // 2026-12-20, project owner's own ask - "add a basics label." Counted
+    // separately from wiredCount/routedCount above since this audit is
+    // newer and far less complete - honest about that in the banner text
+    // below rather than implying every page has been checked.
+    final navAuditedCount = appPages.where((p) => p.navBasics != null).length;
+    final accessAuditedCount = appPages.where((p) => p.accessRoles != null).length;
+    final flaggedCount = appPages.where((p) => p.accessRoles?.startsWith('**') ?? false).length;
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -117,7 +124,11 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
             child: Text(
               '${appPages.length} real pages catalogued · $routedCount have a real URL today · '
               '$wiredCount have page-specific diagnostics wired up (everything else falls back to the '
-              'generic checks on Our Item Page). Open any page below with no link to see why.',
+              'generic checks on Our Item Page). Open any page below with no link to see why.\n'
+              'Basics audit (new, ongoing): $navAuditedCount/${appPages.length} have their nav/centering '
+              'checked, $accessAuditedCount/${appPages.length} have their access roles confirmed'
+              '${flaggedCount > 0 ? " - $flaggedCount flagged for a real gap" : ""}. Expand any page below '
+              'to see what\'s been found so far; "Not yet audited" means genuinely not checked yet, not "fine."',
               style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
           ),
@@ -258,8 +269,31 @@ class _PageEntryTile extends StatelessWidget {
           ],
         ),
         children: [
+          // 2026-12-20, project owner's own ask - "add a basics label, I
+          // want to see if every page has the basics, nav on center, URL,
+          // Access Roles." URL is already shown in the subtitle above;
+          // this adds the other two, honestly - null means genuinely not
+          // yet audited, shown as such rather than hidden or guessed at.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Basics', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 6),
+                  _BasicsRow(label: 'Nav / centered', value: entry.navBasics),
+                  const SizedBox(height: 4),
+                  _BasicsRow(label: 'Access roles', value: entry.accessRoles),
+                ],
+              ),
+            ),
+          ),
           // 2026-12-17, project owner's own ask - "what is missing and
-          // why." Shown first, above the diagnostics area below, since a
+          // why." Shown second, above the diagnostics area below, since a
           // page with no real URL today is the bigger gap of the two.
           if (entry.route == null && entry.noRouteReason != null)
             Padding(
@@ -297,6 +331,45 @@ class _PageEntryTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BasicsRow extends StatelessWidget {
+  final String label;
+  final String? value;
+  const _BasicsRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final flagged = value?.startsWith('**') ?? false;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          value == null ? Icons.help_outline : (flagged ? Icons.warning_amber : Icons.check_circle_outline),
+          size: 14,
+          color: value == null ? Colors.black38 : (flagged ? Colors.redAccent : AppColors.sage),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: const TextStyle(fontSize: 12, color: Colors.black87),
+              children: [
+                TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                TextSpan(
+                  text: value ?? 'Not yet audited.',
+                  style: TextStyle(
+                    fontStyle: value == null ? FontStyle.italic : FontStyle.normal,
+                    color: value == null ? Colors.black45 : (flagged ? Colors.redAccent : Colors.black87),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
