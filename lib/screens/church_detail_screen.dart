@@ -132,25 +132,26 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
       backgroundColor: AppColors.paper,
       // bottomNavigationBar - added back 2026-12-06, project owner's own
       // ask after the routing fix above made this a plain full-screen
-      // page: "Please add the menu at bottom of the church." This isn't
-      // one of the app's own 4 tabs any more (that's what broke the
-      // in-app links in the first place - see ChurchDetailScreen.open's
-      // own comment), so there's no single "this is the tab you're
-      // currently on" to highlight here the way HomeShell's own nav bar
-      // does; `selectedIndex: 0` is just a resting default (Map), not a
-      // claim that you're on the Map tab. Tapping any icon leaves this
-      // page and goes straight to that tab, same as the back arrow's own
-      // fallback above.
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-          NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-        ],
-      ),
+      // page: "Please add the menu at bottom of the church." At the time
+      // that was the right fix - this screen had no bottom nav of its own
+      // at all.
+      //
+      // 2026-12-20: removed again, this time for good - found live via a
+      // screenshot the project owner sent of a church page showing TWO
+      // bottom nav bars stacked on top of each other. Root cause: the
+      // same day's bigger routing change (see home_screen.dart's HomeShell
+      // and app.dart's own comment) wrapped literally every page in the
+      // app, this one included, in one single persistent outer shell that
+      // already provides exactly one real bottom nav bar underneath
+      // everything. This screen's own copy above was supposed to have
+      // been deleted as part of that same cleanup - parish_detail_screen.dart
+      // and bible_screen.dart both got that cleanup correctly (see their
+      // own `bottomNavigationBar: null` and comments) - but this file was
+      // missed, so its old 2026-12-06 bar kept rendering on top of
+      // HomeShell's own, directly above it, which is exactly the two
+      // stacked bars in that screenshot. `null`, not just omitted, so
+      // there's no ambiguity that this is deliberate, not an oversight.
+      bottomNavigationBar: null,
       body: FutureBuilder(
         future: Future.wait([service.getChurch(parishId, churchId), service.getParish(parishId)]),
         builder: (context, snap) {

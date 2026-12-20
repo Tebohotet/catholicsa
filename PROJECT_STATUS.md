@@ -1402,3 +1402,38 @@ on a couple of pages reached that way, try a hard refresh (F5) and make
 sure nothing breaks or goes blank - that's the one documented trade-off
 of this fix, and it's worth someone actually checking rather than just
 trusting the docs' own caution.
+
+
+## 2026-12-20 (same day, round 6) - Real bug found: ChurchDetailScreen had a leftover duplicate bottom nav bar
+
+Found from a plain screenshot the project owner sent (no caption) of a
+church detail page (St Peter the Fisherman), showing two bottom nav bars
+stacked directly on top of each other - the same 4 destinations
+(Map/Browse/Readings/Hymns) rendered twice, one above the other.
+
+Root cause: `church_detail_screen.dart` had its own `Scaffold` with its
+own `bottomNavigationBar: NavigationBar(...)` block, added 2026-12-06
+(back when this screen had no bottom nav at all). Earlier today's bigger
+routing change (see round 5 and app.dart/home_screen.dart's own comments)
+wrapped every page in the app in one persistent outer `HomeShell`, which
+already renders exactly one real bottom nav bar underneath everything.
+`parish_detail_screen.dart` and `bible_screen.dart` were both correctly
+updated to `bottomNavigationBar: null` as part of that same cleanup (see
+their own comments), but `church_detail_screen.dart` was missed, so its
+old 2026-12-06 bar kept rendering - as the second Scaffold's own bottom
+bar, which docks directly above the outer HomeShell's real one, producing
+exactly the two stacked bars in the screenshot.
+
+Confirmed via a project-wide check (staged and grepped every screen file
+for `bottomNavigationBar:`) that this was the only screen with a leftover
+copy - `home_screen.dart`'s is the one legitimate real bar, and every
+other screen already correctly has `bottomNavigationBar: null` or never
+had one.
+
+**Fix:** removed `church_detail_screen.dart`'s own `bottomNavigationBar`
+block entirely, replaced with `bottomNavigationBar: null` and a comment
+explaining why, matching `parish_detail_screen.dart`'s existing pattern.
+
+**Please test:** open any church's own detail page and confirm the
+bottom nav bar now shows exactly once, not twice, and that tapping any of
+its destinations still works normally.

@@ -1358,3 +1358,24 @@ Please test:
   still show something sensible, not a blank/broken page - this is the
   one trade-off of the fix, worth double-checking yourself rather than
   just taking my word for it.
+
+
+## 2026-12-20 (same day, round 6) - What to test next
+
+The problem: your screenshot of St Peter the Fisherman's church page
+showed TWO bottom menu bars stacked on top of each other (Map/Browse/
+Readings/Hymns, twice). That's a real bug - a church page still had its
+own old copy of that menu bar left over from before the bigger nav
+changes earlier today, sitting on top of the one real menu bar every page
+now has. It's fixed - that leftover copy is removed.
+
+Please test:
+- Open any church's own page (tap into a parish, then a church). You
+  should now see the bottom menu bar exactly once, not twice.
+- Tap Map/Browse/Readings/Hymns from a church page - should still take
+  you to that tab normally.
+
+Still not done: item 11 (Church page icon alignment) - this screenshot
+answered a different question (the double menu bar), so I still need a
+screenshot of whatever icon looked shifted, to pin that one down
+separately.
