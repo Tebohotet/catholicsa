@@ -629,18 +629,16 @@ class _BibleScreenState extends State<BibleScreen> {
       // instead of one. Now conditional on `widget.showBottomNav`, which
       // only the Parish/Church call sites set true - see the field's own
       // doc comment above.
-      bottomNavigationBar: widget.showBottomNav
-          ? NavigationBar(
-              selectedIndex: 0,
-              onDestinationSelected: (i) => context.go(['/map', '/browse', '/readings', '/hymns'][i]),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-              ],
-            )
-          : null,
+      // 2026-12-20: removed this screen's own copy of the bottom nav bar -
+      // every page now lives inside one persistent outer shell (see
+      // home_screen.dart's HomeShell) that already provides exactly one
+      // bottom nav bar underneath EVERYTHING, tabs and pushed pages alike
+      // (this is also the fix for the project owner's own screenshot of
+      // the Bible reading page with no nav bar at all - the OTHER call
+      // sites, with showBottomNav left false, used to show none here).
+      // `showBottomNav` stays a real field so existing call sites still
+      // compile - it no longer does anything.
+      bottomNavigationBar: null,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

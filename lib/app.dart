@@ -91,7 +91,12 @@ final rootRouteObserver = RouteObserver<ModalRoute<void>>();
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   observers: [rootRouteObserver, HomeNavObserver()],
-  initialLocation: '/',
+  // 2026-12-20: the app now opens straight on Map, not About Us - the
+  // project owner's own call while answering item 2 of the big 11-item
+  // list ("on open just go straight to map"). About Us hasn't been
+  // removed, it's just no longer the first thing anyone sees - see the
+  // '/' and '/about' routes just below.
+  initialLocation: '/map',
   // debugLogDiagnostics: true - added 2026-12-06, project owner's own ask
   // ("Please add logs so that we can see where the issue is at") after
   // two earlier fix attempts for the church-link crash both deployed
@@ -108,243 +113,250 @@ final GoRouter appRouter = GoRouter(
   // these lines never include anything private (just route paths).
   debugLogDiagnostics: true,
   routes: [
-    // The app's first screen on a true cold start (or anyone who
-    // bookmarks/refreshes bare "/" itself) - shown every time, not just
-    // once, same deliberate choice as before this migration (church/
-    // parish links below still skip it entirely, same priority as
-    // before too).
+    // 2026-12-20: "/" used to BE the About Us page, shown on every cold
+    // start. The project owner's own ask this round (item 2 of the big
+    // 11-item list) was the opposite - "on open just go straight to map" -
+    // so "/" is now just a redirect, and About Us moved to its own real
+    // page at "/about", reached from the menu instead of being the first
+    // thing anyone sees. A redirect-only route still has to exist here
+    // rather than just changing `initialLocation` alone, so that anyone
+    // who still has the bare "/" bookmarked, or types it by hand, lands
+    // on Map too instead of a blank/missing-route error.
     GoRoute(
       path: '/',
-      // 2026-11-28: the 4-slide onboarding carousel (OnboardingScreen,
-      // '/onboarding') is gone - the project owner's own call, after
-      // finding new visitors still saw it and it never actually pointed
-      // at the real Map/Browse/Readings/Hymns tabs ("why am I still
-      // seeing this when we have replaced it with the small ones, and
-      // why are they not pointing to map, browse, readings and hymns").
-      // Every visitor now goes straight from About Us into the app; the
-      // small first-run-tips coach-marks (first_run_tips.dart) - already
-      // on Map, now also added to Browse/Readings/Hymns - are the only
-      // "here's what this does" guidance left, each shown once on that
-      // screen's own first visit instead of four slides shown up front
-      // before anyone's even seen the app.
-      builder: (context, state) => LandingScreen(onContinue: () => context.go('/map')),
+      redirect: (context, state) => '/map',
     ),
-    // A church link in the starting URL / from a QR code, e.g.
-    // catholicsa.co.za/church/<parishId>/<churchId> - the exact shape
-    // ShareButton and a church page's own QR code already generate, so
-    // this path can't change without breaking links already printed or
-    // shared.
-    //
-    // 2026-12-06, 3rd fix attempt for the same live crash, this one
-    // actually confirmed by hand rather than reasoned from the route
-    // table: this route used to carry `parentNavigatorKey:
-    // homeBranchNavigatorKeys[0]`, to push it onto the Map tab's own
-    // Navigator specifically (so the bottom nav/mini-player stayed
-    // visible underneath) rather than the app's root Navigator. Two
-    // earlier attempts (preloading that branch; switching push() to
-    // go()) both deployed clean and both still crashed live with the
-    // same "GoException: no routes for location" - so this bot actually
-    // opened the live site in a real browser and tested directly, rather
-    // than guessing a third time. Confirmed: even a bare, cold page load
-    // of this exact URL failed to match - not just an in-app push/go
-    // call - while the sibling `/:parishSlug` route below (same file, no
-    // parentNavigatorKey) loaded correctly on the same deploy. So the
-    // `parentNavigatorKey` pointing into a StatefulShellRoute branch was
-    // never actually matchable by this app's go_router setup, for any
-    // entry path - removed it here. Real, known trade-off, not hidden:
-    // this screen is now a plain full-screen route (root Navigator), so
-    // the bottom nav/mini-player no longer shows underneath it the way
-    // the original design intended - its own back arrow (already there)
-    // is how you leave it now. Everything else - refresh keeping you on
-    // the exact church, share links, QR codes - still works the same,
-    // since the URL itself hasn't changed.
-    GoRoute(
-      path: '/church/:parishId/:churchId',
-      builder: (context, state) => ChurchDetailScreen(
-        parishId: state.pathParameters['parishId']!,
-        churchId: state.pathParameters['churchId']!,
-        // Optional, cosmetic only (the small "Back to X" caption near the
-        // top of the page) - see ChurchDetailScreen.open, now used by
-        // every in-app entry point to this screen so a refresh always
-        // keeps you on the exact church you were viewing.
-        backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
-      ),
-    ),
-    // A specific parish's Admin Panel, e.g.
-    // catholicsa.co.za/admin/st-jude-parish?churchId=laingville - added
-    // 2026-12-06, project owner's own ask: "I need the links to be able
-    // to send the link to someone when I am helping them, like the
-    // admins." Before this, every one of AdminPanelScreen's 5 entry
-    // points was a plain Navigator.push with no URL at all - there was no
-    // link to send, let alone a broken one. Same shape and same lesson
-    // as the church-link route above: a plain top-level route (no
-    // parentNavigatorKey - that was proven unmatchable there), opened via
-    // AdminPanelScreen.open()'s context.go(), never push().
-    GoRoute(
-      path: '/admin/:parishId',
-      builder: (context, state) => AdminPanelScreen(
-        parishId: state.pathParameters['parishId']!,
-        initialChurchId: state.uri.queryParameters['churchId'],
-      ),
-    ),
-    // Province/Diocese detail - same proven shape as the church/admin
-    // routes above (plain top-level route, single path param, no
-    // parentNavigatorKey - that was the thing actually proven unmatchable
-    // on the church route, see its own long comment above). Added
-    // 2026-12-14 as the first real step of "Phase 2" (see this file's own
-    // class doc comment) - the project owner's own ask: "I have 49 real
-    // pages, I need 49 real links... every page [should] have its own
-    // link, so that users can just copy and paste the link."
-    GoRoute(
-      path: '/province/:provinceId',
-      builder: (context, state) => ProvinceDetailScreen(provinceId: state.pathParameters['provinceId']!),
-    ),
-    GoRoute(
-      path: '/diocese/:dioceseId',
-      builder: (context, state) => DioceseDetailScreen(dioceseId: state.pathParameters['dioceseId']!),
-    ),
-    // The rest of "Phase 2" - real, URL-backed links for the pages that
-    // take no id at all (Account, Messages, My Donations/Orders/Sales/
-    // Listings/Bible Bookmarks/Bible Notes, Shop, Know Your Stuff, Events,
-    // Search, Settings, Privacy Policy, Bible). Same proven-safe shape as
-    // every route above: a plain top-level GoRoute, no parentNavigatorKey.
-    //
-    // Honest, deliberate scope limit: this gives each of these pages a
-    // real URL you can type, bookmark, or copy-paste, and refreshing on
-    // that exact URL now keeps you there instead of bouncing back to a
-    // tab root. It does NOT yet mean every in-app button that opens one
-    // of these screens (the profile menu's "Account"/"Messages" items,
-    // the various "My X" links inside Account, etc.) updates the address
-    // bar when tapped - those still use the original Navigator.push calls
-    // sprinkled across the codebase, and switching every one of those over
-    // to context.go/push is its own separate, much larger sweep (genuinely
-    // dozens of call sites) - not attempted in this pass, consistent with
-    // this file's own "Phase 2, not done yet" note above about the size of
-    // that job. Still-missing routes (admin/super-admin internal screens,
-    // and anything needing more than a single simple id - Course detail,
-    // Lesson editor, Product detail, Chat thread, Priest/User profile,
-    // Server-driven pages) are the next, more careful step after this one.
-    GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
-    GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
-    GoRoute(path: '/know-your-stuff', builder: (context, state) => const KnowYourStuffScreen()),
-    GoRoute(path: '/events', builder: (context, state) => const EventsScreen()),
-    // 2026-12-20, project owner's own ask ("every page must have a url...
-    // clicking X should use the url") - this route used to ignore every
-    // one of SearchScreen's 3 real optional parameters (tab/parishId/
-    // parishName), which is why Browse/Parish/Shop's own search icons
-    // were all still plain Navigator.push instead of a real link. Reading
-    // them from query parameters here is what let those 3 call sites
-    // switch over - see browse_screen.dart/parish_detail_screen.dart/
-    // shop_screen.dart.
-    GoRoute(
-      path: '/search',
-      builder: (context, state) => SearchScreen(
-        initialTab: state.uri.queryParameters['tab'] ?? 'churches',
-        scopeParishId: state.uri.queryParameters['parishId'],
-        scopeParishName: state.uri.queryParameters['parishName'],
-      ),
-    ),
-    GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
-    GoRoute(path: '/my-bible-bookmarks', builder: (context, state) => const MyBibleBookmarksScreen()),
-    GoRoute(path: '/my-bible-notes', builder: (context, state) => const MyBibleNotesScreen()),
-    GoRoute(path: '/my-donations', builder: (context, state) => const MyDonationsScreen()),
-    GoRoute(path: '/my-listings', builder: (context, state) => const MyListingsScreen()),
-    GoRoute(path: '/my-orders', builder: (context, state) => const MyOrdersScreen()),
-    GoRoute(path: '/my-sales', builder: (context, state) => const MySalesScreen()),
-    GoRoute(path: '/shop', builder: (context, state) => const ShopScreen()),
-    GoRoute(path: '/privacy-policy', builder: (context, state) => const PrivacyPolicyScreen()),
-    GoRoute(
-      path: '/bible',
-      builder: (context, state) => BibleScreen(
-        citation: state.uri.queryParameters['citation'],
-        label: state.uri.queryParameters['label'],
-      ),
-    ),
-    // The 9 real Super Admin pages reached from SuperAdminHubScreen - the
-    // project owner's own ask, 2026-12-14: "I need all the links working,
-    // even admin." Same proven-safe shape as every route above (plain
-    // top-level GoRoute, no parentNavigatorKey), each one wrapped in
-    // SuperAdminGate (see that file's own comment) since these screens
-    // previously trusted being reached only through the one gated button
-    // inside AccountScreen and never checked anything themselves - a
-    // direct URL needs that same check at the destination now.
-    // AdminSectionHost sub-pages one level below these (Dev Flags, Saints
-    // Database, Marketplace Fee, and the rest) stay reached by push only,
-    // same as the "My X" pages one level under Account - not their own
-    // top-level routes, same reasoning as this file's own "Phase 2" note
-    // above about scope.
-    GoRoute(path: '/super-admin', builder: (context, state) => const SuperAdminGate(title: 'Super Admin', child: SuperAdminHubScreen())),
-    GoRoute(path: '/super-admin/users', builder: (context, state) => const SuperAdminGate(title: 'Users', child: SuperAdminUsersScreen())),
-    GoRoute(path: '/super-admin/roles', builder: (context, state) => const SuperAdminGate(title: 'Roles', child: SuperAdminPanelScreen())),
-    GoRoute(path: '/super-admin/system', builder: (context, state) => const SuperAdminGate(title: 'System', child: SuperAdminSystemScreen())),
-    GoRoute(path: '/super-admin/store', builder: (context, state) => const SuperAdminGate(title: 'Store', child: SuperAdminStoreScreen())),
-    GoRoute(path: '/super-admin/development', builder: (context, state) => const SuperAdminGate(title: 'Development', child: SuperAdminDevelopmentScreen())),
-    GoRoute(path: '/super-admin/designer', builder: (context, state) => const SuperAdminGate(title: 'Designer', child: SuperAdminDesignerScreen())),
-    GoRoute(path: '/super-admin/directory', builder: (context, state) => const SuperAdminGate(title: 'Directory', child: SuperAdminDirectoryScreen())),
-    GoRoute(path: '/super-admin/parishes', builder: (context, state) => const SuperAdminGate(title: 'Parishes & Churches', child: SuperAdminParishesScreen())),
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => HomeShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          navigatorKey: homeBranchNavigatorKeys[0],
-          // preload: true - added 2026-12-06 while chasing the church-link
-          // crash below (go_router only builds a branch's own Navigator
-          // the first time that tab becomes active, otherwise). Turned out
-          // NOT to be the actual cause of that crash (see the long comment
-          // on the `/church/:parishId/:churchId` route below for the real
-          // one and how it was actually confirmed) - kept anyway since
-          // it's still a real, harmless improvement: Map's Navigator (and
-          // anything that expects to push onto it, like ProfileMenuButton)
-          // is now available from app start instead of only after the
-          // user taps the Map tab once.
-          preload: true,
-          routes: [GoRoute(path: '/map', builder: (context, state) => const MapScreen())],
+    // One single ShellRoute now wraps literally every other route in the
+    // app - the 4-tab StatefulShellRoute below AND every plain page that
+    // used to be a top-level sibling route of its own. This is what gives
+    // every page in the app the one persistent bottom nav bar (see
+    // home_screen.dart's own long comment on why, and what it replaces -
+    // the project owner's own item 6 this round, "add all the Nav's to
+    // every page"), and it's what finally makes `Navigator.canPop(context)`
+    // mean the same thing everywhere, fixing the Browse back-button bug
+    // (item 5) at its real root cause instead of patching it per-screen.
+    // Nesting a StatefulShellRoute as one of several sibling routes inside
+    // an outer ShellRoute like this is a documented, supported go_router
+    // pattern - the 4 tabs keep their own preserved per-branch Navigator/
+    // state exactly as before, one level deeper than everything else.
+    ShellRoute(
+      navigatorKey: appShellNavigatorKey,
+      builder: (context, state, child) => HomeShell(child: child),
+      routes: [
+        // About Us - no longer the app's landing page (see the "/"
+        // redirect above), reached from the menu/settings instead. Pops
+        // back to wherever it was opened from when there's somewhere to
+        // pop to (the normal case, reached via a menu item), or goes to
+        // Map when there isn't (e.g. someone bookmarks "/about" directly
+        // and opens it cold).
+        GoRoute(
+          path: '/about',
+          builder: (context, state) => LandingScreen(
+            onContinue: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : context.go('/map'),
+          ),
         ),
-        StatefulShellBranch(
-          navigatorKey: homeBranchNavigatorKeys[1],
-          routes: [GoRoute(path: '/browse', builder: (context, state) => const BrowseScreen())],
+        // A church link in the starting URL / from a QR code, e.g.
+        // catholicsa.co.za/church/<parishId>/<churchId> - the exact shape
+        // ShareButton and a church page's own QR code already generate, so
+        // this path can't change without breaking links already printed or
+        // shared.
+        //
+        // 2026-12-06, 3rd fix attempt for the same live crash, this one
+        // actually confirmed by hand rather than reasoned from the route
+        // table: this route used to carry `parentNavigatorKey:
+        // homeBranchNavigatorKeys[0]`, to push it onto the Map tab's own
+        // Navigator specifically (so the bottom nav/mini-player stayed
+        // visible underneath) rather than the app's root Navigator. Two
+        // earlier attempts (preloading that branch; switching push() to
+        // go()) both deployed clean and both still crashed live with the
+        // same "GoException: no routes for location" - so this bot actually
+        // opened the live site in a real browser and tested directly, rather
+        // than guessing a third time. Confirmed: even a bare, cold page load
+        // of this exact URL failed to match - not just an in-app push/go
+        // call - while the sibling `/:parishSlug` route below (same file, no
+        // parentNavigatorKey) loaded correctly on the same deploy. So the
+        // `parentNavigatorKey` pointing into a StatefulShellRoute branch was
+        // never actually matchable by this app's go_router setup, for any
+        // entry path - removed it here.
+        //
+        // 2026-12-20: now nested inside the outer ShellRoute above instead
+        // of sitting on the root Navigator directly - the bottom nav/
+        // mini-player show underneath it again, fixing the one real
+        // trade-off that 2026-12-06 fix had knowingly accepted.
+        GoRoute(
+          path: '/church/:parishId/:churchId',
+          builder: (context, state) => ChurchDetailScreen(
+            parishId: state.pathParameters['parishId']!,
+            churchId: state.pathParameters['churchId']!,
+            // Optional, cosmetic only (the small "Back to X" caption near the
+            // top of the page) - see ChurchDetailScreen.open, now used by
+            // every in-app entry point to this screen so a refresh always
+            // keeps you on the exact church you were viewing.
+            backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
+          ),
         ),
-        StatefulShellBranch(
-          navigatorKey: homeBranchNavigatorKeys[2],
-          routes: [GoRoute(path: '/readings', builder: (context, state) => const ReadingsScreen())],
+        // A specific parish's Admin Panel, e.g.
+        // catholicsa.co.za/admin/st-jude-parish?churchId=laingville - added
+        // 2026-12-06, project owner's own ask: "I need the links to be able
+        // to send the link to someone when I am helping them, like the
+        // admins." Before this, every one of AdminPanelScreen's 5 entry
+        // points was a plain Navigator.push with no URL at all - there was no
+        // link to send, let alone a broken one.
+        GoRoute(
+          path: '/admin/:parishId',
+          builder: (context, state) => AdminPanelScreen(
+            parishId: state.pathParameters['parishId']!,
+            initialChurchId: state.uri.queryParameters['churchId'],
+          ),
         ),
-        StatefulShellBranch(
-          navigatorKey: homeBranchNavigatorKeys[3],
-          routes: [
-            GoRoute(
-              path: '/hymns',
-              builder: (context, state) => const HymnsScreen(),
+        // Province/Diocese detail - added 2026-12-14 as the first real step
+        // of "Phase 2" (see this file's own class doc comment) - the
+        // project owner's own ask: "I have 49 real pages, I need 49 real
+        // links... every page [should] have its own link, so that users
+        // can just copy and paste the link."
+        GoRoute(
+          path: '/province/:provinceId',
+          builder: (context, state) => ProvinceDetailScreen(provinceId: state.pathParameters['provinceId']!),
+        ),
+        GoRoute(
+          path: '/diocese/:dioceseId',
+          builder: (context, state) => DioceseDetailScreen(dioceseId: state.pathParameters['dioceseId']!),
+        ),
+        // The rest of "Phase 2" - real, URL-backed links for the pages that
+        // take no id at all (Account, Messages, My Donations/Orders/Sales/
+        // Listings/Bible Bookmarks/Bible Notes, Shop, Know Your Stuff, Events,
+        // Search, Settings, Privacy Policy, Bible).
+        GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+        GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
+        GoRoute(path: '/know-your-stuff', builder: (context, state) => const KnowYourStuffScreen()),
+        GoRoute(path: '/events', builder: (context, state) => const EventsScreen()),
+        // 2026-12-20, project owner's own ask ("every page must have a url...
+        // clicking X should use the url") - this route used to ignore every
+        // one of SearchScreen's 3 real optional parameters (tab/parishId/
+        // parishName), which is why Browse/Parish/Shop's own search icons
+        // were all still plain Navigator.push instead of a real link. Reading
+        // them from query parameters here is what let those 3 call sites
+        // switch over - see browse_screen.dart/parish_detail_screen.dart/
+        // shop_screen.dart.
+        GoRoute(
+          path: '/search',
+          builder: (context, state) => SearchScreen(
+            initialTab: state.uri.queryParameters['tab'] ?? 'churches',
+            scopeParishId: state.uri.queryParameters['parishId'],
+            scopeParishName: state.uri.queryParameters['parishName'],
+          ),
+        ),
+        GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
+        GoRoute(path: '/my-bible-bookmarks', builder: (context, state) => const MyBibleBookmarksScreen()),
+        GoRoute(path: '/my-bible-notes', builder: (context, state) => const MyBibleNotesScreen()),
+        GoRoute(path: '/my-donations', builder: (context, state) => const MyDonationsScreen()),
+        GoRoute(path: '/my-listings', builder: (context, state) => const MyListingsScreen()),
+        GoRoute(path: '/my-orders', builder: (context, state) => const MyOrdersScreen()),
+        GoRoute(path: '/my-sales', builder: (context, state) => const MySalesScreen()),
+        GoRoute(path: '/shop', builder: (context, state) => const ShopScreen()),
+        GoRoute(path: '/privacy-policy', builder: (context, state) => const PrivacyPolicyScreen()),
+        GoRoute(
+          path: '/bible',
+          builder: (context, state) => BibleScreen(
+            citation: state.uri.queryParameters['citation'],
+            label: state.uri.queryParameters['label'],
+          ),
+        ),
+        // The 9 real Super Admin pages reached from SuperAdminHubScreen - the
+        // project owner's own ask, 2026-12-14: "I need all the links working,
+        // even admin." Each wrapped in SuperAdminGate (see that file's own
+        // comment) since these screens previously trusted being reached only
+        // through the one gated button inside AccountScreen and never
+        // checked anything themselves - a direct URL needs that same check
+        // at the destination now.
+        GoRoute(path: '/super-admin', builder: (context, state) => const SuperAdminGate(title: 'Super Admin', child: SuperAdminHubScreen())),
+        GoRoute(path: '/super-admin/users', builder: (context, state) => const SuperAdminGate(title: 'Users', child: SuperAdminUsersScreen())),
+        GoRoute(path: '/super-admin/roles', builder: (context, state) => const SuperAdminGate(title: 'Roles', child: SuperAdminPanelScreen())),
+        GoRoute(path: '/super-admin/system', builder: (context, state) => const SuperAdminGate(title: 'System', child: SuperAdminSystemScreen())),
+        GoRoute(path: '/super-admin/store', builder: (context, state) => const SuperAdminGate(title: 'Store', child: SuperAdminStoreScreen())),
+        GoRoute(path: '/super-admin/development', builder: (context, state) => const SuperAdminGate(title: 'Development', child: SuperAdminDevelopmentScreen())),
+        GoRoute(path: '/super-admin/designer', builder: (context, state) => const SuperAdminGate(title: 'Designer', child: SuperAdminDesignerScreen())),
+        GoRoute(path: '/super-admin/directory', builder: (context, state) => const SuperAdminGate(title: 'Directory', child: SuperAdminDirectoryScreen())),
+        GoRoute(path: '/super-admin/parishes', builder: (context, state) => const SuperAdminGate(title: 'Parishes & Churches', child: SuperAdminParishesScreen())),
+        // The 4 bottom-nav tabs - nested one level deeper than everything
+        // else above, the one place that still needs its own preserved
+        // per-branch Navigator/state (so switching Map -> Browse -> Map
+        // keeps each tab's own scroll position/history intact). Its
+        // `builder` is now a trivial passthrough: the outer ShellRoute's
+        // own HomeShell (above) owns the Scaffold/bottom-nav/mini-player
+        // chrome for EVERYTHING now, tabs included, so this no longer
+        // wraps the branches in a Scaffold of its own - it just stashes
+        // the live `navigationShell` where the outer HomeShell's own
+        // bottom nav can reach it (see `currentTabShell`'s doc comment in
+        // home_screen.dart) and returns the branches' IndexedStack as-is.
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) {
+            currentTabShell = navigationShell;
+            return navigationShell;
+          },
+          branches: [
+            StatefulShellBranch(
+              navigatorKey: homeBranchNavigatorKeys[0],
+              // preload: true - added 2026-12-06 while chasing the church-link
+              // crash above (go_router only builds a branch's own Navigator
+              // the first time that tab becomes active, otherwise). Turned out
+              // NOT to be the actual cause of that crash (see the long comment
+              // on the `/church/:parishId/:churchId` route above for the real
+              // one and how it was actually confirmed) - kept anyway since
+              // it's still a real, harmless improvement: Map's Navigator (and
+              // anything that expects to push onto it, like ProfileMenuButton)
+              // is now available from app start instead of only after the
+              // user taps the Map tab once.
+              preload: true,
+              routes: [GoRoute(path: '/map', builder: (context, state) => const MapScreen())],
+            ),
+            StatefulShellBranch(
+              navigatorKey: homeBranchNavigatorKeys[1],
+              routes: [GoRoute(path: '/browse', builder: (context, state) => const BrowseScreen())],
+            ),
+            StatefulShellBranch(
+              navigatorKey: homeBranchNavigatorKeys[2],
+              routes: [GoRoute(path: '/readings', builder: (context, state) => const ReadingsScreen())],
+            ),
+            StatefulShellBranch(
+              navigatorKey: homeBranchNavigatorKeys[3],
               routes: [
-                // The built-in PDF viewer, reached either from a hymn's
-                // "Preview" button or the audio-player dialog's "View
-                // PDF" button (see hymns_screen.dart) - url/title travel
-                // as query parameters specifically so this URL survives
-                // a refresh intact, which a route needing more than
-                // plain strings in its path/query generally can't do as
-                // cleanly.
                 GoRoute(
-                  path: 'pdf',
-                  builder: (context, state) => PdfViewerScreen(
-                    url: state.uri.queryParameters['url'] ?? '',
-                    title: state.uri.queryParameters['title'] ?? '',
-                  ),
+                  path: '/hymns',
+                  builder: (context, state) => const HymnsScreen(),
+                  routes: [
+                    // The built-in PDF viewer, reached either from a hymn's
+                    // "Preview" button or the audio-player dialog's "View
+                    // PDF" button (see hymns_screen.dart) - url/title travel
+                    // as query parameters specifically so this URL survives
+                    // a refresh intact, which a route needing more than
+                    // plain strings in its path/query generally can't do as
+                    // cleanly.
+                    GoRoute(
+                      path: 'pdf',
+                      builder: (context, state) => PdfViewerScreen(
+                        url: state.uri.queryParameters['url'] ?? '',
+                        title: state.uri.queryParameters['title'] ?? '',
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ],
         ),
+        // A bare parish link, e.g. catholicsa.co.za/st-jude-parish - shown
+        // standalone, same as the church link above now that it's a plain
+        // route too (2026-12-06 - see its own long comment). Registered
+        // LAST deliberately: go_router tries routes in list order and this
+        // single-segment wildcard would otherwise swallow /map, /browse,
+        // /readings, /hymns, /about, and everything else above before any
+        // of them got a chance to match.
+        GoRoute(
+          path: '/:parishSlug',
+          builder: (context, state) => ParishDetailScreen(parishId: state.pathParameters['parishSlug']!),
+        ),
       ],
-    ),
-    // A bare parish link, e.g. catholicsa.co.za/st-jude-parish - shown
-    // standalone, same as the church link above now that it's a plain
-    // top-level route too (2026-12-06 - see its own long comment).
-    // Registered LAST deliberately: go_router tries routes in list order
-    // and this single-segment wildcard would otherwise swallow /map,
-    // /browse, /readings, /hymns, and /onboarding before any of them got
-    // a chance to match.
-    GoRoute(
-      path: '/:parishSlug',
-      builder: (context, state) => ParishDetailScreen(parishId: state.pathParameters['parishSlug']!),
     ),
   ],
   // errorBuilder - added 2026-12-06, project owner's own ask ("Please add
