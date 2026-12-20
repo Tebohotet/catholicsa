@@ -1367,3 +1367,38 @@ rather than losing that feature in the rewrite.
 
 **Still not done:** item 11 (Church page icon alignment - still need that
 original screenshot re-sent to pin down exactly what's shifted).
+
+
+## 2026-12-20 (same day, round 5) - Real bug found: push() never updated the URL
+
+Found while chasing the project owner's own report, "Please have a about
+us url too" + a screenshot showing About Us on screen with the address
+bar still reading `/#/map`. Tested live on production (not guessed from
+reading code): this is NOT specific to About Us - every single page
+reached via `context.push(...)` anywhere in the app (About Us, Account,
+Messages, Search, and more) shows correctly and keeps a working back
+button, but silently never touched the browser's address bar. A direct
+cold load of the same URL (typing it in) always worked fine - only
+`push`-based in-app navigation was affected. Confirmed the cause:
+go_router has never updated the browser URL for "imperative" navigation
+(`push`/`pushReplacement`/`replace`) by default since its own v8.0.0 -
+only `go()` does (confirmed this too: the bottom-nav tabs, which already
+use `context.go`, update the address bar correctly, every time).
+
+**Fix:** `GoRouter.optionURLReflectsImperativeAPIs = true;` in app.dart,
+set once before the router is built. This is go_router's own documented
+flag for exactly this - its docs "strongly suggest against" turning it on
+("the URL of the top-most GoRoute is not always deeplink-able" - i.e. a
+hard refresh on a page reached via push may not perfectly rebuild how you
+got there). Accepted anyway: this app already falls back sensibly on a
+cold load everywhere push is used (LandingScreen's own onContinue already
+goes to `/map` when there's nothing to pop back to), and the alternative
+was "every page must have a url" quietly not being true for most of the
+app's actual taps.
+
+**Please test specifically:** tap About Us (and Sign in/My Profile/
+Messages) from the menu and confirm the address bar now changes. Then,
+on a couple of pages reached that way, try a hard refresh (F5) and make
+sure nothing breaks or goes blank - that's the one documented trade-off
+of this fix, and it's worth someone actually checking rather than just
+trusting the docs' own caution.

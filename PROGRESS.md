@@ -1337,3 +1337,24 @@ What to test:
 
 Still not done: item 11 (Church page icon alignment) - still need that
 original screenshot re-sent to pin down exactly what's shifted.
+
+
+## 2026-12-20 (same day, round 5) - What to test next
+
+Real bug fixed, found from your "about us url" report: when you tap About
+Us (or Sign in/My Profile/Messages, or anything else from a menu/icon
+rather than typing a URL), the page was always correct and the back
+button worked, but the address bar silently stayed on whatever it showed
+before - so no page reached that way actually had a shareable link, even
+though it looked like it did. This affected the whole app, not just About
+Us.
+
+Please test:
+- Tap About Us from the menu - the address bar should now show
+  "...#/about" (it didn't before).
+- Tap Sign in/My Profile/Messages the same way - address bar should show
+  "...#/account" or "...#/messages".
+- Then, on one of those pages, try refreshing the page (F5). It should
+  still show something sensible, not a blank/broken page - this is the
+  one trade-off of the fix, worth double-checking yourself rather than
+  just taking my word for it.
