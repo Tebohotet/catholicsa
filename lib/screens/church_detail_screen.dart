@@ -233,26 +233,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         // it); now it only insets this foreground content,
                         // so the photo/gradient layers above reach every
                         // edge of the banner.
-                        // 2026-12-20: this header Column used to be
-                        // wrapped in Center+ConstrainedBox(maxWidth:960)
-                        // here, same as the name/address content further
-                        // down the page - but that meant the icon row
-                        // (back arrow/search/Hymns/Bible/profile) only
-                        // ever reached the edge of that 960px box, not
-                        // the real edge of the screen. Project owner's
-                        // own screenshots (this church page vs. the
-                        // Readings date-nav bar, which already reaches
-                        // both true edges) showed the icons sitting well
-                        // left of where every other full-width row on the
-                        // page ends, with a large dead gap on a wide
-                        // browser window. The icon row is just controls,
-                        // same as that date-nav bar - no reason to cap
-                        // its width. (The name/address text below still
-                        // gets capped further down, where it's reading
-                        // content, not controls.)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                          child: Column(
+                        // 2026-12-20: reverted the previous version of this
+                        // comment's fix (removing Center+ConstrainedBox(960)
+                        // entirely) - project owner's own correction: the
+                        // Readings date-nav bar reaching the true edges was
+                        // itself the bug (see readings_screen.dart's own
+                        // fix, same day), not the reference to copy. Every
+                        // page should stay centered/capped at 960 like this
+                        // one always was - the real item 11 fix belongs in
+                        // a shared header widget (see widgets/app_page_
+                        // header.dart), not a per-page cap/uncap change.
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 960),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                              child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
@@ -381,7 +377,9 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             ),
                           ],
                         ),
-                        ), // closes the Padding (Center+ConstrainedBox removed, see comment above)
+                            ),
+                          ),
+                        ), // closes Padding/ConstrainedBox/Center (restored)
                       ],
                     ),
                   ),

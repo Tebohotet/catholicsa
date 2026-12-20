@@ -1552,3 +1552,82 @@ the admin panel screens" (meaning still unclear); and the project
 owner's own theory that the double bottom nav (round 6) only showed up
 in admin because admin can see hidden items (not yet confirmed either
 way).
+
+
+## 2026-12-20 (same day, round 8) - Corrected round 7's icon-row fix; capped Readings' date-nav row instead
+
+Direct follow-up to round 7, after the project owner's live correction.
+
+**What went wrong in round 7:** diagnosed item 11 (Church icons sitting
+left of where they should) by comparing Church's header against
+Readings' date-nav bar in a live, controlled A/B browser test, and
+concluded the date-nav bar's edge-to-edge behaviour was the reference
+to copy - so round 7 removed Church's Center+ConstrainedBox(960) wrap
+entirely. The project owner corrected this directly: "No it went to the
+left now... all the pages should be centered except map... Why are we
+fixing the dam thing on every page, why can't we reuse the same design
+we have fixed on the hymns and browse." Checking the existing task list
+confirmed this: task #61 ("Center Readings' prev/next day arrows... wrap/
+align them with the same centered max-width content area as the readings
+and icons above") already specified the OPPOSITE direction, predating
+this round - the date-nav bar reaching the edges was always the known
+bug, not a reference design. Task #68's own original item-11 wording
+("icons... shifted slightly left... correct the alignment/padding") also
+reads as a much narrower ask than the structural cap-removal round 7
+did.
+
+**Fix, this round:**
+- `church_detail_screen.dart`: reverted the Center+ConstrainedBox(960)
+  removal from round 7 - restored the cap around the whole header
+  Column (icon row + avatar/name/address row). Kept the search
+  IconButton addition (functional, unrelated to the cap/uncap question).
+- `readings_screen.dart`: wrapped the date-nav Row (chevron_left/date/
+  chevron_right/calendar) in `CenteredContent` (same default 960 maxWidth
+  as the title Row directly above it, from `app_theme.dart`), instead of
+  leaving it unwrapped. This is the actual fix task #61 asked for.
+- `diocese_detail_screen.dart` / `province_detail_screen.dart`: added the
+  missing `Icons.search` IconButton to each header Row (task #72),
+  unscoped (`context.push('/search')`) for the same reason noted in round
+  7 - no diocese/province-level scoping in SearchScreen yet. Did NOT
+  touch either screen's existing Center+ConstrainedBox(960) wrap this
+  time - left exactly as it already was.
+- Abandoned (never committed) an earlier in-progress edit this round
+  that would have removed the cap from Parish/Diocese/Province's headers
+  too, following round 7's same wrong direction - caught before it was
+  written to the device.
+
+**Verification:** live-tested via the Claude Browser pane at a fixed
+1920x1080 viewport against production - confirmed the Readings date-nav
+row's arrows were sitting at the true viewport edges (~x=60/x=1256 in a
+1280-wide screenshot) while the title row above it stayed in a centered
+~630px box, visually confirming the misalignment the project owner
+described, before making the fix. Attempted to also screenshot the then-
+live Church page post-PR#29-merge to compare, but the CDN/deploy hadn't
+picked up the merge yet (hard-reload confirmed: still showed pre-PR#29
+content, e.g. "Devotions - No devotions listed yet." instead of hidden) -
+proceeded on task #61's existing written description plus the project
+owner's own direct statement rather than waiting further on a stale
+deploy.
+
+**On the project owner's "Our Template" ask** (a single shared, reusable
+page header + nav, so a fix in one place propagates everywhere, instead
+of hand-editing each screen's own copy): this already exists and is
+already in use - `widgets/app_page_header.dart`'s `AppPageHeader` widget,
+built 2026-12-14 (task #57, already completed) and already adopted by
+~25 screens (Shop, Hymns, Account, Know Your Stuff, and others - see
+that file's own doc comment for the full list and history).
+`church_detail_screen.dart`, `parish_detail_screen.dart`,
+`diocese_detail_screen.dart`, `province_detail_screen.dart`, and
+`readings_screen.dart` are specifically the screens that were NEVER
+migrated onto it - they each still hand-roll their own near-identical
+copy of the same header Row, which is exactly why the same class of fix
+(icon alignment, search icon parity, cap width) keeps needing to be
+re-applied separately per file instead of fixed once. Tasks #52 ("Shared
+page template") and #69 ("Build a shared, reusable nav/icon-row widget")
+already track this, both still open. Migrating these 5 screens onto the
+real `AppPageHeader` (plus building the small demo/test page the project
+owner asked for - "Our Template" - reachable from the admin Page
+Management screen, same pattern as the existing debug overlay
+infrastructure) is scoped as its own dedicated round, per task #52's own
+instruction to "scope this carefully... and report back before a
+sweeping rollout" rather than folding it into this round's revert.

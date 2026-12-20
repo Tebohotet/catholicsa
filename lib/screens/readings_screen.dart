@@ -324,7 +324,18 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
+                  // 2026-12-20: wrapped in CenteredContent (same as the
+                  // title Row above) - project owner's own report (item 3/
+                  // task #61, confirmed again today with a fresh screenshot
+                  // comparison): this row reached the true left/right edges
+                  // of the window while the title row above it stayed
+                  // capped at 960px, so the two rows' arrows/icons didn't
+                  // line up on a wide screen. This brings it in to match,
+                  // rather than uncapping the title row to match this one -
+                  // the project owner's explicit correction: every page
+                  // should stay centered/capped, this row was the outlier.
+                  CenteredContent(
+                    child: Row(
                     children: [
                       // 2026-12-20, project owner's own ask (item 3): "put
                       // the arrows ... at the center". This row used to put
@@ -388,6 +399,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                       ),
                     ],
                   ),
+                  ), // closes CenteredContent
                 ],
               ),
             ),

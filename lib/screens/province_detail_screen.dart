@@ -103,6 +103,15 @@ class ProvinceDetailScreen extends StatelessWidget {
                                     onPressed: () => context.go('/browse'),
                                   ),
                                 const Spacer(),
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  icon: const Icon(Icons.search, color: Colors.white, size: 20),
+                                  // 2026-12-20: same reasoning as Diocese's
+                                  // matching icon - unscoped for now, no
+                                  // province-level scoping in SearchScreen yet.
+                                  onPressed: () => context.push('/search'),
+                                ),
                                 const QuickNavIcons(),
                                 const ProfileMenuButton(embedded: true),
                               ],
