@@ -13,6 +13,7 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import 'church_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
+import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
 
 /// One level up from ChurchDetailScreen - same shape (header, quick actions,
@@ -332,8 +333,22 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           const SectionLabel(numeral: 'II', title: "Christmas & New Year's Mass Times"),
                           _ChristmasServicesSection(parishId: widget.parishId),
 
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'III', title: 'Parochial Notices'),
+                          // 2026-12-20, project owner's own ask (item 10):
+                          // "Can we hide all the empty items, the
+                          // numbering will be automated... if the item is
+                          // null, hide it, show only what the user need to
+                          // see, not empty headings?" These 5 sections -
+                          // Notices/Prayers/Courses/Gallery/Marketplace -
+                          // are exactly the kind that can genuinely be
+                          // empty for a parish with nothing posted yet in
+                          // one of them, unlike "Churches" and "Christmas &
+                          // New Year's Mass Times" above (always shown,
+                          // hand-numbered I/II same as before). See
+                          // widgets/variable_sections.dart for how the
+                          // hide+renumber logic works - each Future below
+                          // is built ONCE and reused for both its own
+                          // emptiness check and its SummarySection's own
+                          // `future:` prop, so nothing gets fetched twice.
                           // includeHidden: _canManage - same "admin sees
                           // everything" rule as the rest of this screen's
                           // own admin-only sections above, now that a
@@ -341,23 +356,43 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           // media/listings are correctly excluded for
                           // everyone else (see content_courses_service.dart
                           // and marketplace_admin_service.dart).
-                          NoticesSummarySection(future: FirestoreService().getParishNotices(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'IV', title: 'Prayers'),
-                          PrayersSummarySection(future: FirestoreService().getParishPrayers(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'V', title: 'Courses'),
-                          CoursesSummarySection(future: FirestoreService().getParishCourses(widget.parishId, includeHidden: _canManage), tagKey: 'churchName'),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VI', title: 'Gallery'),
-                          GallerySummarySection(future: FirestoreService().getParishApprovedMedia(widget.parishId, includeHidden: _canManage)),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VII', title: 'Marketplace'),
-                          ProductsSummarySection(future: FirestoreService().getParishProducts(widget.parishId, includeHidden: _canManage), tagKey: 'churchName', parishId: widget.parishId),
+                          Builder(builder: (context) {
+                            final noticesFuture = FirestoreService().getParishNotices(widget.parishId, includeHidden: _canManage);
+                            final prayersFuture = FirestoreService().getParishPrayers(widget.parishId, includeHidden: _canManage);
+                            final coursesFuture = FirestoreService().getParishCourses(widget.parishId, includeHidden: _canManage);
+                            final galleryFuture = FirestoreService().getParishApprovedMedia(widget.parishId, includeHidden: _canManage);
+                            final productsFuture = FirestoreService().getParishProducts(widget.parishId, includeHidden: _canManage);
+                            return VariableSections(
+                              startNumeral: 3,
+                              sections: [
+                                VariableSection(
+                                  title: 'Parochial Notices',
+                                  isEmptyFuture: noticesFuture.then((l) => l.isEmpty),
+                                  content: NoticesSummarySection(future: noticesFuture, tagKey: 'churchName'),
+                                ),
+                                VariableSection(
+                                  title: 'Prayers',
+                                  isEmptyFuture: prayersFuture.then((l) => l.isEmpty),
+                                  content: PrayersSummarySection(future: prayersFuture, tagKey: 'churchName'),
+                                ),
+                                VariableSection(
+                                  title: 'Courses',
+                                  isEmptyFuture: coursesFuture.then((l) => l.isEmpty),
+                                  content: CoursesSummarySection(future: coursesFuture, tagKey: 'churchName'),
+                                ),
+                                VariableSection(
+                                  title: 'Gallery',
+                                  isEmptyFuture: galleryFuture.then((l) => l.isEmpty),
+                                  content: GallerySummarySection(future: galleryFuture),
+                                ),
+                                VariableSection(
+                                  title: 'Marketplace',
+                                  isEmptyFuture: productsFuture.then((l) => l.isEmpty),
+                                  content: ProductsSummarySection(future: productsFuture, tagKey: 'churchName', parishId: widget.parishId),
+                                ),
+                              ],
+                            );
+                          }),
 
                           const SizedBox(height: 40),
                         ],

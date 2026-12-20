@@ -13,6 +13,7 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/first_run_tips.dart';
+import '../widgets/variable_sections.dart';
 
 IconData _buildingIcon(String type) {
   switch (type) {
@@ -202,19 +203,7 @@ class _BrowseHierarchy extends StatelessWidget {
             ? gateSnap.data!
             : gateSnap.data!.where((p) => (p['isActive'] as bool?) ?? true).toList();
         if (gateProvinces.length == 1) {
-          // showOwnBottomNav: false - same reason as BrowseScreen's own
-          // single-parish case above: this embeds ProvinceDetailScreen (and,
-          // if that province turns out to have just one diocese and that
-          // diocese just one parish, keeps embedding straight down to
-          // ParishDetailScreen) directly as the Browse tab's own content,
-          // with HomeShell's bottom nav already showing underneath the
-          // whole chain. 2026-12-15, project owner's own screenshot: "St
-          // Jude Parish" showing two bottom nav bars - this single-province
-          // skip, cascading all the way down, was the actual path that hit
-          // it (ProvinceDetailScreen/DioceseDetailScreen don't show their
-          // own bar, so nothing looked wrong until the chain bottomed out
-          // at ParishDetailScreen, which still had a hardcoded default).
-          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: false);
+          return ProvinceDetailScreen(provinceId: gateProvinces.first['id']);
         }
         return _BrowseHierarchyBody(isAdmin: isAdmin);
       },
@@ -317,34 +306,57 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                       const SectionLabel(numeral: 'I', title: 'Ecclesiastical Provinces'),
                       ...provinces.map((p) => _FlatListCard(
                             title: p['name'],
-                            // showOwnBottomNav: false - this tap happens from
-                            // inside the Browse tab, nested under HomeShell's
-                            // own bottom nav, same reasoning as the
-                            // single-province skip above.
                             onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ProvinceDetailScreen(provinceId: p['id'], showOwnBottomNav: false),
+                              builder: (_) => ProvinceDetailScreen(provinceId: p['id']),
                             )),
                           )),
 
                       const SizedBox(height: 28),
-                      const SectionLabel(numeral: 'II', title: 'Parochial Notices'),
-                      NoticesSummarySection(future: FirestoreService().getNationalNotices(includeHidden: isAdmin), tagKey: 'provinceName'),
-
-                      const SizedBox(height: 28),
-                      const SectionLabel(numeral: 'III', title: 'Prayers'),
-                      PrayersSummarySection(future: FirestoreService().getNationalPrayers(includeHidden: isAdmin), tagKey: 'provinceName'),
-
-                      const SizedBox(height: 28),
-                      const SectionLabel(numeral: 'IV', title: 'Courses'),
-                      CoursesSummarySection(future: FirestoreService().getNationalCourses(includeHidden: isAdmin), tagKey: 'provinceName'),
-
-                      const SizedBox(height: 28),
-                      const SectionLabel(numeral: 'V', title: 'Gallery'),
-                      GallerySummarySection(future: FirestoreService().getNationalApprovedMedia(includeHidden: isAdmin)),
-
-                      const SizedBox(height: 28),
-                      const SectionLabel(numeral: 'VI', title: 'Marketplace'),
-                      ProductsSummarySection(future: FirestoreService().getNationalProducts(includeHidden: isAdmin), tagKey: 'provinceName'),
+                      Builder(builder: (context) {
+                        // Same hide-empty / auto-renumber treatment as
+                        // Parish/Diocese/Province (2026-12-20, project
+                        // owner's own ask: "if the item is null, hide it,
+                        // show only what the user need to see, not empty
+                        // headings"). 'I' above (the province list itself)
+                        // isn't part of this - it's this page's actual
+                        // content, not an optional rollup, so it always
+                        // shows and keeps its fixed numeral.
+                        final noticesFuture = FirestoreService().getNationalNotices(includeHidden: isAdmin);
+                        final prayersFuture = FirestoreService().getNationalPrayers(includeHidden: isAdmin);
+                        final coursesFuture = FirestoreService().getNationalCourses(includeHidden: isAdmin);
+                        final galleryFuture = FirestoreService().getNationalApprovedMedia(includeHidden: isAdmin);
+                        final productsFuture = FirestoreService().getNationalProducts(includeHidden: isAdmin);
+                        return VariableSections(
+                          startNumeral: 2,
+                          sections: [
+                            VariableSection(
+                              title: 'Parochial Notices',
+                              isEmptyFuture: noticesFuture.then((l) => l.isEmpty),
+                              content: NoticesSummarySection(future: noticesFuture, tagKey: 'provinceName'),
+                            ),
+                            VariableSection(
+                              title: 'Prayers',
+                              isEmptyFuture: prayersFuture.then((l) => l.isEmpty),
+                              content: PrayersSummarySection(future: prayersFuture, tagKey: 'provinceName'),
+                            ),
+                            VariableSection(
+                              title: 'Courses',
+                              isEmptyFuture: coursesFuture.then((l) => l.isEmpty),
+                              content: CoursesSummarySection(future: coursesFuture, tagKey: 'provinceName'),
+                            ),
+                            VariableSection(
+                              title: 'Gallery',
+                              isEmptyFuture: galleryFuture.then((l) => l.isEmpty),
+                              content: GallerySummarySection(future: galleryFuture),
+                            ),
+                            VariableSection(
+                              title: 'Marketplace',
+                              isEmptyFuture: productsFuture.then((l) => l.isEmpty),
+                              content: ProductsSummarySection(future: productsFuture, tagKey: 'provinceName'),
+                            ),
+                          ],
+                        );
+                      }),
                     ],
                   );
                 },

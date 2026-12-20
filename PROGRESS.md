@@ -1287,3 +1287,25 @@ sections, and the Church page icon alignment (item 11) - I wasn't able to
 tell exactly what looked off there without re-seeing your screenshot, so
 if you can point to it again (or re-send that one screenshot) I'll fix it
 precisely instead of guessing.
+
+
+## 2026-12-20 (same day, round 3) - What to test next
+
+- The profile menu (top right icon) should now have an "About Us" entry -
+  tap it and it should take you to the same About Us page that used to be
+  the app's front door, now reached from the menu instead.
+- Parish, Diocese, Province, and the national "South Africa" page (Browse's
+  top level): any section with nothing in it (no notices, no prayers, no
+  courses, no photos, no marketplace listings) should now be hidden
+  completely instead of showing an empty heading - and the Roman numerals
+  on whatever IS left should count up cleanly (I, II, III...) with no gaps.
+  Easiest way to check: find a parish/diocese/province that genuinely has
+  nothing posted in one of those 5 areas and confirm that heading is gone,
+  not just empty underneath.
+- Please also check a parish/diocese/province that DOES have something in
+  every one of those 5 areas, to confirm nothing that should still be
+  showing got hidden by mistake.
+
+Still not done: Super Admin "last seen" tracking (item 9), and the Church
+page icon alignment (item 11) - still need that original screenshot
+re-sent to pin down exactly what's shifted there.
