@@ -16,7 +16,16 @@ import 'diocese_detail_screen.dart';
 /// just the next rung of the same ladder.
 class ProvinceDetailScreen extends StatelessWidget {
   final String provinceId;
-  const ProvinceDetailScreen({super.key, required this.provinceId});
+  // Same idea, same name, as ParishDetailScreen.showOwnBottomNav / the
+  // matching field just added to DioceseDetailScreen - see those files.
+  // Defaults to true (correct for every real navigation into this
+  // screen, via the `/province/:provinceId` route). Only ever passed
+  // false by something that's itself already nested under HomeShell's
+  // own bottom nav - see every call site below, and BrowseScreen's own
+  // single-province skip. 2026-12-15: same double-bottom-bar fix as
+  // DioceseDetailScreen, one level up the same chain.
+  final bool showOwnBottomNav;
+  const ProvinceDetailScreen({super.key, required this.provinceId, this.showOwnBottomNav = true});
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +54,7 @@ class ProvinceDetailScreen extends StatelessWidget {
         final province = snap.data![0] as Map<String, dynamic>;
         final dioceses = snap.data![1] as List<Map<String, dynamic>>;
         if (dioceses.length == 1) {
-          return DioceseDetailScreen(dioceseId: dioceses.first['id']);
+          return DioceseDetailScreen(dioceseId: dioceses.first['id'], showOwnBottomNav: showOwnBottomNav);
         }
 
         return Scaffold(
@@ -141,8 +150,10 @@ class ProvinceDetailScreen extends StatelessWidget {
                                 title: Text(d['name'] ?? ''),
                                 subtitle: Text(d['type'] ?? 'Diocese'),
                                 trailing: const Icon(Icons.chevron_right, size: 18),
+                                // Threaded, not hardcoded - same reasoning as
+                                // the single-diocese skip above.
                                 onTap: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => DioceseDetailScreen(dioceseId: d['id']),
+                                  builder: (_) => DioceseDetailScreen(dioceseId: d['id'], showOwnBottomNav: showOwnBottomNav),
                                 )),
                               )).toList(),
                             ),

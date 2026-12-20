@@ -16,7 +16,18 @@ import 'parish_detail_screen.dart';
 /// summary sections aggregated from those children.
 class DioceseDetailScreen extends StatelessWidget {
   final String dioceseId;
-  const DioceseDetailScreen({super.key, required this.dioceseId});
+  // Same idea, same name, as ParishDetailScreen.showOwnBottomNav - see
+  // that file's own comment. Defaults to true (correct for every real
+  // navigation into this screen, via the `/diocese/:dioceseId` route).
+  // Only ever passed false by something that's itself already nested
+  // under HomeShell's own bottom nav - see every call site below.
+  // 2026-12-15: this is the actual root cause of the double-bottom-bar
+  // the project owner's own screenshot caught on "St Jude Parish" - this
+  // screen's own "only one parish" branch below was handing
+  // ParishDetailScreen a hardcoded default with no way to know a
+  // HomeShell tab's bottom bar was already showing underneath it.
+  final bool showOwnBottomNav;
+  const DioceseDetailScreen({super.key, required this.dioceseId, this.showOwnBottomNav = true});
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +56,7 @@ class DioceseDetailScreen extends StatelessWidget {
         final diocese = snap.data![0] as Map<String, dynamic>;
         final parishes = snap.data![1] as List<Map<String, dynamic>>;
         if (parishes.length == 1) {
-          return ParishDetailScreen(parishId: parishes.first['id']);
+          return ParishDetailScreen(parishId: parishes.first['id'], showOwnBottomNav: showOwnBottomNav);
         }
 
         return Scaffold(
@@ -174,8 +185,14 @@ class DioceseDetailScreen extends StatelessWidget {
                                 leading: const Icon(Icons.location_city, color: AppColors.brass, size: 20),
                                 title: Text(p['name'] ?? ''),
                                 trailing: const Icon(Icons.chevron_right, size: 18),
+                                // Threaded, not hardcoded - this tap stays on
+                                // whatever Navigator this DioceseDetailScreen
+                                // itself is already nested in (HomeShell's
+                                // Browse tab, or none at all via the standalone
+                                // /diocese/:dioceseId route) - same reasoning
+                                // as the single-parish skip above.
                                 onTap: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => ParishDetailScreen(parishId: p['id']),
+                                  builder: (_) => ParishDetailScreen(parishId: p['id'], showOwnBottomNav: showOwnBottomNav),
                                 )),
                               )).toList(),
                             ),

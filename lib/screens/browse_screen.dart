@@ -202,7 +202,19 @@ class _BrowseHierarchy extends StatelessWidget {
             ? gateSnap.data!
             : gateSnap.data!.where((p) => (p['isActive'] as bool?) ?? true).toList();
         if (gateProvinces.length == 1) {
-          return ProvinceDetailScreen(provinceId: gateProvinces.first['id']);
+          // showOwnBottomNav: false - same reason as BrowseScreen's own
+          // single-parish case above: this embeds ProvinceDetailScreen (and,
+          // if that province turns out to have just one diocese and that
+          // diocese just one parish, keeps embedding straight down to
+          // ParishDetailScreen) directly as the Browse tab's own content,
+          // with HomeShell's bottom nav already showing underneath the
+          // whole chain. 2026-12-15, project owner's own screenshot: "St
+          // Jude Parish" showing two bottom nav bars - this single-province
+          // skip, cascading all the way down, was the actual path that hit
+          // it (ProvinceDetailScreen/DioceseDetailScreen don't show their
+          // own bar, so nothing looked wrong until the chain bottomed out
+          // at ParishDetailScreen, which still had a hardcoded default).
+          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: false);
         }
         return _BrowseHierarchyBody(isAdmin: isAdmin);
       },
@@ -305,8 +317,12 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                       const SectionLabel(numeral: 'I', title: 'Ecclesiastical Provinces'),
                       ...provinces.map((p) => _FlatListCard(
                             title: p['name'],
+                            // showOwnBottomNav: false - this tap happens from
+                            // inside the Browse tab, nested under HomeShell's
+                            // own bottom nav, same reasoning as the
+                            // single-province skip above.
                             onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ProvinceDetailScreen(provinceId: p['id']),
+                              builder: (_) => ProvinceDetailScreen(provinceId: p['id'], showOwnBottomNav: false),
                             )),
                           )),
 
