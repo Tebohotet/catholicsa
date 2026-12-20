@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/firestore_service.dart';
 import '../services/engagement_service.dart';
