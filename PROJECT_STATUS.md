@@ -1314,3 +1314,56 @@ else.
 **Still not done:** item 9 (Super Admin last-seen tracking), item 11
 (Church page icon alignment - still need the original screenshot resent
 to pin down exactly what's shifted).
+
+
+## 2026-12-20 (same day, round 4) - Item 9: last-seen/last-page/online tracking + audit log clearing
+
+**Security-relevant change, flagged up front:** `firestore.rules`'
+`auditLogs` match block used to be write-once on purpose - its own old
+comment said plainly "An audit trail that the people it audits can edit or
+erase isn't a real audit trail." This round adds `allow delete:
+if isSuperAdmin();` to that same block, on the project owner's own
+explicit decision (asked first, via a direct question about exactly this
+trade-off) to go with a full Clear all/Clear selected tool rather than the
+no-delete alternative also offered. Still no `update` rule at all - an
+entry can now be deleted, but never silently edited in place. Worth a
+second look if this ever needs to satisfy an outside compliance
+requirement later - "the audit log can be wiped by a Super Admin" is a
+real, different risk profile than before.
+
+**Last-seen/last-page/online-status tracking (new `presence_service.dart`):**
+Every signed-in user's `/users/{uid}` doc now gets a `lastSeen` timestamp
+and `lastPage` (the URL path they're on) kept fresh two ways: (1) whenever
+they actually navigate anywhere - `home_screen.dart`'s `HomeShell` (which
+wraps every page) already recomputes the current path on every rebuild, so
+a `PresenceService.touch(path)` call was added right there, and (2) a
+2-minute heartbeat timer in that same `HomeShell`, so someone just sitting
+on one page (reading a long Bible chapter, say) doesn't go stale between
+navigations. Also set immediately on sign-in
+(`auth_service.dart`, all 3 sign-in methods) so a fresh login shows up
+right away. Super Admin -> Users now shows each person's last-seen time, a
+green/grey "online now" dot (online = seen in the last 3 minutes - there's
+no real presence system behind this, just how recent `lastSeen` is - see
+presence_service.dart's own comment for the honest tradeoff), and their
+last page, right under their email.
+
+**"Clean the audit" - ended up as a reusable tool, not just a button:**
+Project owner's own follow-up ask after seeing the security trade-off
+above: "Add a clear all, clear selected, filter by date, sort, A Full
+Clear Method, I can reuse again even for other Items." Built as a new
+generic widget, `widgets/manageable_log_list.dart` - Refresh / Select mode
++ Clear selected / Clear all (both behind a confirm dialog) / filter by a
+date range / toggle newest-first vs oldest-first, all operating on
+whatever the caller's own `fetch` already loaded (same "a few hundred
+recent entries, filtered client-side" scale this codebase already accepts
+elsewhere - searchUsers, getParishesUserAdministers - not a real search
+service). Both `AuditLogService` and `LogService` got a new
+`deleteByIds()` alongside their existing `clearAll()`. This one widget now
+powers BOTH `AuditLogSection` (admin actions, super_admin_panel_screen.dart)
+and `LogsSection` (crash/error logs, logs_section.dart) - the latter kept
+its own "Copy all"/per-row "Copy" buttons exactly as they were, wired
+through the new widget's `extraActions`/`onVisibleItemsChanged` hooks
+rather than losing that feature in the rewrite.
+
+**Still not done:** item 11 (Church page icon alignment - still need that
+original screenshot re-sent to pin down exactly what's shifted).

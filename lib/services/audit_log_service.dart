@@ -34,4 +34,40 @@ class AuditLogService {
     final snap = await _db.collection('auditLogs').orderBy('timestamp', descending: true).limit(limit).get();
     return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
   }
+
+  /// Deletes up to 500 of the most recent audit entries in one batch -
+  /// same pattern as LogService.clearAll() (log_service.dart). Added
+  /// 2026-12-20 for item 9's "a 'clean the audit' option" - this is a
+  /// genuine policy change, not just a bug fix: this class's own log()
+  /// above exists specifically to record sensitive admin actions
+  /// (role grants/revokes and similar) for accountability, and until now
+  /// nothing anywhere could delete from it. Adding a working "clear it"
+  /// button means that accountability record is no longer tamper-proof -
+  /// any Super Admin who did something they'd rather not have on record
+  /// could now also erase the record of having done it. Flagged here and
+  /// in PROJECT_STATUS.md on purpose, not left as a quiet side-effect of
+  /// the UI change in super_admin_panel_screen.dart's AuditLogSection.
+  Future<void> clearAll() async {
+    final snap = await _db.collection('auditLogs').limit(500).get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    await batch.commit();
+  }
+
+  /// Deletes exactly the given ids - backs "Clear selected" in
+  /// ManageableLogList (widgets/manageable_log_list.dart), added on the
+  /// project owner's own follow-up ask alongside clearAll() above.
+  /// Firestore's batch limit is 500 writes - never hit in practice here,
+  /// since a person can only select from whatever getRecentLogs' own
+  /// `limit` already capped the page at.
+  Future<void> deleteByIds(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.delete(_db.collection('auditLogs').doc(id));
+    }
+    await batch.commit();
+  }
 }
