@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
+import '../services/presence_service.dart';
 import '../theme/app_theme.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
@@ -120,6 +122,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _lastRealTabIndex = 0; // Map, same sensible default as before.
+  String? _lastTrackedPath;
+  Timer? _presenceHeartbeat;
 
   @override
   void initState() {
@@ -138,6 +142,23 @@ class _HomeShellState extends State<HomeShell> {
       ));
     });
     _showPendingPopups();
+    // Item 9 ("last-seen/last-page/online-status tracking") - HomeShell
+    // wraps literally every page in the app (see this class's own doc
+    // comment above), so it's already always mounted for the whole
+    // session, making it the one safe place for a heartbeat that keeps
+    // `lastSeen` fresh even while someone just sits reading one page
+    // (Readings, Bible) without navigating anywhere - the path-change
+    // touch in build() below wouldn't fire again on its own in that case.
+    // See PresenceService's own doc comment for the full picture.
+    _presenceHeartbeat = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (_lastTrackedPath != null) PresenceService.touch(_lastTrackedPath!);
+    });
+  }
+
+  @override
+  void dispose() {
+    _presenceHeartbeat?.cancel();
+    super.dispose();
   }
 
   // A popup is a genuinely different thing from the SnackBar above - an
@@ -220,6 +241,18 @@ class _HomeShellState extends State<HomeShell> {
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;
+
+    // Item 9 ("last-page tracking") - build() already recomputes `path`
+    // on every real navigation (HomeShell wraps every page, so it rebuilds
+    // whenever GoRouterState's own dependency changes), so this is the
+    // simplest reliable hook for "what page is this person on right now" -
+    // no separate NavigatorObserver/route-settings plumbing needed. Only
+    // fires when the path actually changed, not on every unrelated
+    // rebuild of this widget.
+    if (path != _lastTrackedPath) {
+      _lastTrackedPath = path;
+      WidgetsBinding.instance.addPostFrameCallback((_) => PresenceService.touch(path));
+    }
 
     return Scaffold(
       body: widget.child,

@@ -10,6 +10,7 @@ import 'package:google_sign_in_all_platforms/google_sign_in_all_platforms.dart'
 import '../config/google_desktop_oauth_config.dart';
 import 'notification_service.dart';
 import 'engagement_service.dart';
+import 'presence_service.dart';
 
 /// Handles Google Sign-In and makes sure a corresponding /users/{uid}
 /// document exists in Firestore (created on first login only).
@@ -75,6 +76,12 @@ class AuthService {
       // Same reasoning - a gamification write failing should never
       // block or slow down sign-in.
       EngagementService().recordActivity('login');
+      // Item 9 ("last-seen tracking") - same fire-and-forget convention as
+      // the two calls above: a presence write failing must never block or
+      // slow down sign-in itself. Sets lastSeen immediately rather than
+      // waiting for the first navigation/heartbeat tick (see
+      // presence_service.dart and home_screen.dart's _HomeShellState).
+      PresenceService.markActiveNow();
     }
     return user;
   }
@@ -114,6 +121,12 @@ class AuthService {
       await _ensureUserDoc(user);
       NotificationService().requestPermissionAndSaveToken();
       EngagementService().recordActivity('login');
+      // Item 9 ("last-seen tracking") - same fire-and-forget convention as
+      // the two calls above: a presence write failing must never block or
+      // slow down sign-in itself. Sets lastSeen immediately rather than
+      // waiting for the first navigation/heartbeat tick (see
+      // presence_service.dart and home_screen.dart's _HomeShellState).
+      PresenceService.markActiveNow();
     }
     return user;
   }
@@ -142,6 +155,12 @@ class AuthService {
       await _ensureUserDoc(user);
       NotificationService().requestPermissionAndSaveToken();
       EngagementService().recordActivity('login');
+      // Item 9 ("last-seen tracking") - same fire-and-forget convention as
+      // the two calls above: a presence write failing must never block or
+      // slow down sign-in itself. Sets lastSeen immediately rather than
+      // waiting for the first navigation/heartbeat tick (see
+      // presence_service.dart and home_screen.dart's _HomeShellState).
+      PresenceService.markActiveNow();
     }
     return user;
   }

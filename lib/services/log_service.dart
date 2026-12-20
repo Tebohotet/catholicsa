@@ -83,4 +83,20 @@ class LogService {
     }
     await batch.commit();
   }
+
+  /// Deletes exactly the given ids - backs "Clear selected" in
+  /// ManageableLogList (widgets/manageable_log_list.dart), added
+  /// 2026-12-20 alongside the same addition to AuditLogService, on the
+  /// project owner's own ask to make the clear tooling reusable across
+  /// both log-like lists in the app. firestore.rules already allows a
+  /// Super Admin to delete from appLogs (same rule clearAll() above has
+  /// always relied on) - no rules change needed for this one.
+  static Future<void> deleteByIds(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.delete(_db.collection('appLogs').doc(id));
+    }
+    await batch.commit();
+  }
 }

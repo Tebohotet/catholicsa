@@ -253,14 +253,25 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
-    // Write-once, deliberately. No update or delete rule exists for
-    // anyone at all - not Developer, not Super Admin. An audit trail
-    // that the people it audits can edit or erase isn't a real audit
-    // trail. If a logged action turns out to be wrong, the fix is a new
-    // corrective entry, never editing the old one.
+    // Was write-once, deliberately, until 2026-12-20: no update or delete
+    // rule existed for anyone at all - not Developer, not Super Admin -
+    // with the reasoning spelled out right here: "An audit trail that the
+    // people it audits can edit or erase isn't a real audit trail. If a
+    // logged action turns out to be wrong, the fix is a new corrective
+    // entry, never editing the old one."
+    //
+    // That rule is now deliberately REVERSED below (`allow delete`) - the
+    // project owner's own explicit ask (item 9, "clean the audit"), made
+    // knowing this was a deliberate write-once design, not an oversight:
+    // flagged in chat and in PROJECT_STATUS.md, with the project owner
+    // choosing "Add a clear all, clear selected... A Full Clear Method"
+    // over the alternative (auto-trim old entries, no manual delete) that
+    // was also offered. Still no `update` rule at all - entries can be
+    // deleted now, but never silently edited in place.
     match /auditLogs/{logId} {
       allow read: if isSuperAdmin();
       allow create: if isSignedIn() && request.resource.data.actorUid == request.auth.uid;
+      allow delete: if isSuperAdmin();
     }
 
     // The project owner's "Logs" ask - a real, readable-after-the-fact
