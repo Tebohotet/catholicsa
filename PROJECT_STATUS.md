@@ -1631,3 +1631,94 @@ Management screen, same pattern as the existing debug overlay
 infrastructure) is scoped as its own dedicated round, per task #52's own
 instruction to "scope this carefully... and report back before a
 sweeping rollout" rather than folding it into this round's revert.
+
+
+## 2026-12-20 (same day, round 9) - Hymns centering fix; Page Management "Basics" audit; audit log page/URL; found a real Admin Panel access gap
+
+**Hymns centering fix:** confirmed from the project owner's own
+screenshot (red box drawn around the full-width hymn list) that
+`hymns_screen.dart`'s header (line ~200) was already wrapped in
+`CenteredContent`, but the search `TextField` (was line 261) and the
+`ListView.builder` rendering the hymn list (was line 269 onward) were
+NOT - both reached the window's true edges while the header above them
+stayed capped at 960px. Wrapped both in `CenteredContent` to match.
+`ListView.builder` inside `Center`+`ConstrainedBox` still gets a bounded
+height from its parent `Expanded`/`FutureBuilder` chain (only width is
+capped), so scrolling is unaffected - same pattern already proven
+elsewhere in the app (e.g. `SingleChildScrollView` wrapped in
+`CenteredContent` on other screens).
+
+**Page Management "Basics" audit** (project owner's own ask: "add a
+basics label, I want to see if every page has the basics, nav on
+center, URL, Access Roles"): added two new optional fields to
+`PageRegistryEntry` in `lib/diagnostics/page_registry.dart` -
+`navBasics` (a plain-English note on whether that screen's header
+matches the app's established centered/capped pattern, confirmed from
+reading its actual code) and `accessRoles` (who can actually open it,
+confirmed from the real enforcing code - a route-level gate, a screen's
+own `AuthService` check, or genuinely public). Both `null` by default,
+matching this file's own existing "honest, not padded" rule for
+`noRouteReason` - a page not yet audited says so, rather than being
+guessed at. Filled in for ~24 pages this round (Map, Browse, Readings,
+Hymns, Church/Parish/Diocese/Province detail, Admin Panel, Account,
+Shop, and all 8 `/super-admin/*` routes) based on code already read this
+session or re-confirmed just now; the remaining ~25 pages in the catalog
+are left unaudited rather than guessed. Added a shared `_superAdminAccess`
+constant string (all 8 Super Admin routes share one real access rule via
+`SuperAdminGate`, confirmed by reading `widgets/super_admin_gate.dart`
+and its wiring in `app.dart`) rather than 8 separate copies.
+
+`page_management_screen.dart`: added a "Basics" box to each page's
+expanded detail view (new `_BasicsRow` widget - a question-mark icon
+and "Not yet audited" in italic for `null`, a check for a normal value,
+a warning triangle in red for a flagged value starting with `**`).
+Extended the top banner to report how many pages have each field
+audited so far and how many are flagged, so the incompleteness of this
+new audit is visible at a glance rather than implied to be finished.
+
+**Real gap found and flagged (not fixed this round):** reading
+`admin_panel_screen.dart` to fill in its own `accessRoles` entry
+confirmed it has no access check of its own when reached directly by
+its real URL (`/admin/:parishId`) - it fetches the signed-in account's
+role for that parish (`_role`, via `AuthService().getAdminProfile`) but
+only ever uses that to toggle a couple of specific buttons (priest-only
+finance/approve controls), never to block the page, the church list, or
+most editing controls from rendering at all for an account with no
+real role there. This is the exact same vulnerability class Super
+Admin's own routes had before `SuperAdminGate` was added 2026-12-14 to
+close it there (see that widget's own doc comment) - Admin Panel was
+simply missed at the time. Firestore rules likely still reject the
+actual writes server-side (not re-confirmed this round), but the screen
+itself renders regardless. Flagged prominently in the new Basics audit
+(marked with a leading `**` so it renders as a warning in Page
+Management) and tracked as task #80 - scoping and building an
+`AdminPanelGate` (checking `AuthService().canManageParish(parishId)`,
+same shape as `SuperAdminGate`) is its own careful piece of work, not
+rushed into this round.
+
+**Audit log page/URL field** (project owner's own ask, same message:
+"Now on Audits without the url, how will we know where the user went?
+Which page they access?"): confirmed by reading every one of the 4 real
+call sites (all in `super_admin_panel_screen.dart`'s role-grant/revoke
+toggles) that none of them ever passed the existing `targetPath`
+parameter either - audit entries genuinely never recorded which page
+the actor was on. Added a new optional `pageRoute` parameter to
+`AuditLogService.log()` (optional so any future, not-yet-updated call
+site keeps compiling, same incremental-coverage approach this class's
+own doc comment already describes), wired all 4 existing call sites to
+pass `'/super-admin/roles'` (this screen's one fixed route, hardcoded
+rather than adding a `go_router` import + `GoRouterState` lookup this
+file didn't already have, since there's only the one possible value
+here), and updated `AuditLogSection`'s row display to show the new
+`pageRoute` field under the existing who/what/when line - entries
+logged before this round genuinely have no `pageRoute` (the field didn't
+exist), shown honestly by simply not rendering that line rather than a
+misleading placeholder.
+
+**Clarified for the project owner, not yet built:** "which page did a
+given USER visit" (general page-view/session analytics across all
+users) is a different, larger feature from the admin-action audit log
+above - audit entries exist only for an account that changes something
+sensitive (role grants, deletions), not a record of ordinary browsing.
+Noted as a distinct, separate ask if that's what's actually wanted,
+rather than conflating the two.

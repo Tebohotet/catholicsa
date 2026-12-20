@@ -1475,3 +1475,52 @@ those 5 onto the real shared widget (rather than patching their own
 copies again) is the next round - it touches how all 5 pages are built,
 so I want to do it as its own careful piece of work and show it to you
 before it goes out, not rush it in with everything else.
+
+
+## 2026-12-20 (same day, round 9) - What to test next
+
+Real bug found from your Hymns screenshot: the search box and hymn list
+on the Hymns page reached the true edges of the window on a wide screen,
+while the header above them stayed centered - same class of bug as
+Readings' date-nav row from round 8. Fixed - the whole Hymns page is now
+centered consistently.
+
+Also done this round, from your "add a basics label" ask: Page
+Management now shows a "Basics" section on every page - whether its
+header/nav is centered (confirmed from actually reading that screen's
+code), and who can actually access it. This is a real, honest, ongoing
+audit, not a finished one - most pages still say "Not yet audited"
+rather than being guessed at, and more will get filled in over time.
+
+One real gap this audit found, flagged clearly in Page Management
+itself: the Admin Panel page (reached by its own real link,
+/admin/<parish>) doesn't actually check whether the person opening it is
+allowed to manage that parish - it shows the full admin screen to anyone
+who has or guesses the link. Super Admin's own pages had this exact same
+gap until it was fixed 2026-12-14; Admin Panel was missed at the time.
+Firestore itself should still refuse any real changes from someone
+unauthorized, but the screen itself doesn't check first. Not fixed yet -
+flagged as its own piece of work, the same careful way the Super Admin
+fix was done.
+
+Also added: audit log entries (Super Admin → Roles) now record which
+page the action happened on, not just who did what - answering "without
+the url, how will we know where the user went."
+
+Please test:
+- Open Hymns on a wide/maximized window - the search box and hymn list
+  should now line up directly under the header, not reach past it.
+- Open Page Management (from the debug/bug icon) and expand a few
+  pages - you should see a new "Basics" box on each one.
+- Grant or revoke a Super Admin/Developer/Designer/Auditor role, then
+  check the Roles page's own audit log - the new entry should show which
+  page it happened on underneath the usual who/what/when.
+
+Still not done (growing list, same as before plus the new Admin Panel
+gap): Copy Selected on the Logs screen; the full-width-vs-centered
+audit extended to the remaining ~30 pages not yet checked; the
+remaining unguarded image loads; the liturgical day title banner; the
+"manage this X" admin controls up the hierarchy; description subtitles
+for Province/Diocese/Parish; migrating Church/Parish/Diocese/Province/
+Readings onto the real shared AppPageHeader widget; and now, a real
+access gate on the Admin Panel page.

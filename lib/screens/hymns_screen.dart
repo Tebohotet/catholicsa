@@ -258,12 +258,20 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _searchCtrl,
-                decoration: const InputDecoration(labelText: 'Search hymns', prefixIcon: Icon(Icons.search)),
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            // 2026-12-20: wrapped the search box in CenteredContent too -
+            // project owner's own screenshot showed the hymn list below
+            // reaching the true window edges on a wide screen while the
+            // header above stayed centered. Same fix as Readings' date-nav
+            // row today - bring the content in to match the header,
+            // consistent across the app.
+            CenteredContent(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: _searchCtrl,
+                  decoration: const InputDecoration(labelText: 'Search hymns', prefixIcon: Icon(Icons.search)),
+                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                ),
               ),
             ),
             Expanded(
@@ -283,7 +291,11 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                   if (hymns.isEmpty) {
                     return const Center(child: Text('No hymns found.', style: TextStyle(fontSize: 13, color: Colors.black45)));
                   }
-                  return ListView.builder(
+                  // 2026-12-20: wrapped in CenteredContent, same reasoning
+                  // as the search box above - the list itself still scrolls
+                  // full height, only its horizontal width is now capped.
+                  return CenteredContent(
+                    child: ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: hymns.length,
                     itemBuilder: (context, i) {
@@ -334,7 +346,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                         ),
                       );
                     },
-                  );
+                  ));
                 },
               ),
             ),
