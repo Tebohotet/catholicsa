@@ -57,7 +57,16 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
                       padding: const EdgeInsets.only(right: 10),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(6),
-                        child: Image.network(p['imageUrl'], width: 64, height: 64, fit: BoxFit.cover),
+                        // errorBuilder added 2026-12-20 - real crash found in
+                        // production logs: a broken/expired imageUrl here
+                        // (e.g. a deleted listing photo) comes back as an
+                        // HTML error page instead of image bytes, which
+                        // Image.network then throws decoding as an
+                        // uncaught ImageCodecException - this just shows a
+                        // plain fallback icon instead of crashing.
+                        child: Image.network(p['imageUrl'], width: 64, height: 64, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(width: 64, height: 64, color: AppColors.paperDark,
+                                child: const Icon(Icons.image_not_supported, color: AppColors.brass, size: 20))),
                       ),
                     ),
                   Expanded(

@@ -14,6 +14,7 @@ import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/variable_sections.dart';
 import 'parish_detail_screen.dart';
 import 'admin_panel_screen.dart' show AdminPanelScreen;
 import 'course_list_screen.dart';
@@ -232,12 +233,26 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         // it); now it only insets this foreground content,
                         // so the photo/gradient layers above reach every
                         // edge of the banner.
+                        // 2026-12-20: this header Column used to be
+                        // wrapped in Center+ConstrainedBox(maxWidth:960)
+                        // here, same as the name/address content further
+                        // down the page - but that meant the icon row
+                        // (back arrow/search/Hymns/Bible/profile) only
+                        // ever reached the edge of that 960px box, not
+                        // the real edge of the screen. Project owner's
+                        // own screenshots (this church page vs. the
+                        // Readings date-nav bar, which already reaches
+                        // both true edges) showed the icons sitting well
+                        // left of where every other full-width row on the
+                        // page ends, with a large dead gap on a wide
+                        // browser window. The icon row is just controls,
+                        // same as that date-nav bar - no reason to cap
+                        // its width. (The name/address text below still
+                        // gets capped further down, where it's reading
+                        // content, not controls.)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                          child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 960),
-                            child: Column(
+                          child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
@@ -269,6 +284,23 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     const SizedBox(width: 4),
                                     Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
                                     const Spacer(),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      icon: const Icon(Icons.search, color: Colors.white, size: 20),
+                                      // 2026-12-20, project owner's own ask
+                                      // ("add all the icons at the nav...
+                                      // make the pages the same") - every
+                                      // other level (Parish, Browse) already
+                                      // had a search icon here; Church was
+                                      // the one missing it. Scoped to this
+                                      // church's own parish, same as
+                                      // parish_detail_screen.dart's own
+                                      // copy of this icon.
+                                      onPressed: () => context.push(
+                                        '/search?parishId=${Uri.encodeComponent(parishId)}&parishName=${Uri.encodeComponent(parish.name)}',
+                                      ),
+                                    ),
                                     // bibleShowsOwnBottomNav: true - same reasoning
                                     // as ParishDetailScreen's own copy of this
                                     // comment: plain top-level route, no HomeShell
@@ -349,9 +381,7 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             ),
                           ],
                         ),
-                          ),
-                        ),
-                        ), // closes the new Padding wrapping Center (see above)
+                        ), // closes the Padding (Center+ConstrainedBox removed, see comment above)
                       ],
                     ),
                   ),
@@ -507,24 +537,46 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           MassIntentionsSection(parishId: parishId, churchId: churchId, churchName: church.name),
 
                           const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'IV', title: 'Devotions'),
-                          DevotionsSection(parishId: parishId, churchId: churchId),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'V', title: 'Clergy'),
-                          ClergySection(parishId: parishId),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VI', title: 'Associations & Societies'),
-                          AssociationsSection(parishId: parishId, churchId: churchId),
-
-                          const SizedBox(height: 28),
-                          const Row(
-                            children: [
-                              Expanded(child: SectionLabel(numeral: 'VII', title: 'Photos & Videos')),
-                            ],
-                          ),
-                          AsyncSection<List<Map<String, dynamic>>>(
+                          // 2026-12-20, project owner's own screenshots of
+                          // "No devotions listed yet" / "This parish has
+                          // not made finances public" / "Nothing listed
+                          // for sale at this church yet": same ask as item
+                          // 10 ("if the item is null, hide it... not empty
+                          // headings"), just never applied to this screen's
+                          // own section list. Devotions/Finances/
+                          // Marketplace/History now hide themselves (and
+                          // auto-renumber everything after them) when
+                          // there's genuinely nothing in them - Clergy,
+                          // Associations, Photos, Comments and Parochial
+                          // Notice stay always-shown exactly as before
+                          // (Comments invites the first comment, Photos
+                          // already offers a sample-preview toggle when
+                          // empty, Parochial Notice is a static link, not
+                          // data that can be "null") - they're included
+                          // here purely so the whole run from IV to XII
+                          // renumbers together as one sequence.
+                          VariableSections(
+                            startNumeral: 4,
+                            sections: [
+                              VariableSection(
+                                title: 'Devotions',
+                                isEmptyFuture: FirestoreService().getDevotionsForChurch(parishId, churchId).then((l) => l.isEmpty),
+                                content: DevotionsSection(parishId: parishId, churchId: churchId),
+                              ),
+                              VariableSection(
+                                title: 'Clergy',
+                                isEmptyFuture: Future.value(false),
+                                content: ClergySection(parishId: parishId),
+                              ),
+                              VariableSection(
+                                title: 'Associations & Societies',
+                                isEmptyFuture: Future.value(false),
+                                content: AssociationsSection(parishId: parishId, churchId: churchId),
+                              ),
+                              VariableSection(
+                                title: 'Photos & Videos',
+                                isEmptyFuture: Future.value(false),
+                                content: AsyncSection<List<Map<String, dynamic>>>(
                             future: FirestoreService().getMedia(parishId, churchId, onlyApproved: true),
                             builder: (context, realMedia) {
                               if (realMedia.isNotEmpty) {
@@ -586,39 +638,47 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                 ],
                               );
                             },
-                          ),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'VIII', title: 'Finances'),
-                          FinancesSection(parish: parish, churchId: churchId),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'IX', title: 'Comments'),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 28),
-                            child: CommentsSection(parishId: parishId, churchId: churchId),
-                          ),
-
-                          const SectionLabel(numeral: 'X', title: 'Parochial Notice'),
-                          NoticesSection(parishId: parishId, churchId: churchId),
-
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'XI', title: 'Marketplace'),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 40),
-                            child: MarketplaceSection(parishId: parishId, churchId: churchId),
-                          ),
-
-                          if (church.history.trim().isNotEmpty) ...[
-                            const SectionLabel(numeral: 'XII', title: 'History'),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 40),
-                              child: Text(
-                                church.history.trim(),
-                                style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+                                ),
                               ),
-                            ),
-                          ],
+                              VariableSection(
+                                title: 'Finances',
+                                isEmptyFuture: _financesIsEmpty(parish, churchId),
+                                content: FinancesSection(parish: parish, churchId: churchId),
+                              ),
+                              VariableSection(
+                                title: 'Comments',
+                                isEmptyFuture: Future.value(false),
+                                content: Padding(
+                                  padding: const EdgeInsets.only(bottom: 28),
+                                  child: CommentsSection(parishId: parishId, churchId: churchId),
+                                ),
+                              ),
+                              VariableSection(
+                                title: 'Parochial Notice',
+                                isEmptyFuture: Future.value(false),
+                                content: NoticesSection(parishId: parishId, churchId: churchId),
+                              ),
+                              VariableSection(
+                                title: 'Marketplace',
+                                isEmptyFuture: FirestoreService().getApprovedProducts(parishId, churchId).then((l) => l.isEmpty),
+                                content: Padding(
+                                  padding: const EdgeInsets.only(bottom: 40),
+                                  child: MarketplaceSection(parishId: parishId, churchId: churchId),
+                                ),
+                              ),
+                              VariableSection(
+                                title: 'History',
+                                isEmptyFuture: Future.value(church.history.trim().isEmpty),
+                                content: Padding(
+                                  padding: const EdgeInsets.only(bottom: 40),
+                                  child: Text(
+                                    church.history.trim(),
+                                    style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -668,6 +728,19 @@ void _showQrDialog(BuildContext context, String parishId, String churchId, Strin
       ),
     ),
   );
+}
+
+/// Used by the Finances VariableSection (2026-12-20) to decide whether
+/// the whole "Finances" section should show at all - mirrors exactly what
+/// FinancesSection itself already checks (same two cases: the parish
+/// hasn't turned finances on, or it has but there's genuinely nothing
+/// posted), just awaited once up front instead of only discovered after
+/// the section has already rendered its own numeral and heading.
+Future<bool> _financesIsEmpty(Parish parish, String churchId) async {
+  final financesOn = parish.featureFlags['finances'] ?? false;
+  if (!financesOn) return true;
+  final list = await FirestoreService().getFundraisers(parish.id, churchId);
+  return list.isEmpty;
 }
 
 void _showReportDialog(BuildContext context, String parishId, String churchId) {
