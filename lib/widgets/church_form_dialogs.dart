@@ -31,6 +31,16 @@ Future<void> showChurchFormDialog(
   final addressCtrl = TextEditingController(text: existing?.address ?? '');
   final phoneCtrl = TextEditingController(text: existing?.contactPhone ?? '');
   final emailCtrl = TextEditingController(text: existing?.contactEmail ?? '');
+  // Round 9, project owner's own ask ("URL Links and ability to edit") -
+  // these two previously had no edit UI anywhere, on Church or Parish;
+  // see updateChurch's own comment in firestore_service.dart for the
+  // leave-alone/clear convention these feed into. Only shown for an
+  // existing church below (isEdit) - a brand new church doesn't have
+  // its own yet and normally just shows the parish's (see church_detail_
+  // screen.dart's fallback), so there's nothing useful to type here on
+  // Add.
+  final facebookCtrl = TextEditingController(text: existing?.socialLinks['facebook'] ?? '');
+  final whatsappCtrl = TextEditingController(text: existing?.socialLinks['whatsapp'] ?? '');
   final capacityCtrl = TextEditingController(text: existing?.seatingCapacity?.toString() ?? '');
   final historyCtrl = TextEditingController(text: existing?.history ?? '');
   String buildingType = existing?.buildingType ?? 'Church';
@@ -120,6 +130,17 @@ Future<void> showChurchFormDialog(
               TextField(controller: addressCtrl, decoration: const InputDecoration(labelText: 'Address')),
               TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Contact phone (optional)')),
               TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email (optional)')),
+              if (isEdit) ...[
+                TextField(controller: facebookCtrl, decoration: const InputDecoration(labelText: 'Facebook page link (optional)', hintText: 'https://facebook.com/...')),
+                TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp link (optional)', hintText: 'https://wa.me/27...')),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    "Leave either blank to use the parish's own instead, once this church's own is cleared.",
+                    style: TextStyle(fontSize: 11, color: Colors.black45, fontStyle: FontStyle.italic),
+                  ),
+                ),
+              ],
               TextField(controller: capacityCtrl, decoration: const InputDecoration(labelText: 'Seating capacity (optional)', hintText: 'e.g. 250'), keyboardType: TextInputType.number),
               TextField(controller: historyCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'History (optional)', hintText: 'A short history of the church - when it was founded, notable events, etc.')),
               const SizedBox(height: 10),
@@ -235,6 +256,8 @@ Future<void> showChurchFormDialog(
                     buildingType: buildingType, seatingCapacity: capacity,
                     photoOverlayOpacity: overlayOpacity,
                     history: historyCtrl.text.trim(),
+                    facebookUrl: facebookCtrl.text.trim(),
+                    whatsappUrl: whatsappCtrl.text.trim(),
                   );
                   if (pickedPhoto != null) {
                     await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);

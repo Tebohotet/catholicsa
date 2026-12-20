@@ -1722,3 +1722,111 @@ above - audit entries exist only for an account that changes something
 sensitive (role grants, deletions), not a record of ordinary browsing.
 Noted as a distinct, separate ask if that's what's actually wanted,
 rather than conflating the two.
+
+
+## 2026-12-20 (same day, round 10) - Hide Notices/Prayers/Courses icons when empty; uniform Parish contact row + WhatsApp; Edit-this-parish form; Facebook/WhatsApp added to Church's own edit form
+
+**Hide-when-empty for Church's Notices/Prayers/Courses icons**
+(project owner's own ask: "if Parochial notices, Prayers, Courses are
+null, please don't show the icons to that page"):
+
+- `church_detail/notices_section.dart`'s `NoticesBellButton` already
+  fetched its own notices+events list internally (for the red unread
+  badge) - added one early return (`if (_notices == null ||
+  _notices!.isEmpty) return const SizedBox.shrink();`) so it hides
+  itself entirely rather than just showing a badge-less bell. Hidden
+  while still loading too, not just once the empty check lands, so it
+  doesn't flash in and then disappear.
+- `church_detail_screen.dart`: the Prayers and Courses `IconButton`s
+  were previously always shown, no data check at all. Replaced both with
+  new small private `StatefulWidget`s (`_PrayersIconButton`,
+  `_CoursesIconButton`) that each fetch once
+  (`getPrayersForChurch`/`getCourses`, the same calls their own dialogs
+  already made) and render `SizedBox.shrink()` until they know there's
+  really something to show. `getPrayersForChurch` already includes
+  anything shared down from this church's Parish/Diocese/Province (see
+  `shared_content_service.dart`), so a church with no prayers of its own
+  but a province-wide one still correctly shows the icon.
+- Song Book was deliberately left alone - it's a type-a-number-and-look-
+  it-up tool (`SongBookDialog`), not a list, so "no data" doesn't apply
+  to it the same way; the project owner's own answer didn't list it
+  either.
+
+**Parish/Church contact-row uniformity** (project owner's own ask: "The
+same as the church, Please keep it uniform, Unless each church has its
+own details, most share the parish one"):
+
+- Investigated first rather than guessing again after the PR #29/#30
+  lesson: `church_detail_screen.dart` already falls back to the parish's
+  own `contactPhone`/`contactEmail`/`socialLinks['facebook']`/
+  `socialLinks['whatsapp']` whenever a church doesn't have its own (lines
+  166-169) - the "share the parish one" part of the ask was already
+  built and working; what wasn't uniform was purely the VISUAL
+  treatment, plus Parish was missing a WhatsApp button entirely despite
+  the data (`parish.socialLinks['whatsapp']`) already existing in the
+  model.
+- `parish_detail_screen.dart`: removed the phone/email/Facebook `Wrap`
+  that lived inside the dark header banner, styled as small white-
+  outlined pills. Added a new `Wrap` in the body section below the
+  banner (inside the same `Center`/`ConstrainedBox(960)` Church's own
+  equivalent row lives in), styled identically to Church's own
+  (`OutlinedButton.icon`, `AppColors.ink` foreground, `ink.withValues(
+  alpha: 0.3)` border, same padding/icon sizes) - phone, email,
+  WhatsApp, Facebook, each only shown when set. "Get Directions" and
+  "I'm here" (check-in) were deliberately NOT added to Parish - both
+  need one single pinned location (`CheckInButton`'s `churchGeopoint`,
+  the map popup's single address), and a Parish can span several
+  churches, so there's no one right place to point either button from
+  this page. Confirmed with the project owner before building (their
+  own answer: "Leave them off Parish").
+
+**"URL Links and ability to edit"** - investigated and confirmed a real,
+concrete gap: there was no way anywhere in the app to edit a Parish's
+own contact info or social links (not even from the Admin Panel -
+`ParishVisibilitySection` there only has the public/hidden toggle), and
+even Church's own existing "Edit this church" form
+(`church_form_dialogs.dart`) only ever let you change phone/email, never
+Facebook/WhatsApp - both could only ever be set by writing to Firestore
+directly.
+
+- `firestore_service.dart`: extended `updateChurch(...)` and the
+  already-existing-but-never-wired `updateParish(...)` with optional
+  `facebookUrl`/`whatsappUrl` parameters. Null means "leave whatever's
+  already saved alone" (so every other existing caller that doesn't know
+  about these two fields keeps compiling and working exactly as before);
+  an empty string means "clear it", written as a dot-path
+  `FieldValue.delete()` (`'socialLinks.facebook'`/`'socialLinks.
+  whatsapp'`) rather than storing `''`, so the existing `church.
+  socialLinks['facebook'] ?? parish.socialLinks['facebook']` null-check
+  fallback keeps working correctly - storing an empty string there would
+  have made that check see a "set" (non-null) value and never fall back
+  to the parish's own again. Checked `firestore.rules`' own parish/
+  church update rules first: neither restricts `socialLinks` the way
+  `featureFlags`/`bankDetails` are priest-gated, so this works for any
+  parish admin, not just Super Admin/Developer.
+- `church_form_dialogs.dart`: added Facebook/WhatsApp text fields to
+  `showChurchFormDialog`, shown only when editing an existing church
+  (not on Add, where there's nothing meaningful to type yet - a new
+  church just shows the parish's own until it's given its own later).
+- New file `widgets/parish_form_dialogs.dart`: `showParishFormDialog`,
+  the same shape as `showChurchFormDialog` but much smaller (a parish
+  has no photo, geopoint, or building type) - name, phone, email,
+  Facebook, WhatsApp. Deliberately scoped to exactly the general fields
+  `updateParish`'s own existing comment already said any parish admin
+  could touch - not `featureFlags` or `bankDetails`, which already have
+  their own narrower, priest-gated screens.
+- `parish_detail_screen.dart`: added an "Edit this parish" button next
+  to the existing "Manage this parish" button (same `_canManage` gate,
+  same brass-outlined style), opening the new dialog.
+
+**Deploy/caching check** (project owner's own question: "I don't see the
+changes... Please check if the files are fine?"): confirmed via GitHub's
+own Actions log that both PR #30 and PR #31 merged into `main` and their
+"Build and Deploy" runs completed successfully (green checkmarks, ~3
+minutes each). Checked the live site directly and confirmed the Hymns
+page is already centered correctly on production, matching last round's
+fix - the deploy genuinely succeeded. If Page Management still looked
+unchanged in the project owner's screenshot, that's very likely their
+own browser serving a cached copy (the exact same thing happened with
+the Church page earlier this session, also resolved by a hard reload),
+not a failed deploy.

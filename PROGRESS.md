@@ -1524,3 +1524,60 @@ remaining unguarded image loads; the liturgical day title banner; the
 for Province/Diocese/Parish; migrating Church/Parish/Diocese/Province/
 Readings onto the real shared AppPageHeader widget; and now, a real
 access gate on the Admin Panel page.
+
+
+## 2026-12-20 (same day, round 10) - What to test next
+
+Three real things fixed from your screenshots and notes:
+
+1. On the Church page, the Parochial Notices bell, Prayers, and Courses
+   icons now only show when that church actually has something behind
+   them - a church with none of those won't show the icon any more, same
+   idea as hiding an empty section. Song Book stays always visible since
+   it's a number lookup, not a list, so "empty" doesn't really apply to it.
+
+2. Parish pages now look like Church pages: the phone/email/Facebook
+   buttons used to be small white pills squeezed into the dark banner at
+   the top - they've moved down to their own row below it, styled exactly
+   like Church's own row, and a WhatsApp button has been added (the data
+   for it already existed, there was just no button). "Get Directions"
+   and "I'm here" (check-in) are staying Church-only though - both need
+   one single pinned spot, and a parish can cover several churches, so
+   there's no one place to send them from a parish page.
+
+3. You can now actually edit a parish's own phone, email, Facebook, and
+   WhatsApp - there was no way to do this anywhere in the app before
+   (not even from the Admin Panel), only by editing the database
+   directly. A new "Edit this parish" button sits next to "Manage this
+   parish" for anyone who can manage it. Church's own "Edit this church"
+   form also gained Facebook/WhatsApp fields, since those were missing
+   there too, data-only before this.
+
+On "I don't see the changes" from the Page Management/Hymns screenshots:
+GitHub's own build log shows both of last round's pull requests (#30 and
+#31) merged and deployed successfully - I checked the live site myself
+just now and the Hymns page is centered correctly, matching that fix. If
+Page Management still looks old on your screen, it's very likely your
+browser showing a cached copy, the same thing that happened with the
+Church page earlier this month - a hard refresh (Ctrl+Shift+R) or an
+incognito window should show the current version.
+
+Please test:
+- Open a church with no notices/prayers/courses entered and confirm
+  those three icons are gone from its icon row; open one that DOES have
+  some of each and confirm the icon shows and still works.
+- Open a Parish page - the contact buttons should now sit below the dark
+  banner, styled like Church's, with a WhatsApp button if the parish has
+  one set.
+- As an admin, tap "Edit this parish" and change the phone/email/
+  Facebook/WhatsApp, save, and confirm it shows up on the page. Do the
+  same on "Edit this church" for the two new Facebook/WhatsApp fields
+  there.
+
+Still not done (same growing list as before): Copy Selected on the Logs
+screen; the full-width-vs-centered Basics audit extended to the ~25
+pages not yet checked; the remaining unguarded image loads; the
+liturgical day title banner; the "manage this X" admin controls up the
+hierarchy; description subtitles for Province/Diocese/Parish; migrating
+Church/Parish/Diocese/Province/Readings onto the real shared
+AppPageHeader widget; and the Admin Panel access gate flagged last round.
