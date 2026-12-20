@@ -1227,3 +1227,38 @@ balance verified with a proper Dart-aware scanner, not just a naive count)
 plus careful reading. GitHub Actions' own `flutter analyze`/`build web` on
 the PR is the first real compile check this gets. Please test carefully
 before merging - this is a bigger change than previous rounds.
+
+
+## 2026-12-20 (same day, round 2) - More of the 11-item list, plus a CI fix
+
+PR #23 (the persistent-shell rebuild) built green after one fix: removing
+bible_screen.dart's now-unused `go_router` import (an `unused_import`
+warning - warnings are always fatal to `flutter analyze`, unlike the ~140
+pre-existing `info`-level items, which `--no-fatal-infos` already covers).
+Lesson for next time: whenever a screen's own bottomNavigationBar block
+gets removed, double-check whether that was the only place still using
+`go_router` in that file.
+
+**Done this round:**
+- Item 7: Map's header now embeds `QuickNavIcons` + `ProfileMenuButton`,
+  same as every other page - it was the one screen still not using them.
+- Item 3: Readings' prev/next-day arrows are now actually centered - the
+  calendar icon on the right (with nothing matching on the left) was
+  quietly pushing the date off-centre; the left side now reserves the same
+  width as the right side's two icons combined.
+- Item 4: checked Hymns - it already uses the shared `CenteredContent`
+  wrapper from an earlier round, so this one looks already done. Worth a
+  quick look on a wide screen to confirm, but nothing more changed here.
+- Item 8 (remainder): the church banner photo is now genuinely full-bleed -
+  the padding that used to shrink the whole header (photo included) now
+  only applies to the foreground text/buttons, not the photo behind them.
+- Item 2 (remainder): the Sign-in/My Profile/Messages menu now uses a real
+  `context.push()` instead of a raw `Navigator.push` - the URL updates when
+  you open Account or Messages from it, same as every other page.
+- Applied the same back-button `Navigator.canPop()` guard from Parish to
+  Province and Diocese detail pages - same bug class, not yet reported for
+  those two specifically, but worth fixing together.
+
+**Still not done:** item 9 (Super Admin last-seen tracking), item 10 (hide
+empty sections), item 11 (Church page icon alignment - couldn't pin down
+exactly what's shifted without the original screenshot).

@@ -15,6 +15,8 @@ import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/powered_by_badge.dart';
+import '../widgets/quick_nav_icons.dart';
+import '../widgets/profile_menu_button.dart';
 import '../app.dart';
 
 const _brass = Color(0xFFA9822F);
@@ -558,19 +560,40 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Font/size matched to AppPageHeader (2026-12-20,
-                  // project owner's own ask: "Use the same format as the
-                  // one in Map, the font and the size, on every page") -
-                  // Map was actually the one page NOT matching that shared
-                  // style (plain sans-serif 17px here vs. appSerif 22px
-                  // everywhere else), so this brings Map in line with the
-                  // standard rather than the other way around; the title+
-                  // description PATTERN itself (this is what the project
-                  // owner pointed at as the example to copy) is unchanged.
-                  const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
-                  const SizedBox(height: 2),
-                  Text('Real coordinates, live distance from wherever you are.',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                  // 2026-12-20, project owner's own ask (item 7 of the big
+                  // list): "I need Map to have the same icons as the one
+                  // we have on other pages... I do not want the app to
+                  // look like pages patched together." Map was the one
+                  // screen not yet embedding QuickNavIcons/ProfileMenuButton
+                  // in its own header, the shared row Browse/Readings/
+                  // Hymns already had - this brings it in line with those.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Font/size matched to AppPageHeader (2026-12-20,
+                            // project owner's own ask: "Use the same format as the
+                            // one in Map, the font and the size, on every page") -
+                            // Map was actually the one page NOT matching that shared
+                            // style (plain sans-serif 17px here vs. appSerif 22px
+                            // everywhere else), so this brings Map in line with the
+                            // standard rather than the other way around; the title+
+                            // description PATTERN itself (this is what the project
+                            // owner pointed at as the example to copy) is unchanged.
+                            const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
+                            const SizedBox(height: 2),
+                            Text('Real coordinates, live distance from wherever you are.',
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      const QuickNavIcons(),
+                      const ProfileMenuButton(embedded: true),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,

@@ -1265,3 +1265,25 @@ Still queued from your last big list (not done yet): centering the
 Readings arrows and Hymns page, Map's header icons matching the rest of the
 app, the Super Admin "last seen" tracking for Users, auto-hiding empty
 sections, and the Church page icon alignment.
+
+
+## 2026-12-20 (same day, round 2) - What to test next
+
+More fixes from your list, please check once deployed:
+
+- Map's header should now show the same Hymns/Bible/profile icons as
+  Browse/Readings/Hymns.
+- Readings page: the Today/date text between the arrows should look
+  properly centered now, not nudged to one side.
+- A Church page's banner photo should now reach all the way to the edges,
+  no visible border/gap around it.
+- Tapping "Sign in" or "My Profile"/"Messages" from the menu should now
+  change the address bar to /account or /messages.
+- Browse -> a Province or Diocese page -> back arrow should behave the
+  same as Parish's fixed one now (no more empty-page bug there either).
+
+Still not done: Super Admin "last seen" tracking, auto-hiding empty
+sections, and the Church page icon alignment (item 11) - I wasn't able to
+tell exactly what looked off there without re-seeing your screenshot, so
+if you can point to it again (or re-send that one screenshot) I'll fix it
+precisely instead of guessing.
