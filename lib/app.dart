@@ -110,9 +110,17 @@ final rootRouteObserver = RouteObserver<ModalRoute<void>>();
 // quietly not being true for any page reached by tapping something
 // rather than typing an address - worth it even with that one
 // documented trade-off. Must be set before GoRouter is constructed.
-GoRouter.optionURLReflectsImperativeAPIs = true;
+//
+// (This has to be set inside a function, not as a bare line sitting here
+// on its own - Dart doesn't allow a plain executable statement directly
+// in a file like that, only declarations. Wrapping it in a small function
+// that then builds and returns the router is the normal, correct way to
+// run one line of setup before building something else.)
+final GoRouter appRouter = _buildAppRouter();
 
-final GoRouter appRouter = GoRouter(
+GoRouter _buildAppRouter() {
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+  return GoRouter(
   navigatorKey: rootNavigatorKey,
   observers: [rootRouteObserver, HomeNavObserver()],
   // 2026-12-20: the app now opens straight on Map, not About Us - the
@@ -422,7 +430,8 @@ final GoRouter appRouter = GoRouter(
       ),
     );
   },
-);
+  );
+}
 
 Color _parseHexColor(String hex, Color fallback) {
   try {
