@@ -88,6 +88,30 @@ final rootRouteObserver = RouteObserver<ModalRoute<void>>();
 /// go_router route, a much bigger job (genuinely "dozens of screens"),
 /// left for its own future pass rather than risking a much larger,
 /// riskier change in one go tonight.
+// 2026-12-20: real, confirmed bug, found while chasing the project owner's
+// own report ("Please have a about us url too"). Tested live on
+// production: tapping About Us (or Sign in/My Profile/Messages/anything
+// else reached via `context.push(...)`) from the menu shows the right
+// page, back button included, but silently leaves the address bar
+// unchanged - confirmed directly in a real browser with
+// `window.location.href`, not guessed from reading code. Root cause is a
+// go_router default, not anything specific to this app's own route
+// tree: go_router has never updated the browser URL for push/
+// pushReplacement/replace ("imperative" navigation) since v8.0.0 - only
+// `go()` (confirmed working the same way, via the bottom-nav tabs, which
+// already use `context.go`) does, unless this flag is turned on.
+// go_router's own docs "strongly suggest against" setting this ("the URL
+// of the top-most GoRoute is not always deeplink-able" - i.e. refreshing
+// a page reached via push may not perfectly reconstruct how you got
+// there) - accepted here anyway since this app already has sensible
+// cold-load fallbacks everywhere push is used (e.g. LandingScreen's own
+// onContinue already does `context.go('/map')` when there's nothing to
+// pop back to), and the alternative is "every page must have a url"
+// quietly not being true for any page reached by tapping something
+// rather than typing an address - worth it even with that one
+// documented trade-off. Must be set before GoRouter is constructed.
+GoRouter.optionURLReflectsImperativeAPIs = true;
+
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   observers: [rootRouteObserver, HomeNavObserver()],

@@ -1309,3 +1309,52 @@ precisely instead of guessing.
 Still not done: Super Admin "last seen" tracking (item 9), and the Church
 page icon alignment (item 11) - still need that original screenshot
 re-sent to pin down exactly what's shifted there.
+
+
+## 2026-12-20 (same day, round 4) - What to test next
+
+Bad news first: this round changes a security rule. Audit log entries
+(Super Admin -> Roles -> the audit list, who-granted-what-to-whom) can now
+be permanently deleted by a Super Admin - they couldn't be before, by
+design. Please think about whether that's really what you want before
+this goes live; I asked first and you confirmed you want the full
+clear/select/delete tool, but it's worth a second look since it changes
+what your audit trail can prove later.
+
+What to test:
+- Super Admin -> Users: each person should now show "Online now" (green
+  dot) or "Xm/h/d ago" under their email, plus whatever page they were
+  last on. Sign in as a test user on one phone/browser and check another
+  signed-in session (or wait a couple of minutes) to see it update.
+- Super Admin -> Roles (the audit log) and Super Admin -> System -> Logs
+  (crash/error logs): both pages should now have a toolbar with Refresh,
+  Select, Clear selected, Clear all, Filter by date, and a sort toggle.
+  Try selecting a couple of entries and clearing just those, then try
+  "Clear all" on a page you don't mind emptying (it asks you to confirm
+  first both times).
+- The Logs page's existing Copy/Copy all buttons should still work
+  exactly as before.
+
+Still not done: item 11 (Church page icon alignment) - still need that
+original screenshot re-sent to pin down exactly what's shifted.
+
+
+## 2026-12-20 (same day, round 5) - What to test next
+
+Real bug fixed, found from your "about us url" report: when you tap About
+Us (or Sign in/My Profile/Messages, or anything else from a menu/icon
+rather than typing a URL), the page was always correct and the back
+button worked, but the address bar silently stayed on whatever it showed
+before - so no page reached that way actually had a shareable link, even
+though it looked like it did. This affected the whole app, not just About
+Us.
+
+Please test:
+- Tap About Us from the menu - the address bar should now show
+  "...#/about" (it didn't before).
+- Tap Sign in/My Profile/Messages the same way - address bar should show
+  "...#/account" or "...#/messages".
+- Then, on one of those pages, try refreshing the page (F5). It should
+  still show something sensible, not a blank/broken page - this is the
+  one trade-off of the fix, worth double-checking yourself rather than
+  just taking my word for it.

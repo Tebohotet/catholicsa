@@ -1314,3 +1314,91 @@ else.
 **Still not done:** item 9 (Super Admin last-seen tracking), item 11
 (Church page icon alignment - still need the original screenshot resent
 to pin down exactly what's shifted).
+
+
+## 2026-12-20 (same day, round 4) - Item 9: last-seen/last-page/online tracking + audit log clearing
+
+**Security-relevant change, flagged up front:** `firestore.rules`'
+`auditLogs` match block used to be write-once on purpose - its own old
+comment said plainly "An audit trail that the people it audits can edit or
+erase isn't a real audit trail." This round adds `allow delete:
+if isSuperAdmin();` to that same block, on the project owner's own
+explicit decision (asked first, via a direct question about exactly this
+trade-off) to go with a full Clear all/Clear selected tool rather than the
+no-delete alternative also offered. Still no `update` rule at all - an
+entry can now be deleted, but never silently edited in place. Worth a
+second look if this ever needs to satisfy an outside compliance
+requirement later - "the audit log can be wiped by a Super Admin" is a
+real, different risk profile than before.
+
+**Last-seen/last-page/online-status tracking (new `presence_service.dart`):**
+Every signed-in user's `/users/{uid}` doc now gets a `lastSeen` timestamp
+and `lastPage` (the URL path they're on) kept fresh two ways: (1) whenever
+they actually navigate anywhere - `home_screen.dart`'s `HomeShell` (which
+wraps every page) already recomputes the current path on every rebuild, so
+a `PresenceService.touch(path)` call was added right there, and (2) a
+2-minute heartbeat timer in that same `HomeShell`, so someone just sitting
+on one page (reading a long Bible chapter, say) doesn't go stale between
+navigations. Also set immediately on sign-in
+(`auth_service.dart`, all 3 sign-in methods) so a fresh login shows up
+right away. Super Admin -> Users now shows each person's last-seen time, a
+green/grey "online now" dot (online = seen in the last 3 minutes - there's
+no real presence system behind this, just how recent `lastSeen` is - see
+presence_service.dart's own comment for the honest tradeoff), and their
+last page, right under their email.
+
+**"Clean the audit" - ended up as a reusable tool, not just a button:**
+Project owner's own follow-up ask after seeing the security trade-off
+above: "Add a clear all, clear selected, filter by date, sort, A Full
+Clear Method, I can reuse again even for other Items." Built as a new
+generic widget, `widgets/manageable_log_list.dart` - Refresh / Select mode
++ Clear selected / Clear all (both behind a confirm dialog) / filter by a
+date range / toggle newest-first vs oldest-first, all operating on
+whatever the caller's own `fetch` already loaded (same "a few hundred
+recent entries, filtered client-side" scale this codebase already accepts
+elsewhere - searchUsers, getParishesUserAdministers - not a real search
+service). Both `AuditLogService` and `LogService` got a new
+`deleteByIds()` alongside their existing `clearAll()`. This one widget now
+powers BOTH `AuditLogSection` (admin actions, super_admin_panel_screen.dart)
+and `LogsSection` (crash/error logs, logs_section.dart) - the latter kept
+its own "Copy all"/per-row "Copy" buttons exactly as they were, wired
+through the new widget's `extraActions`/`onVisibleItemsChanged` hooks
+rather than losing that feature in the rewrite.
+
+**Still not done:** item 11 (Church page icon alignment - still need that
+original screenshot re-sent to pin down exactly what's shifted).
+
+
+## 2026-12-20 (same day, round 5) - Real bug found: push() never updated the URL
+
+Found while chasing the project owner's own report, "Please have a about
+us url too" + a screenshot showing About Us on screen with the address
+bar still reading `/#/map`. Tested live on production (not guessed from
+reading code): this is NOT specific to About Us - every single page
+reached via `context.push(...)` anywhere in the app (About Us, Account,
+Messages, Search, and more) shows correctly and keeps a working back
+button, but silently never touched the browser's address bar. A direct
+cold load of the same URL (typing it in) always worked fine - only
+`push`-based in-app navigation was affected. Confirmed the cause:
+go_router has never updated the browser URL for "imperative" navigation
+(`push`/`pushReplacement`/`replace`) by default since its own v8.0.0 -
+only `go()` does (confirmed this too: the bottom-nav tabs, which already
+use `context.go`, update the address bar correctly, every time).
+
+**Fix:** `GoRouter.optionURLReflectsImperativeAPIs = true;` in app.dart,
+set once before the router is built. This is go_router's own documented
+flag for exactly this - its docs "strongly suggest against" turning it on
+("the URL of the top-most GoRoute is not always deeplink-able" - i.e. a
+hard refresh on a page reached via push may not perfectly rebuild how you
+got there). Accepted anyway: this app already falls back sensibly on a
+cold load everywhere push is used (LandingScreen's own onContinue already
+goes to `/map` when there's nothing to pop back to), and the alternative
+was "every page must have a url" quietly not being true for most of the
+app's actual taps.
+
+**Please test specifically:** tap About Us (and Sign in/My Profile/
+Messages) from the menu and confirm the address bar now changes. Then,
+on a couple of pages reached that way, try a hard refresh (F5) and make
+sure nothing breaks or goes blank - that's the one documented trade-off
+of this fix, and it's worth someone actually checking rather than just
+trusting the docs' own caution.
