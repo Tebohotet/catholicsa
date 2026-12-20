@@ -372,6 +372,21 @@ class FirestoreService {
     int? seatingCapacity,
     double? photoOverlayOpacity,
     String? history,
+    // Round 9, project owner's own ask ("URL Links and ability to
+    // edit"): this church's own Facebook/WhatsApp were readable
+    // (church_detail_screen.dart already falls back to the parish's
+    // own socialLinks when these are unset) but had no edit UI
+    // anywhere - the only way to set them was editing Firestore
+    // directly. Null here means "leave whatever's already saved
+    // alone" (so every other caller of updateChurch that doesn't know
+    // about these two fields keeps working unchanged); an empty
+    // string means "clear it" (falls back to the parish's own again),
+    // via FieldValue.delete() rather than storing '' so the existing
+    // `church.socialLinks['facebook'] ?? parish...` null-check fallback
+    // logic keeps working - storing '' would have made that check see
+    // a non-null empty value and never fall back.
+    String? facebookUrl,
+    String? whatsappUrl,
   }) async {
     await _db.collection('parishes').doc(parishId).collection('churches').doc(churchId).update({
       'name': name,
@@ -384,6 +399,8 @@ class FirestoreService {
       if (seatingCapacity != null) 'seatingCapacity': seatingCapacity,
       if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
       if (history != null) 'history': history,
+      if (facebookUrl != null) 'socialLinks.facebook': facebookUrl.trim().isEmpty ? FieldValue.delete() : facebookUrl.trim(),
+      if (whatsappUrl != null) 'socialLinks.whatsapp': whatsappUrl.trim().isEmpty ? FieldValue.delete() : whatsappUrl.trim(),
     });
   }
 
@@ -595,16 +612,27 @@ class FirestoreService {
   /// methods (updateFinanceFlag, savePaymentGatewayConfig). Keeping this
   /// method to the fields the rule actually opens to any parish admin
   /// avoids it silently failing if a secretary tries to use it.
+  // Round 9: facebookUrl/whatsappUrl added, same reasoning and same
+  // null-means-leave-alone / empty-means-clear-via-FieldValue.delete()
+  // convention as updateChurch's own copy of these two params above -
+  // this method already existed but had never been wired to any real
+  // edit screen (parish_detail_screen.dart had no "Edit this parish"
+  // button until this round), so Parish's own Facebook/WhatsApp could
+  // only ever be set by editing Firestore directly.
   Future<void> updateParish({
     required String parishId,
     required String name,
     String contactPhone = '',
     String contactEmail = '',
+    String? facebookUrl,
+    String? whatsappUrl,
   }) async {
     await _db.collection('parishes').doc(parishId).update({
       'name': name,
       'contactPhone': contactPhone,
       'contactEmail': contactEmail,
+      if (facebookUrl != null) 'socialLinks.facebook': facebookUrl.trim().isEmpty ? FieldValue.delete() : facebookUrl.trim(),
+      if (whatsappUrl != null) 'socialLinks.whatsapp': whatsappUrl.trim().isEmpty ? FieldValue.delete() : whatsappUrl.trim(),
     });
   }
 

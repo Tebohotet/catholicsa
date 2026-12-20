@@ -173,7 +173,14 @@ class _NoticesBellButtonState extends State<NoticesBellButton> {
 
   @override
   Widget build(BuildContext context) {
-    final count = _notices?.length ?? 0;
+    // Round 9, project owner's own ask: "if Parochial notices... are
+    // null, please don't show the icon to that page." Previously this
+    // always showed (just without the red badge) even for a church with
+    // zero notices and events. Hidden while still loading too (_notices
+    // == null), not just once the empty check lands, so it doesn't
+    // flash in and then disappear.
+    if (_notices == null || _notices!.isEmpty) return const SizedBox.shrink();
+    final count = _notices!.length;
     final showBadge = !_seen && count > 0;
     return Stack(
       clipBehavior: Clip.none,

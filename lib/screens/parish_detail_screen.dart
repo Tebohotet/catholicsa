@@ -9,6 +9,7 @@ import '../models/church.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import 'church_detail_screen.dart';
@@ -185,33 +186,16 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(parish.name, style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 10, runSpacing: 10,
-                              children: [
-                                if (parish.contactPhone.isNotEmpty)
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                                    onPressed: () => launchUrl(Uri.parse('tel:${parish.contactPhone}')),
-                                    icon: const Icon(Icons.phone, size: 15),
-                                    label: Text(parish.contactPhone),
-                                  ),
-                                if (parish.contactEmail.isNotEmpty)
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                                    onPressed: () => launchUrl(Uri.parse('mailto:${parish.contactEmail}')),
-                                    icon: const Icon(Icons.email_outlined, size: 15),
-                                    label: const Text('Email'),
-                                  ),
-                                if (parish.socialLinks['facebook'] != null)
-                                  OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                                    onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
-                                    icon: const Icon(Icons.facebook, size: 15),
-                                    label: const Text('Facebook'),
-                                  ),
-                              ],
-                            ),
+                            // Round 9, project owner's own ask ("The same
+                            // as the church, Please keep it uniform"):
+                            // the phone/email/Facebook row that used to
+                            // sit right here, styled as small white pills
+                            // inside this dark banner, has moved down to
+                            // its own section below (matching Church's
+                            // own quick-actions row exactly - see that
+                            // Wrap further down), with WhatsApp added to
+                            // match. Nothing contact-related left in the
+                            // banner itself any more, same as Church.
                           ],
                         ),
                       ),
@@ -226,6 +210,55 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Round 9: moved down from the dark banner
+                          // above (see that Column's own comment) and
+                          // restyled to match church_detail_screen.dart's
+                          // own quick-actions Wrap exactly (same
+                          // OutlinedButton ink/brass theme, same icon
+                          // sizes and padding) instead of the small white
+                          // pills this used to be, plus a WhatsApp button
+                          // added to match - the data for it
+                          // (parish.socialLinks['whatsapp']) already
+                          // existed, there was just no button for it here.
+                          // Get Directions and "I'm here" (check-in) stay
+                          // Church-only on purpose - both need one single
+                          // pinned location, and a parish can cover
+                          // several churches, so there's no one place to
+                          // send either of them from this page.
+                          Wrap(
+                            spacing: 10, runSpacing: 10,
+                            children: [
+                              if (parish.contactPhone.isNotEmpty)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse('tel:${parish.contactPhone}')),
+                                  icon: const Icon(Icons.phone, size: 17),
+                                  label: Text(parish.contactPhone),
+                                ),
+                              if (parish.contactEmail.isNotEmpty)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse('mailto:${parish.contactEmail}')),
+                                  icon: const Icon(Icons.email_outlined, size: 17),
+                                  label: const Text('Email'),
+                                ),
+                              if (parish.socialLinks['whatsapp'] != null)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse(parish.socialLinks['whatsapp']!), mode: LaunchMode.externalApplication),
+                                  icon: const Icon(Icons.chat, size: 17),
+                                  label: const Text('WhatsApp'),
+                                ),
+                              if (parish.socialLinks['facebook'] != null)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
+                                  icon: const Icon(Icons.facebook, size: 17),
+                                  label: const Text('Facebook'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
                           // The only reachable place a Super Admin who
                           // isn't personally registered as this parish's
                           // own admin can flip "Visible in public
@@ -257,11 +290,27 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             // the Admin Panel also work correctly once
                             // you're here as a Super Admin, not just
                             // reachable.
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
-                              onPressed: () => AdminPanelScreen.open(context, parishId: widget.parishId),
-                              icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
-                              label: const Text('Manage this parish'),
+                            Wrap(
+                              spacing: 10, runSpacing: 10,
+                              children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                  onPressed: () => AdminPanelScreen.open(context, parishId: widget.parishId),
+                                  icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+                                  label: const Text('Manage this parish'),
+                                ),
+                                // Round 9, project owner's own ask ("URL
+                                // Links and ability to edit") - Parish
+                                // never had an edit form anywhere before
+                                // this; see showParishFormDialog's own
+                                // doc comment for the full reasoning.
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                  onPressed: () => showParishFormDialog(context, parish: parish, onSaved: () => setState(() {})),
+                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  label: const Text('Edit this parish'),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 20),
                           ],

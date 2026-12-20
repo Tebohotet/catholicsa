@@ -487,21 +487,18 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                   builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Prayers',
-                                icon: const Icon(Icons.auto_stories_outlined, size: 20, color: AppColors.ink),
-                                onPressed: () => showDialog(
-                                  context: context,
-                                  builder: (dialogContext) => PrayersDialog(parishId: parishId, churchId: church.id),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Courses',
-                                icon: const Icon(Icons.school_outlined, size: 20, color: AppColors.ink),
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => CourseListScreen(parishId: parishId, churchId: church.id, churchName: church.name),
-                                )),
-                              ),
+                              // round 9, project owner's own ask: "if
+                              // Parochial notices, Prayers, Courses are
+                              // null, please don't show the icons to
+                              // that page" - these two used to always
+                              // show even for a church with nothing
+                              // behind them. Now small self-contained
+                              // widgets below that fetch once and hide
+                              // themselves when empty, same idea as the
+                              // NoticesBellButton fix just above and the
+                              // round 7 hide-when-empty sections.
+                              _PrayersIconButton(parishId: parishId, churchId: church.id),
+                              _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
                               if (_canManage)
                                 IconButton(
                                   tooltip: 'Edit this church',
@@ -739,6 +736,80 @@ Future<bool> _financesIsEmpty(Parish parish, String churchId) async {
   if (!financesOn) return true;
   final list = await FirestoreService().getFundraisers(parish.id, churchId);
   return list.isEmpty;
+}
+
+/// Hides itself (SizedBox.shrink) until it knows this church genuinely has
+/// at least one prayer to show - including any shared down from its
+/// Parish/Diocese/Province (see getPrayersForChurch/shared_content_
+/// service.dart). Stays hidden while loading too, rather than flashing in
+/// and then disappearing once the empty check lands. Round 9, project
+/// owner's own ask (see the Row above where this replaces a plain
+/// always-shown IconButton).
+class _PrayersIconButton extends StatefulWidget {
+  final String parishId;
+  final String churchId;
+  const _PrayersIconButton({required this.parishId, required this.churchId});
+
+  @override
+  State<_PrayersIconButton> createState() => _PrayersIconButtonState();
+}
+
+class _PrayersIconButtonState extends State<_PrayersIconButton> {
+  late final Future<List<Map<String, dynamic>>> _future =
+      FirestoreService().getPrayersForChurch(widget.parishId, widget.churchId);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
+        return IconButton(
+          tooltip: 'Prayers',
+          icon: const Icon(Icons.auto_stories_outlined, size: 20, color: AppColors.ink),
+          onPressed: () => showDialog(
+            context: context,
+            builder: (dialogContext) => PrayersDialog(parishId: widget.parishId, churchId: widget.churchId),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Same reasoning as _PrayersIconButton above, for Courses - only
+/// published courses count (onlyPublished defaults true), matching what
+/// CourseListScreen itself would actually show if opened.
+class _CoursesIconButton extends StatefulWidget {
+  final String parishId;
+  final String churchId;
+  final String churchName;
+  const _CoursesIconButton({required this.parishId, required this.churchId, required this.churchName});
+
+  @override
+  State<_CoursesIconButton> createState() => _CoursesIconButtonState();
+}
+
+class _CoursesIconButtonState extends State<_CoursesIconButton> {
+  late final Future<List<Map<String, dynamic>>> _future =
+      FirestoreService().getCourses(widget.parishId, widget.churchId);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
+        return IconButton(
+          tooltip: 'Courses',
+          icon: const Icon(Icons.school_outlined, size: 20, color: AppColors.ink),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => CourseListScreen(parishId: widget.parishId, churchId: widget.churchId, churchName: widget.churchName),
+          )),
+        );
+      },
+    );
+  }
 }
 
 void _showReportDialog(BuildContext context, String parishId, String churchId) {
