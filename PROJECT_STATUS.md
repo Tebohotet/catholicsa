@@ -1050,3 +1050,110 @@ before changing more," so that's queued as the natural next step, not assumed. T
 package and the new Super-Super-Admin tier are queued after that, per the project owner's own answers. The
 "menu says logout even when signed out" bug and the "centre every page's top nav" ask from the same bundle
 are still open too, not yet investigated this round.
+
+---
+
+## 2026-12-20 - Project owner's 5-item follow-up after the routes audit: hide Profile/Messages when
+signed out; Hymns/Readings URL-mismatch root cause fixed; Navigator.push-to-context.go sweep on every
+confirmed-broken button; font/size/subtitle uniformity pass across Map/Browse/Readings/Hymns/Account and
+21 `AppPageHeader` screens
+
+The project owner replied to the routes-audit summary with 5 live-site screenshots (signed-out Map showing
+My Profile + Messages + Sign in all together; an Account "Sign in to CatholicSA" screen stuck at URL
+`/#/map`; a Hymns-content screen with the bottom nav still highlighting Readings and the URL still at
+`/#/readings`; a Browse → St Jude Parish reference shot; a GitHub Actions screenshot confirming PR #19/#20/
+#21 all merged and deployed green - Actions confirmed working, no longer a concern) and gave 5 numbered asks
+plus "Please complete them", so all 5 were done directly, no further clarifying questions asked.
+
+**1 - Profile/Messages hidden when signed out.** `lib/widgets/profile_menu_button.dart` - `_items(bool
+signedIn)` now returns only a single "Sign in" entry when signed out (not a redirect, fully removed); signed
+in still shows My Profile / Messages / Log out exactly as before.
+
+**2 & 4 - every real button given a real URL; Hymns/Readings URL-mismatch root cause found and fixed.** The
+screenshot's exact bug (Hymns content, Readings tab lit, `/readings` in the URL) was never the Readings
+screen's own "View Hymns" icon (checked - it already used `context.go('/hymns')` correctly). The real cause:
+`lib/screens/account_screen.dart`'s own "Hymns" button did a plain `Navigator.push(..., HymnsScreen())` -
+pushing onto whatever tab's own Navigator Account happened to be nested in, never touching go_router's
+location at all, which is exactly "content changes, tab + URL don't." Fixed by converting it to
+`context.go('/hymns')`. Grepped every `Navigator.push`/`MaterialPageRoute` call site in `lib/` that targeted
+any already-routed screen, and converted every one found to a real `context.go`/`context.push` call:
+  - `account_screen.dart`: Super Admin → `context.push('/super-admin')`; Messages → `context.push('/messages')`;
+    Settings → `context.push('/settings')`; the 6 "My X" buttons (Orders/Sales/Listings/Donations/Bible
+    Bookmarks/Bible Notes) → `context.push('/my-...')` each, via a rewritten shared `_button` helper that now
+    takes a route string instead of a widget builder.
+  - `map_screen.dart` + `readings_screen.dart`: "Browse the Bible" buttons → `context.push('/bible'...)`.
+    Free bonus fix found while here: Map's "verse for the day" card computed a `citation` string and
+    displayed it, but never actually passed it into `BibleScreen` on tap - the link went to the Bible screen
+    but never jumped to the cited verse. Now passed through as a `?citation=` query param.
+  - `readings_screen.dart`'s per-citation inline link → `context.push('/bible?citation=...&label=...')`.
+  - `browse_screen.dart`, `shop_screen.dart`, `parish_detail_screen.dart`: their 3 different Search icons →
+    `context.push('/search'...)`. `app.dart`'s `/search` route previously ignored all of `SearchScreen`'s 3
+    real optional constructor params (`initialTab`, `scopeParishId`, `scopeParishName`) - extended it to read
+    `tab`/`parishId`/`parishName` from the URL's query string and pass them through, so all 3 real call sites
+    (plain Browse search, Shop's products-tab search, a parish's own scoped search) now have real, distinct,
+    bookmarkable URLs for the first time.
+  - Back-button behaviour: left `context.go()` (no back arrow - the bottom nav itself is the way back) only
+    for the 4 bottom-nav tab roots (Map/Browse/Readings/Hymns), matching the project's own existing
+    convention (`QuickNavIcons`, Readings' own "View Hymns" icon already worked this way). Used
+    `context.push()` (real working back arrow, via `AppPageHeader`'s existing auto `Navigator.canPop` check -
+    no change needed there) for every genuine drill-down screen (Messages, Settings, Super Admin, all 6
+    My-X pages, Bible, Search).
+  - **Not a full-app audit** - this pass covered every call site actually found broken via the grep sweep
+    above (the ones the screenshots pointed at plus everything of the same shape), not literally every
+    `Navigator.push` anywhere in the codebase. `lib/screens/admin_panel_screen.dart` and
+    `lib/screens/super_admin_panel_screen.dart` were deliberately left untouched (per earlier documented
+    decisions, their own big bespoke navigation predates this pass) - flag if the project owner wants those
+    folded in too.
+
+**3 & 5 - one uniform title/subtitle style, Map-style "Page Name + description" pattern, on every page.**
+Checked what "the same format as Map" would actually mean before copying it: Map's own header used a
+DIFFERENT style (plain sans-serif, 17px title, 11px subtitle, no serif font) from the project's own existing
+shared `AppPageHeader` widget (appSerif, 22px title, 12px subtitle at 75% white - already used by 21 screens,
+22 call sites) and from Browse/Readings/Hymns' own custom headers (appSerif, 26px, no subtitle at all).
+**Judgment call made, not yet explicitly confirmed by the project owner**: rather than regress the majority
+of the app down to Map's smaller plain style, treated Map as the one page that didn't match the
+already-established shared standard, and brought Map in line with `AppPageHeader` instead (22px, appSerif,
+75%-alpha subtitle) - the "Page Name + one-line description" PATTERN itself is unchanged, only which existing
+style the app settles on. Flag this explicitly to the project owner and get a yes/no before doing anything
+that depends on it being the right call.
+  - Added a `subtitle` param to all 22 existing `AppPageHeader(...)` call sites across 21 files, each with a
+    short plain-English one-line description matching the "Find a Church / Real coordinates..." pattern the
+    project owner pointed at: `events_screen.dart`, `know_your_stuff_screen.dart`,
+    `messaging/messages_inbox_screen.dart` (2 call sites, signed-in/signed-out text differs),
+    `my_bible_bookmarks_screen.dart`, `my_bible_notes_screen.dart`, `my_donations_screen.dart`,
+    `my_listings_screen.dart`, `my_orders_screen.dart`, `my_sales_screen.dart`,
+    `payment_gateway_settings_screen.dart`, `pdf_viewer_screen.dart`, `server_driven_page_screen.dart` (reads
+    an admin-set `subtitle` field if present - no admin UI sets it yet, opportunistic hook only),
+    `shop_screen.dart`, and all 8 `super_admin_*_screen.dart` files.
+  - `map_screen.dart`: header title changed from 17px/sans-serif/w600 to 22px/appSerif; subtitle from
+    11px/white70 to 12px/white@75%-alpha - now textually identical style to `AppPageHeader`.
+  - `readings_screen.dart`, `hymns_screen.dart`: title 26px → 22px, each gained a real subtitle line for the
+    first time ("Today's Mass readings and reflection." / "Lyrics, sheet music, and audio for every hymn.").
+  - `browse_screen.dart`: its private `_StoneHeader` (shared across the whole South-Africa→Province→Diocese→
+    Parish-list hierarchy) gained an optional `subtitle` field, title 26px → 22px; subtitle
+    ("Every province, diocese, and parish in one place.") set only at the top "South Africa" root call site -
+    left null at deeper province/diocese levels since those pages already name themselves as their title
+    (same reasoning already applied project-wide: no generic subtitle on a page whose title is already a
+    specific entity name).
+  - `account_screen.dart`'s own custom header: title 26px → 22px, gained a subtitle ("Sign in to save
+    favourites and send messages." signed out / "Your profile, messages, and settings." signed in).
+  - `lib/screens/admin_panel_screen.dart` and `lib/screens/super_admin_panel_screen.dart` deliberately left
+    out of this pass too (same two giant bespoke-header files noted above).
+
+All 29 touched files verified balanced (parens/braces/brackets, Python script, 0/0/0 diff on first attempt),
+CRLF-normalized, and committed to device byte-exact in two batches (16 files, then 13 files) - both
+`device_commit_files` calls returned success with an empty `rejected` list.
+
+**Not done yet / still open**: a full, literal, whole-app audit of every remaining `Navigator.push` call
+(only confirmed-broken ones found via the targeted grep sweep were fixed); `admin_panel_screen.dart` /
+`super_admin_panel_screen.dart` header migration; the Map-vs-AppPageHeader style judgment call above still
+needs the project owner's explicit yes/no; `efunda_messaging` package; the new Super-Super-Admin tier; the
+"menu says logout even when signed out" bug; general bug/log sweep - none of these were reintroduced by the
+project owner this round, so none were started.
+
+**Workflow reminder, repeated because it matters**: this round's 29 files are sitting on the device as
+uncommitted changes on `main` (not yet committed to git at all, let alone pushed) - the project owner needs
+to run their own `git` commands (branch, commit, push, PR) same as every round before. Given earlier in this
+same project there were 2 accidental direct-to-`main` commits caused by a multi-line command block running
+straight through a non-fatal `git status` warning, commands should keep being given one at a time, not pasted
+as a block.

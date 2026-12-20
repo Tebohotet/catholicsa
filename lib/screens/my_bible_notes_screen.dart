@@ -45,7 +45,7 @@ class _MyBibleNotesScreenState extends State<MyBibleNotesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'My Bible Notes'),
+            const AppPageHeader(title: 'My Bible Notes', subtitle: 'Your own notes on verses you\'ve read.'),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _future,

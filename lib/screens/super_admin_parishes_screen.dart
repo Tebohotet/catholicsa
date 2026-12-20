@@ -29,7 +29,7 @@ class SuperAdminParishesScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Parishes & Churches'),
+            const AppPageHeader(title: 'Parishes & Churches', subtitle: 'Every parish and church in one list.'),
             Expanded(
               child: FutureBuilder<List<Map<String, String>>>(
                 future: FirestoreService().getAllParishesFlat(),

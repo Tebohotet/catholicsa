@@ -102,7 +102,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'My Orders'),
+            const AppPageHeader(title: 'My Orders', subtitle: 'Things you\'ve bought in the marketplace.'),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),

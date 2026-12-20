@@ -132,6 +132,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           children: [
             AppPageHeader(
               title: widget.title,
+              subtitle: 'Hymn sheet music.',
               actions: [
                 if (_ready) ...[
                   IconButton(

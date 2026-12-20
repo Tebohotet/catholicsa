@@ -48,7 +48,7 @@ class _KnowYourStuffScreenState extends State<KnowYourStuffScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 2026-12-14: moved to the shared AppPageHeader.
-            const AppPageHeader(title: 'Know Your Stuff'),
+            const AppPageHeader(title: 'Know Your Stuff', subtitle: 'Short lessons and quizzes on the faith, at your own pace.'),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _future,

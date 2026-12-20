@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../services/firestore_service.dart';
 import '../models/church.dart';
 import '../theme/app_theme.dart';
@@ -8,7 +9,6 @@ import 'church_detail_screen.dart';
 import 'parish_detail_screen.dart';
 import 'diocese_detail_screen.dart';
 import 'province_detail_screen.dart';
-import 'search_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
@@ -31,9 +31,16 @@ IconData _buildingIcon(String type) {
 /// Not pinned/collapsing, just scrolls with the page like the prototype.
 class _StoneHeader extends StatelessWidget {
   final String title;
+  // 2026-12-20, project owner's own ask ("Use the same format as the one
+  // in Map, the font and the size, on every page" / "Page Name...
+  // description... every Page must have such"). Only passed at this
+  // hierarchy's own root ('South Africa') below - a drilled-into
+  // province/diocese already names itself in the title, the same reason
+  // Church/Parish detail pages don't get a generic subtitle either.
+  final String? subtitle;
   final List<String> breadcrumb;
   final Widget? trailing;
-  const _StoneHeader({required this.title, this.breadcrumb = const [], this.trailing});
+  const _StoneHeader({required this.title, this.subtitle, this.breadcrumb = const [], this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +79,16 @@ class _StoneHeader extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
+            // fontSize 22, not the old 26 - matching AppPageHeader (the
+            // shared header the rest of the app is converging on), same
+            // reasoning as hymns_screen.dart/readings_screen.dart's own
+            // matching change.
+            Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(subtitle!, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+              ),
           ],
         ),
       ),
@@ -256,6 +272,7 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
           children: [
             _StoneHeader(
               title: 'South Africa',
+              subtitle: 'Every province, diocese, and parish in one place.',
               // Same uniform-header icon set Readings/Hymns already have,
               // plus this page's own existing search icon and a real
               // embedded profile button - this tab root previously relied
@@ -270,7 +287,8 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                   IconButton(
                     key: _searchKey,
                     icon: const Icon(Icons.search, color: Colors.white),
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen())),
+                    // Real URL (2026-12-20, project owner's own ask).
+                    onPressed: () => context.push('/search'),
                   ),
                   QuickNavIcons(key: _quickNavKey),
                   const ProfileMenuButton(embedded: true),

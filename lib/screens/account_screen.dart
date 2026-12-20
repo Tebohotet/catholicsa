@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../services/engagement_service.dart';
@@ -11,18 +12,8 @@ import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../models/church.dart';
 import 'church_detail_screen.dart';
-import 'settings_screen.dart';
 import 'admin_panel_screen.dart';
-import 'super_admin_hub_screen.dart';
-import 'my_orders_screen.dart';
-import 'my_sales_screen.dart';
-import 'my_donations_screen.dart';
-import 'my_listings_screen.dart';
-import 'my_bible_bookmarks_screen.dart';
-import 'my_bible_notes_screen.dart';
-import 'hymns_screen.dart';
 import 'server_driven_page_screen.dart';
-import 'messaging/messages_inbox_screen.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
 
@@ -74,7 +65,19 @@ class AccountScreen extends ConsumerWidget {
                             onPressed: () => Navigator.pop(context),
                           ),
                         ),
-                      const Text('Account', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
+                      // fontSize 22 + a subtitle line, matching
+                      // AppPageHeader (2026-12-20, project owner's own
+                      // ask: same font/size, and a description, on every
+                      // page - the same pattern Map's own header already
+                      // showed as the example).
+                      const Text('Account', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          effectiveUser == null ? 'Sign in to save favourites and send messages.' : 'Your profile, messages, and settings.',
+                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -408,9 +411,15 @@ class _SignedInView extends ConsumerWidget {
                     const SizedBox(width: 10),
                     const Expanded(child: Text('You\'re a super admin.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                     TextButton(
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const SuperAdminHubScreen(),
-                      )),
+                      // Real URL + working back button (2026-12-20, project
+                      // owner's own ask: "every page must have a url...
+                      // the back button must work well") - was a plain
+                      // Navigator.push, which bypassed both the real
+                      // '/super-admin' route AND SuperAdminGate. The real
+                      // security boundary is firestore.rules either way
+                      // (see app.dart's own comment on SuperAdminGate), but
+                      // this is still the correct, uniform way in now.
+                      onPressed: () => context.push('/super-admin'),
                       child: const Text('Super Admin'),
                     ),
                   ],
@@ -427,7 +436,8 @@ class _SignedInView extends ConsumerWidget {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MessagesInboxScreen())),
+            // Real URL + working back, same reasoning as Super Admin above.
+            onPressed: () => context.push('/messages'),
             icon: const Icon(Icons.chat_bubble_outline, size: 16),
             label: const Text('Messages'),
           ),
@@ -436,7 +446,15 @@ class _SignedInView extends ConsumerWidget {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HymnsScreen())),
+            // Hymns is a bottom-nav tab root (StatefulShellRoute branch),
+            // not a plain pushed page - context.go (a lateral tab switch,
+            // same as QuickNavIcons/Readings' own "View Hymns" icon), not
+            // context.push, which would stack a second copy of the shell.
+            // This was the real cause of the "Hymns showing under the
+            // Readings URL with Readings still highlighted" bug - a plain
+            // Navigator.push here never touched go_router's own location
+            // at all.
+            onPressed: () => context.go('/hymns'),
             icon: const Icon(Icons.library_music_outlined, size: 16),
             label: const Text('Hymns'),
           ),
@@ -514,7 +532,7 @@ class _SignedInView extends ConsumerWidget {
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Settings'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            onTap: () => context.push('/settings'),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -570,10 +588,18 @@ class _MyActivityButtonsState extends State<_MyActivityButtons> {
     ]);
   }
 
-  Widget _button(BuildContext context, IconData icon, String label, Widget Function() pageBuilder) {
+  // Took a real route (String) instead of a Widget Function() - 2026-12-20,
+  // project owner's own ask ("every page must have a url... the back
+  // button must work well"). All 6 pages below already have their own
+  // real top-level route; this was the one place still reaching them with
+  // a plain Navigator.push (no URL, and a pushed-but-not-routed screen
+  // that AppPageHeader's own canPop check can still see fine for the back
+  // arrow - context.push keeps a real Navigator entry, same as
+  // Navigator.push did, just one go_router also knows about).
+  Widget _button(BuildContext context, IconData icon, String label, String route) {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
-      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => pageBuilder())),
+      onPressed: () => context.push(route),
       icon: Icon(icon, size: 16),
       label: Text(label),
     );
@@ -592,12 +618,12 @@ class _MyActivityButtonsState extends State<_MyActivityButtons> {
         }
         final has = snap.data ?? const [false, false, false, false, false, false];
         final entries = <MapEntry<bool, Widget>>[
-          MapEntry(has[0], _button(context, Icons.shopping_bag_outlined, 'My Orders', () => const MyOrdersScreen())),
-          MapEntry(has[1], _button(context, Icons.storefront_outlined, 'My Sales', () => const MySalesScreen())),
-          MapEntry(has[2], _button(context, Icons.sell_outlined, 'My Listings', () => const MyListingsScreen())),
-          MapEntry(has[3], _button(context, Icons.volunteer_activism_outlined, 'My Donations', () => const MyDonationsScreen())),
-          MapEntry(has[4], _button(context, Icons.bookmark_outline, 'My Bible Bookmarks', () => const MyBibleBookmarksScreen())),
-          MapEntry(has[5], _button(context, Icons.sticky_note_2_outlined, 'My Bible Notes', () => const MyBibleNotesScreen())),
+          MapEntry(has[0], _button(context, Icons.shopping_bag_outlined, 'My Orders', '/my-orders')),
+          MapEntry(has[1], _button(context, Icons.storefront_outlined, 'My Sales', '/my-sales')),
+          MapEntry(has[2], _button(context, Icons.sell_outlined, 'My Listings', '/my-listings')),
+          MapEntry(has[3], _button(context, Icons.volunteer_activism_outlined, 'My Donations', '/my-donations')),
+          MapEntry(has[4], _button(context, Icons.bookmark_outline, 'My Bible Bookmarks', '/my-bible-bookmarks')),
+          MapEntry(has[5], _button(context, Icons.sticky_note_2_outlined, 'My Bible Notes', '/my-bible-notes')),
         ];
         final visible = entries.where((e) => e.key).map((e) => e.value).toList();
         if (visible.isEmpty) return const SizedBox.shrink();

@@ -1198,4 +1198,44 @@ presence ask, still queued as its own package like you asked.
 **Not done yet, on purpose**: I haven't added the easy-win addresses yet, or started the messaging package,
 or the new admin level - you asked for the audit first specifically so we'd know the real scope before
 changing more, so I stopped there and I'm waiting on you for what's next. The "menu says Log out even when
+signed out" bug and centring every page's top menu are also still open, not looked at yet this round.
+
+---
+
+## 2026-12-20 - Your 5-item list, all done
+
+Bad news first, in case it matters to you: I did not go through literally every button in the whole app
+hunting for broken links - I fixed every one I could actually find broken (the ones in your screenshots,
+plus everything of the same kind once I went looking). Two big admin pages (the old Admin Panel and the old
+Super Admin Panel) were left with their old look on purpose, same as before - say the word if you want those
+folded in too. And one of your 5 asks had a judgement call baked into it that I want you to look at before I
+build anything else on top of it - more below.
+
+1. **Profile and Messages are gone from the menu when you're signed out.** Only "Sign in" shows now. Signed
+   in, it's back to all three like before.
+
+2 & 4. **Found and fixed the actual cause of your Hymns/Readings mix-up.** It wasn't the Readings page's own
+   "View Hymns" button - that one was already fine. It was your Account page's own "Hymns" shortcut button:
+   it was swapping the content without telling the app to update the web address or the highlighted tab,
+   which is exactly what your screenshot showed. Fixed that, and then went through the rest of the app
+   looking for the same kind of shortcut-button mistake. Found and fixed it on your Account page's Super
+   Admin, Messages, Settings, and all 6 "My ..." buttons (Orders, Sales, Listings, Donations, Bible
+   Bookmarks, Bible Notes); on the "Browse the Bible" buttons on Map and Readings (and while I was in there,
+   fixed a second little bug for free - tapping that button from Map's "verse of the day" card used to take
+   you to the Bible page but not actually jump to that day's verse); and on the search icon on Browse, Shop,
+   and a parish's own page, which now also remember what you searched for or which parish you searched from
+   in the address bar, not just plain "search" like before.
+
+3 & 5. **Every page now uses one matching look for its title and a short description underneath**, same
+   idea as Map's "Find a Church" / description pattern you pointed at. Here's the judgement call: Map's own
+   title was actually in a smaller, plainer font than the rest of the app already uses everywhere else - so
+   rather than shrink every other page down to match Map, I brought Map up to match everyone else instead.
+   The look and the pattern (name + short description) is the same either way, just worth you knowing it was
+   Map that changed, not the other 20+ other pages. Let me know if that's not what you had in mind. Every
+   page that was missing a description now has one, in plain language, same style throughout - Map, Browse,
+   Readings, Hymns, Account, and the 21 pages that already shared a common page-header style.
+
+All of this is sitting ready on your computer, not yet committed to git or pushed - same as always, you'll
+run your own git commands to put it on a branch and open a PR. I'll give you the commands one at a time
+again, not as one block, same reason as last time.
 you're signed out" bug and centring every page's top menu are also still open, not looked at yet this round.

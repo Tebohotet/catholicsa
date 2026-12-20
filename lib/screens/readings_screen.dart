@@ -17,7 +17,6 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/first_run_tips.dart';
 import '../utils/bible_citation_parser.dart';
 import '../utils/psalm_numbering.dart';
-import 'bible_screen.dart';
 import 'know_your_stuff_screen.dart';
 import 'super_admin_panel_screen.dart' show SaintsManagementSection;
 import '../widgets/super_admin_menu_widgets.dart';
@@ -259,7 +258,22 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   CenteredContent(
                     child: Row(
                       children: [
-                        const Expanded(child: Text('Readings', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Same font/size/subtitle-style fix as
+                              // hymns_screen.dart's matching change -
+                              // 2026-12-20, project owner's own ask.
+                              const Text('Readings', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text("Today's Mass readings and reflection.", style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+                              ),
+                            ],
+                          ),
+                        ),
                         Consumer(
                           builder: (context, ref, _) {
                             final isSuperAdminAsync = ref.watch(isRealSuperAdminProvider);
@@ -289,7 +303,13 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                         IconButton(
                           tooltip: 'Browse the Bible',
                           icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BibleScreen())),
+                          // Real URL (2026-12-20, project owner's own ask:
+                          // "every page must have a url"). Bible already
+                          // has its own back arrow and isn't a bottom-nav
+                          // tab, so push (keeps a real "back to Readings")
+                          // is right here, same as Messages/Settings/My X
+                          // from Account.
+                          onPressed: () => context.push('/bible'),
                         ),
                         // Embedded, not floating - this tab root already
                         // has its own icons right here in this Row
@@ -804,9 +824,13 @@ class _ReadingRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => BibleScreen(citation: effectiveCitation, label: label),
-            )),
+            // Real URL, same reasoning as "Browse the Bible" above -
+            // push (not go) since Bible has its own back arrow and this
+            // is a genuine drill-down from Readings, not a lateral tab
+            // switch.
+            onTap: () => context.push(
+              '/bible?citation=${Uri.encodeComponent(effectiveCitation)}&label=${Uri.encodeComponent(label)}',
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

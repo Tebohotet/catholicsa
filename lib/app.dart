@@ -228,7 +228,22 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
     GoRoute(path: '/know-your-stuff', builder: (context, state) => const KnowYourStuffScreen()),
     GoRoute(path: '/events', builder: (context, state) => const EventsScreen()),
-    GoRoute(path: '/search', builder: (context, state) => const SearchScreen()),
+    // 2026-12-20, project owner's own ask ("every page must have a url...
+    // clicking X should use the url") - this route used to ignore every
+    // one of SearchScreen's 3 real optional parameters (tab/parishId/
+    // parishName), which is why Browse/Parish/Shop's own search icons
+    // were all still plain Navigator.push instead of a real link. Reading
+    // them from query parameters here is what let those 3 call sites
+    // switch over - see browse_screen.dart/parish_detail_screen.dart/
+    // shop_screen.dart.
+    GoRoute(
+      path: '/search',
+      builder: (context, state) => SearchScreen(
+        initialTab: state.uri.queryParameters['tab'] ?? 'churches',
+        scopeParishId: state.uri.queryParameters['parishId'],
+        scopeParishName: state.uri.queryParameters['parishName'],
+      ),
+    ),
     GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
     GoRoute(path: '/my-bible-bookmarks', builder: (context, state) => const MyBibleBookmarksScreen()),
     GoRoute(path: '/my-bible-notes', builder: (context, state) => const MyBibleNotesScreen()),

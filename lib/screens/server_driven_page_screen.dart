@@ -32,7 +32,12 @@ class ServerDrivenPageScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppPageHeader(title: page['title'] ?? ''),
+                // subtitle reads an optional 'subtitle' field on the page
+                // doc itself - no admin UI sets it yet, so this is a quiet
+                // hook for later rather than a guessed description (this
+                // page's real content varies per custom page, so there's
+                // no one fixed line that would be honest here).
+                AppPageHeader(title: page['title'] ?? '', subtitle: page['subtitle'] as String?),
                 Expanded(
                   child: blocks.isEmpty
                       ? const Center(child: Text('This page has no content yet.', style: TextStyle(color: Colors.black45)))

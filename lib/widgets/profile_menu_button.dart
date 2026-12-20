@@ -96,18 +96,23 @@ class ProfileMenuButton extends StatelessWidget {
   // (AuthService().signOut() on no one just does nothing useful), but
   // showing it at all is confusing and wrong. Fixed: the menu now reads
   // the real sign-in state each time it opens and swaps that one item for
-  // "Sign in" when there's no current user - "My Profile" and "Messages"
-  // stay as they were (My Profile already shows its own sign-in form when
-  // signed out, confirmed above; Messages wasn't reported broken and
-  // wasn't touched here).
-  static List<PopupMenuEntry<String>> _items(bool signedIn) => [
-    const PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
-    const PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
-    if (signedIn)
-      const PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero))
-    else
-      const PopupMenuItem(value: 'signin', child: ListTile(leading: Icon(Icons.login, color: AppColors.brass), title: Text('Sign in', style: TextStyle(color: AppColors.brass)), contentPadding: EdgeInsets.zero)),
-  ];
+  // "Sign in" when there's no current user.
+  //
+  // 2026-12-20, project owner's own ask ("remove my profile and Messages
+  // when the app is not signed in... there is no one to message, the user
+  // need to sign in first") - went further: signed out, "My Profile" and
+  // "Messages" are gone entirely, not just left pointing at a sign-in
+  // form. Only "Sign in" shows. Signed in, nothing changes - all three
+  // show as before.
+  static List<PopupMenuEntry<String>> _items(bool signedIn) => signedIn
+      ? const [
+          PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
+          PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
+          PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero)),
+        ]
+      : const [
+          PopupMenuItem(value: 'signin', child: ListTile(leading: Icon(Icons.login, color: AppColors.brass), title: Text('Sign in', style: TextStyle(color: AppColors.brass)), contentPadding: EdgeInsets.zero)),
+        ];
 
   @override
   Widget build(BuildContext context) {

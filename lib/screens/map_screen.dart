@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:efunda_maps/efunda_maps.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -8,7 +9,6 @@ import '../services/firestore_service.dart';
 import '../models/church.dart';
 import 'church_detail_screen.dart';
 import 'church_detail/map_popup.dart';
-import 'bible_screen.dart';
 import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
@@ -558,10 +558,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                  // Font/size matched to AppPageHeader (2026-12-20,
+                  // project owner's own ask: "Use the same format as the
+                  // one in Map, the font and the size, on every page") -
+                  // Map was actually the one page NOT matching that shared
+                  // style (plain sans-serif 17px here vs. appSerif 22px
+                  // everywhere else), so this brings Map in line with the
+                  // standard rather than the other way around; the title+
+                  // description PATTERN itself (this is what the project
+                  // owner pointed at as the example to copy) is unchanged.
+                  const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
                   const SizedBox(height: 2),
-                  const Text('Real coordinates, live distance from wherever you are.',
-                      style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  Text('Real coordinates, live distance from wherever you are.',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -1097,7 +1106,15 @@ class _DailyVerseCard extends StatelessWidget {
         if (verse == null || verse.isEmpty) return const SizedBox.shrink();
         final citation = snap.data?.readingsByLanguage['en']?.verseForTheDayCitation;
         return InkWell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BibleScreen())),
+          // Real URL (2026-12-20, project owner's own ask: "every page
+          // must have a url"). Bonus, found while fixing this: `citation`
+          // (computed just above, already shown in the text below) was
+          // never actually passed anywhere - tapping this always opened
+          // Bible's default view, not the actual verse for the day shown
+          // on screen. Fixed as part of the same change, free.
+          onTap: () => context.push(citation != null && citation.isNotEmpty
+              ? '/bible?citation=${Uri.encodeComponent(citation)}'
+              : '/bible'),
           child: Container(
             width: double.infinity,
             color: AppColors.paperDark,

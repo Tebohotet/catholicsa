@@ -161,7 +161,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'My Listings'),
+            const AppPageHeader(title: 'My Listings', subtitle: 'Items you\'re selling in the marketplace.'),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),

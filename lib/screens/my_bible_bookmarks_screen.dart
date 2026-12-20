@@ -33,7 +33,7 @@ class _MyBibleBookmarksScreenState extends State<MyBibleBookmarksScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'My Bible Bookmarks'),
+            const AppPageHeader(title: 'My Bible Bookmarks', subtitle: 'Verses you\'ve saved for later.'),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _future,
