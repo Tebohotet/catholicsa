@@ -29,7 +29,7 @@ class EventsScreen extends StatelessWidget {
             // previously had neither a back button nor a way to reach the
             // profile menu at all, a real gap this fixes rather than just
             // a style change.
-            const AppPageHeader(title: 'Events'),
+            const AppPageHeader(title: 'Events', subtitle: 'Upcoming parish and diocese events, nearest first.'),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),

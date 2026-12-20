@@ -31,7 +31,7 @@ class SuperAdminSystemScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'System'),
+            const AppPageHeader(title: 'System', subtitle: 'App-wide settings and system tools.'),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),

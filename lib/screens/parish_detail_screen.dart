@@ -13,7 +13,6 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import 'church_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
-import 'search_screen.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
 
 /// One level up from ChurchDetailScreen - same shape (header, quick actions,
@@ -138,9 +137,12 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   icon: const Icon(Icons.search, color: Colors.white, size: 20),
-                                  onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (_) => SearchScreen(scopeParishId: widget.parishId, scopeParishName: parish.name),
-                                  )),
+                                  // Real URL (2026-12-20) - app.dart's
+                                  // '/search' route now reads these same
+                                  // parishId/parishName query parameters.
+                                  onPressed: () => context.push(
+                                    '/search?parishId=${Uri.encodeComponent(widget.parishId)}&parishName=${Uri.encodeComponent(parish.name)}',
+                                  ),
                                 ),
                                 // bibleShowsOwnBottomNav follows the same flag as
                                 // this screen's own bottomNavigationBar above, not

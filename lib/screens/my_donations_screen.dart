@@ -62,7 +62,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'My Donations'),
+            const AppPageHeader(title: 'My Donations', subtitle: 'Donations you\'ve made through the app.'),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),

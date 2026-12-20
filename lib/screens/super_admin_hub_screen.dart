@@ -32,7 +32,7 @@ class SuperAdminHubScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Super Admin'),
+            const AppPageHeader(title: 'Super Admin', subtitle: 'Tools for managing the whole app.'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

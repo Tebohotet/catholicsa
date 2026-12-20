@@ -200,7 +200,28 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
               child: CenteredContent(
                   child: Row(
                     children: [
-                      const Expanded(child: Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white))),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // fontSize 22, matching AppPageHeader (the
+                            // shared header widget) - was 26, inconsistent
+                            // with the 21 screens already using that
+                            // widget. Subtitle line is new too - 2026-12-20,
+                            // project owner's own ask: "Page Name... for Map,
+                            // Find a Church, description... every page must
+                            // have such." - same subtitle style AppPageHeader
+                            // itself uses, for a true pixel match, not just a
+                            // similar-looking white.
+                            const Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text('Lyrics, sheet music, and audio for every hymn.', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (isAdmin)
                         IconButton(
                           tooltip: _editMode ? 'Exit edit mode' : 'Edit hymns',

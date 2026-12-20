@@ -15,7 +15,7 @@ class SuperAdminDesignerScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Designer'),
+            const AppPageHeader(title: 'Designer', subtitle: 'Branding, colours, and app-wide design tokens.'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

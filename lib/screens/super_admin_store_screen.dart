@@ -16,7 +16,7 @@ class SuperAdminStoreScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Store'),
+            const AppPageHeader(title: 'Store', subtitle: 'National marketplace fee and settings.'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

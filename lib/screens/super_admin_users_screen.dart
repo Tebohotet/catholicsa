@@ -67,7 +67,7 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Users'),
+            const AppPageHeader(title: 'Users', subtitle: 'Every signed-up user and their roles.'),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),

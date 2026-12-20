@@ -34,7 +34,7 @@ class MessagesInboxScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AppPageHeader(title: 'Messages', showProfileMenu: false),
+              const AppPageHeader(title: 'Messages', subtitle: 'Sign in to see your conversations.', showProfileMenu: false),
               Expanded(
                 child: Center(
                   child: Padding(
@@ -87,7 +87,7 @@ class MessagesInboxScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Messages'),
+            const AppPageHeader(title: 'Messages', subtitle: 'Your conversations with other members.'),
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
                 stream: FirestoreService().streamMyConversations(),

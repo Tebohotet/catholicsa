@@ -23,7 +23,7 @@ class SuperAdminDirectoryScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Directory'),
+            const AppPageHeader(title: 'Directory', subtitle: 'Countries, provinces, and the audit log.'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

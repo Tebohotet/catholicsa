@@ -15,7 +15,7 @@ class SuperAdminDevelopmentScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Development'),
+            const AppPageHeader(title: 'Development', subtitle: 'Developer-only tools and flags.'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
-import 'search_screen.dart';
 
 /// Browses the marketplace across every parish, not just one church's
 /// page. Reuses getNationalProducts() and ProductsSummarySection - the
@@ -44,13 +44,14 @@ class _ShopScreenState extends State<ShopScreen> {
             // a style change. The search icon moves into `actions`.
             AppPageHeader(
               title: 'Shop',
+              subtitle: 'Browse items for sale across every parish.',
               actions: [
                 IconButton(
                   icon: const Icon(Icons.search, color: Colors.white),
                   tooltip: 'Search the marketplace',
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const SearchScreen(initialTab: 'products'),
-                  )),
+                  // Real URL (2026-12-20) - app.dart's '/search' route now
+                  // reads this same 'tab' query parameter.
+                  onPressed: () => context.push('/search?tab=products'),
                 ),
               ],
             ),

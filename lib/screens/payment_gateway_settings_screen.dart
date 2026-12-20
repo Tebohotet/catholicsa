@@ -156,7 +156,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppPageHeader(title: 'Payment Settings'),
+            const AppPageHeader(title: 'Payment Settings', subtitle: 'How this parish gets paid for marketplace sales.'),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
