@@ -1581,3 +1581,52 @@ liturgical day title banner; the "manage this X" admin controls up the
 hierarchy; description subtitles for Province/Diocese/Parish; migrating
 Church/Parish/Diocese/Province/Readings onto the real shared
 AppPageHeader widget; and the Admin Panel access gate flagged last round.
+
+
+## 2026-12-20 (same day, round 11) - What to test next
+
+One quick fix from your screenshot: the small heart/share/QR/edit icons
+on a church page used to hug the left edge of their own area on a wide
+monitor (fine on a phone, obviously wrong on a PC) - they're centered now.
+
+The bigger finding this round: "the menu is not stuck on top" is real -
+on Church, Parish, Diocese, Province, and Readings specifically, the top
+bar (back/search/profile) scrolls away with the rest of the page because
+those 5 pages still build their own one-off header instead of using the
+shared header every other page already uses (25+ pages, including Shop,
+Map, and the Super Admin screens) - which DOES stay in place correctly.
+Making all 5 use the real shared header is exactly the "Our Template"
+work already being tracked as its own round (so it gets done carefully,
+not rushed) - not done in this round, but now clearly understood and
+written down (Page Management's new "Menu fixed on top" check below
+shows it plainly for each page).
+
+Also done this round, from your Page Management asks:
+- Added "Description" and "Menu fixed on top" as two more things tracked
+  per page, alongside nav/centering and access roles - same honest "not
+  yet checked" default as those two.
+- Added tick-boxes to each page so you can select a few and tap "Copy
+  Selected" to copy a plain worklist to paste back to me.
+- Added a button (top right, grid icon) to copy every page's full audit
+  as CSV - paste it into a blank Excel or Google Sheets cell and it
+  splits into columns on its own, no file to download or email.
+
+Please test:
+- Open St Peter the Fisherman (or any church) on a wide window - the
+  small icon row under the contact buttons should now sit centered,
+  not pushed to the left.
+- Open Page Management, tick 2-3 pages, tap "Copy Selected", and paste
+  somewhere to check it reads sensibly.
+- Tap the grid icon (top right of Page Management) and paste into Excel
+  or Google Sheets - it should land as a proper grid with one column per
+  field.
+
+Still not done (same list as before, "menu fixed on top" now folded into
+the existing shared-header migration item): Copy Selected on the Logs
+screen; the Basics audit extended to the ~25 pages not yet checked; the
+remaining unguarded image loads; the liturgical day title banner; the
+"manage this X" admin controls up the hierarchy; description subtitles
+for Province/Diocese/Parish; the Admin Panel access gate; and migrating
+Church/Parish/Diocese/Province/Readings onto the real shared header
+(now doing double duty - fixes both the look AND the sticky-top-bar ask
+at once, once it's done).

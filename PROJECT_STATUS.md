@@ -1830,3 +1830,76 @@ unchanged in the project owner's screenshot, that's very likely their
 own browser serving a cached copy (the exact same thing happened with
 the Church page earlier this session, also resolved by a hard reload),
 not a failed deploy.
+
+
+## 2026-12-20 (same day, round 11) - Center Church's icon row; confirm "menu not stuck on top" is a real, scoped gap; Description/Menu-fixed checks + select/copy/export in Page Management
+
+**Church icon row centering** (project owner's own correction, after a
+clarifying question: "Look at where the icons are at... it went to the
+left a lot on a pc with a big screen"): `church_detail_screen.dart`'s
+heart/share/QR/notices/songbook/prayers/courses/edit `Row` had no
+`mainAxisAlignment` set, so it defaulted to `MainAxisAlignment.start` -
+on a screen much wider than the 960px cap, a Row of small fixed-width
+icon buttons left a big, very visible empty gap on the right of that
+960px box, unlike the `Wrap` of bigger labelled buttons just above it
+(which fills more of that same width, so the same default alignment
+isn't as obviously lopsided there). Fixed with
+`mainAxisAlignment: MainAxisAlignment.center`.
+
+**"The menu is not stuck on top"** - confirmed via a clarifying question
+this means the back/search/profile bar at the top should stay pinned
+while scrolling, on every page. Investigated rather than guessing:
+`shop_screen.dart` (and the other ~25 screens already using the shared
+`AppPageHeader` widget) structure their `Scaffold.body` as `Column[
+AppPageHeader(...), ...Expanded(scrollable body)... ]` - the header is a
+sibling of the scrolling area, not inside it, so it never scrolls away.
+Church/Parish/Diocese/Province/Readings instead wrap EVERYTHING,
+header included, in one `SingleChildScrollView`, which is why their
+header scrolls away. This is exactly the same "Our Template" migration
+already tracked under task #52/#69 (and explicitly scoped as its own
+careful round rather than a sweeping one-shot change, per that task's
+own earlier note) - doing that migration will fix the sticky-header gap
+and the remaining "not using the shared design" complaint at the same
+time, since they're the same root cause. Not attempted this round;
+instead, documented plainly (`page_registry.dart`'s new `menuFixed`
+field, filled in for these 5 pages - see below) so the gap is visible
+and tracked rather than re-discovered later.
+
+**Page Management: Description + Menu fixed on top checks**
+(project owner's own ask: "Description and URL please, Menu fixed on
+top on every page, please add that to be check on page Management"):
+added `hasDescription` and `menuFixed` fields to `PageRegistryEntry`
+(`lib/diagnostics/page_registry.dart`), same honest "null = not yet
+checked" convention as `navBasics`/`accessRoles` - filled in only for
+the 8 pages actually confirmed this session (Map, Browse, Readings,
+Hymns, Church/Parish/Diocese/Province detail), everything else left
+honestly unaudited. URL itself didn't need a new field - `route`/
+`noRouteReason` already covered it - so `page_management_screen.dart`'s
+Basics box just surfaces that existing data as its own row now
+("Real URL: Yes - /path" or flagged "No real URL yet - <reason>"),
+alongside two new rows for the two new fields. The top banner's summary
+line now counts coverage for all four basics, not just two.
+
+**Page Management: select + copy, export as CSV** (project owner's own
+asks: "please add that filter select thing, so that I can copy and
+paste pages to fix" and "something I can export so that I can share
+with you, in an excel grid thing"): added a `Checkbox` to each page
+tile and a `Set<String> _selected` tracked by page name; a "Copy
+Selected" bar appears once at least one is ticked, copying a plain-text
+worklist (name/URL/source/all four Basics fields) for the ticked pages
+to the clipboard - same `Clipboard.setData` approach `logs_section.dart`
+already uses for its own "I can not copy and paste" fix, reused rather
+than reinvented. A new grid icon in the app bar copies ALL pages as
+CSV (`pagesToCsv`, one row per page, properly quoted/escaped) to the
+clipboard, with a snackbar explaining to paste it into a blank Excel or
+Google Sheets cell.
+
+Deliberately did NOT build a real file download for the "excel grid"
+ask - confirmed via `hymns_admin_section.dart`'s own existing
+`kIsWeb`/`defaultTargetPlatform` check that this app also ships a
+Windows desktop build alongside the web one, so a web-only
+`dart:html`-based download would have been a silent compile break on
+that build. Clipboard-based CSV works identically on both, and pasting
+CSV text into Excel/Sheets already produces a proper grid with zero
+extra tooling - simpler and safer than adding a spreadsheet-writing
+package for what's fundamentally a copy/paste request.

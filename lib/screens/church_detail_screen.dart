@@ -458,7 +458,19 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             ),
                           ],
                           const SizedBox(height: 4),
+                          // Round 10, project owner's own ask: "it went to
+                          // the left a lot on a pc with a big screen" - a
+                          // plain Row with no mainAxisAlignment stretches
+                          // to fill this whole 960px-capped area, but its
+                          // own children (small icon buttons) still start
+                          // from its left edge by default, leaving a big
+                          // empty gap on the right that's barely visible
+                          // on a phone but very obvious on a wide monitor.
+                          // The Wrap of bigger, labelled buttons just above
+                          // doesn't show the same problem as clearly since
+                          // its buttons fill more of that same width.
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               FavouriteButton(churchId: church.id, parishId: parishId),
                               // The '#' here is not decorative - this app has no
