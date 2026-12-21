@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:efunda_maps/efunda_maps.dart';
+import 'package:efunda_chat/efunda_chat.dart';
 import 'firebase_options.dart';
 import 'services/log_service.dart';
+import 'services/public_profile_service.dart' show startPublicProfileSync;
 import 'app.dart';
 
 Future<void> main() async {
@@ -27,6 +29,17 @@ Future<void> main() async {
     // Build with --dart-define=GEOAPIFY_KEY=... ; without it the free OpenStreetMap services are used (development only).
     GeoMaps.configure(apiKey: const String.fromEnvironment('GEOAPIFY_KEY'), userAgent: 'co.za.catholicsa');
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    // Shared chat (efunda_chat). Must match functions/chat.js: region, root, location rule, consent version.
+    EfundaChat.init(const ChatConfig(
+      app: 'catholicsa',
+      location: LocationRule.optional,
+      features: ChatFeatures(photos: true, voice: true),
+    ));
+    // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
+    // open plays the alert sound and shows a banner with "Open".
+    ChatAlerts.start(messenger: rootScaffoldMessengerKey, open: (id) => appRouter.push('/chat/$id'));
+    // Keeps the signed-in person's public card (publicProfiles/{uid}: name, photo) current.
+    startPublicProfileSync();
 
     // Web has offline persistence OFF by default (mobile already has it ON
     // by default, so this is a no-op there but harmless to set explicitly).

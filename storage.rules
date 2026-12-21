@@ -60,5 +60,23 @@ service firebase.storage {
       allow read: if true;
       allow write: if request.auth != null;
     }
+
+    // efunda_chat:begin  (copied from efunda_chat_functions/rules)
+    // Chat photos and voice notes: chats/{conversationId}/{messageId}/{file}. Members upload their own
+    // file; the chatSend function removes camera, GPS and location details and marks it scan: clean.
+    // Others can only download clean files; the uploader can see their own while it is being checked.
+    match /chats/{conversationId}/{messageId}/{fileName} {
+      allow read: if request.auth != null &&
+        request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(conversationId)).data.members &&
+        (resource.metadata.scan == 'clean' || resource.metadata.uploader == request.auth.uid);
+      allow create: if request.auth != null &&
+        request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(conversationId)).data.members &&
+        ((request.resource.contentType.matches('image/(jpeg|png)') && request.resource.size < 10 * 1024 * 1024) ||
+         (request.resource.contentType.matches('audio/(mp4|webm|ogg)') && request.resource.size < 6 * 1024 * 1024)) &&
+        request.resource.metadata.uploader == request.auth.uid &&
+        !('scan' in request.resource.metadata);
+      allow update, delete: if false;
+    }
+    // efunda_chat:end
   }
 }

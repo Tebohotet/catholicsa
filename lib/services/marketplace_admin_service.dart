@@ -121,6 +121,9 @@ extension MarketplaceAdminService on FirestoreService {
   /// or several at once without a rigid, all-fields-required shape.
   Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {
     await _db.collection('users').doc(uid).set(data, SetOptions(merge: true));
+    if (data.containsKey('displayName') || data.containsKey('photoUrl')) {
+      await syncPublicProfile(uid); // keep their public card (name shown to others) in step
+    }
   }
 
   Future<Map<String, dynamic>?> findUserByEmail(String email) async {

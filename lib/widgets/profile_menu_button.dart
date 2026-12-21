@@ -1,3 +1,4 @@
+import 'package:efunda_chat/efunda_chat.dart' show ChatUnreadBadge;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
@@ -85,6 +86,9 @@ class ProfileMenuButton extends StatelessWidget {
       case 'messages':
         context.push('/messages');
         break;
+      case 'chat':
+        context.push('/chat');
+        break;
       case 'logout':
         _signOut(context);
         break;
@@ -118,10 +122,13 @@ class ProfileMenuButton extends StatelessWidget {
   // just as broken as not having the page at all. Shown regardless of
   // sign-in state (unlike Profile/Messages) - it's informational, not
   // account-specific, same as Settings/Privacy Policy would be.
+  // 'Chat' (2026-12-21): the new shared chat (efunda_chat), beside the old Messages until it is tested,
+  // with the unread count on its icon.
   static List<PopupMenuEntry<String>> _items(bool signedIn) => signedIn
       ? const [
           PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
+          PopupMenuItem(value: 'chat', child: ListTile(leading: ChatUnreadBadge(child: Icon(Icons.forum_outlined)), title: Text('Chat'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About Us'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero)),
         ]
@@ -136,7 +143,7 @@ class ProfileMenuButton extends StatelessWidget {
     if (embedded) {
       return PopupMenuButton<String>(
         tooltip: 'Account menu',
-        icon: const Icon(Icons.person, color: Colors.white),
+        icon: const ChatUnreadBadge(child: Icon(Icons.person, color: Colors.white)),
         onSelected: (v) => _onSelected(context, v),
         itemBuilder: (_) => _items(signedIn),
       );
@@ -147,7 +154,7 @@ class ProfileMenuButton extends StatelessWidget {
       elevation: 3,
       child: PopupMenuButton<String>(
         tooltip: 'Account menu',
-        icon: const Icon(Icons.person, color: AppColors.stone),
+        icon: const ChatUnreadBadge(child: Icon(Icons.person, color: AppColors.stone)),
         onSelected: (v) => _onSelected(context, v),
         itemBuilder: (_) => _items(signedIn),
       ),

@@ -826,8 +826,9 @@ extension CommunitySearchService on FirestoreService {
   /// private favouriteChurches subcollection above is what the app itself
   /// always uses (the heart icon, notices) and stays owner-only in
   /// firestore.rules either way; this public field is a separate, opt-in
-  /// mirror a profile page can safely read without any rules change, since
-  /// `users/{uid}` is already publicly readable.
+  /// mirror. 2026-12-21: users/{uid} is no longer publicly readable (it exposed
+  /// emails); profile pages now read this mirror through publicProfiles/{uid}
+  /// (see public_profile_service.dart), kept in step by syncPublicProfile.
   Future<void> _syncPublicFavouriteIfOptedIn({
     required String uid,
     required String parishId,
@@ -851,6 +852,7 @@ extension CommunitySearchService on FirestoreService {
       current.add({'parishId': parishId, 'churchId': churchId, 'churchName': churchName});
     }
     await userRef.set({'publicFavouriteChurches': current}, SetOptions(merge: true));
+    await syncPublicProfile(uid); // others see favourites through publicProfiles, not users/{uid}
   }
 
   /// The privacy switch itself, flipped from the Account screen. Turning
@@ -865,6 +867,7 @@ extension CommunitySearchService on FirestoreService {
     final userRef = _db.collection('users').doc(uid);
     if (!value) {
       await userRef.set({'favouritesPublic': false, 'publicFavouriteChurches': []}, SetOptions(merge: true));
+      await syncPublicProfile(uid);
       return;
     }
     final churches = await getFavouriteChurches();
@@ -872,6 +875,7 @@ extension CommunitySearchService on FirestoreService {
       'favouritesPublic': true,
       'publicFavouriteChurches': churches.map((c) => {'parishId': c.parishId, 'churchId': c.id, 'churchName': c.name}).toList(),
     }, SetOptions(merge: true));
+    await syncPublicProfile(uid);
   }
 
   Future<bool> getFavouritesPublic() async {

@@ -2212,3 +2212,10 @@ exports.payfastNotify = functions.https.onRequest(async (req, res) => {
     res.status(200).send("OK");
   }
 });
+
+// ---------- efunda_chat: the shared in-app chat ----------
+// Sending, the location vault, photo checks and push come from the shared package
+// (github.com/TebohoTet/efunda_chat_functions). CatholicSA's own rules - who may talk to whom,
+// who may create groups - are in chat.js. Adds: chatStart, chatSend, chatCreateGroup, chatManageMembers.
+const { chatFunctions } = require("efunda_chat_functions");
+Object.assign(exports, chatFunctions(require("./chat")));

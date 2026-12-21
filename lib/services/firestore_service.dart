@@ -27,6 +27,7 @@ export 'marketplace_payment_service.dart';
 export 'know_your_stuff_service.dart';
 export 'shared_content_service.dart';
 export 'mass_schedule_service.dart';
+export 'public_profile_service.dart';
 
 /// "Where to look" for search - national is the original full scan,
 /// everything else resolves to a real scoped query rather than filtering

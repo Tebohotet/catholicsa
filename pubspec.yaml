@@ -58,6 +58,13 @@ dependencies:
     git:
       url: https://github.com/TebohoTet/efunda_maps.git
       ref: main
+  # Shared secure chat for all eFundaSA apps (text, photos; voice and video later). Same as
+  # efunda_maps: its own public GitHub repo, no keys inside. After changing it: push, then
+  # `flutter pub upgrade efunda_chat`.
+  efunda_chat:
+    git:
+      url: https://github.com/TebohoTet/efunda_chat.git
+      ref: main
 
   # UI
   cupertino_icons: ^1.0.8

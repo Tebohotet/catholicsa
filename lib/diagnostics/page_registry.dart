@@ -226,14 +226,12 @@ const _superAdminAccess = 'Super Admin or Developer only - enforced by SuperAdmi
 // rather than guessed at.
 final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart'),
-  const PageRegistryEntry(
-    name: 'Onboarding',
-    sourceFile: 'screens/onboarding_screen.dart',
-    noRouteReason: "Dead code, not just unrouted: app.dart removed the onboarding carousel on "
-        "2026-11-28 in favor of small first-run tips on each tab, and nothing has pushed this "
-        "screen since. Confirmed by reading app.dart's own routes - this file isn't reached from "
-        "anywhere. Safe to delete once that's double-checked; not done here.",
-  ),
+  // 'Onboarding' removed from this list 2026-12-21 - this entry's own
+  // noRouteReason had already confirmed it as dead code (nothing in
+  // app.dart reached it since the carousel was removed 2026-11-28); the
+  // file itself (screens/onboarding_screen.dart) has now been deleted
+  // along with this entry, rather than leaving confirmed-dead code and
+  // its own tracking row sitting around indefinitely.
   const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics,
       navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
   const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics,
@@ -281,26 +279,24 @@ final List<PageRegistryEntry> appPages = [
       hasDescription: 'No - just the parish name, no one-line explanation of what this page is (task #79).',
       menuFixed: 'No - same reason as Church detail above (one shared SingleChildScrollView), not fixed yet.'),
   const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
-      accessRoles: '** FLAGGED 2026-12-20 ** - confirmed by reading this screen: reached directly by this '
-          "URL, it has NO access check of its own - it fetches the signed-in account's role for this "
-          'parish (_role, via AuthService().getAdminProfile) but only ever uses that to toggle a couple of '
-          'specific buttons (priest-only finance/approve controls); it never blocks the page, the church '
-          'list, or most editing controls from rendering for an account with no real role here at all - '
-          "the same gap Super Admin's own routes had before SuperAdminGate (widgets/super_admin_gate.dart) "
-          'was added 2026-12-14 specifically to close it there. Firestore rules likely still reject the '
-          "actual writes server-side (not re-confirmed this round), but the page itself doesn't check "
-          'before rendering. Tracked as its own task, not fixed in this round.'),
+      accessRoles: '** FIXED 2026-12-21 ** (flagged 2026-12-20) - reached directly by this URL, this '
+          "screen used to have NO access check of its own: it fetched the signed-in account's role for "
+          'this parish (_role, via AuthService().getAdminProfile) but only ever used that to toggle a '
+          'couple of specific buttons (priest-only finance/approve controls); it never blocked the page, '
+          'the church list, or most editing controls from rendering for an account with no real role here '
+          "at all - the same gap Super Admin's own routes had before SuperAdminGate (widgets/"
+          'super_admin_gate.dart) was added 2026-12-14 to close it there. Now gated the same way: '
+          'AuthService().canManageParish(parishId) (a registered admin for this parish, of any role, or a '
+          'Super Admin/Developer) must return true before the real panel renders at all - everyone else '
+          'sees "Admin access needed," same pattern as SuperAdminGate, including its reactive '
+          'authStateChanges-based check so a genuine admin landing here mid-auth-restore isn\'t '
+          'incorrectly locked out either (see that same fix on Super Admin\'s own gate, same round). '
+          'Firestore rules remain the real security boundary underneath regardless.'),
   const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
   const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics,
       navBasics: 'Uses the shared AppPageHeader widget.'),
   const PageRegistryEntry(name: 'Messages inbox', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
-  const PageRegistryEntry(
-    name: 'Chat thread',
-    sourceFile: 'screens/messaging/chat_screen.dart',
-    noRouteReason: 'Needs otherUid + otherName. otherUid is a plain id - could get a route like '
-        "/messages/:otherUid (otherName as a query parameter, the same pattern Admin Panel's own "
-        'link already uses for churchId). A real, fixable gap, not yet done.',
-  ),
+  const PageRegistryEntry(name: 'Chat thread', route: '/messages/:otherUid', sourceFile: 'screens/messaging/chat_screen.dart'),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
       accessRoles: 'Public - no sign-in needed.',
@@ -319,20 +315,8 @@ final List<PageRegistryEntry> appPages = [
         "screen so it fetches the association by id itself, the way Church detail's screen does, "
         'before it could get a real route.',
   ),
-  const PageRegistryEntry(
-    name: 'Course list',
-    sourceFile: 'screens/course_list_screen.dart',
-    noRouteReason: 'Needs parishId + churchId + churchName. The two ids are routable; churchName '
-        'would need to become a query parameter or be looked up inside the screen instead of '
-        'passed in - same shape as Association/Product detail above, not yet done.',
-  ),
-  const PageRegistryEntry(
-    name: 'Course detail',
-    sourceFile: 'screens/course_detail_screen.dart',
-    noRouteReason: 'Needs parishId + churchId + courseId - three plain ids, all fetchable from a '
-        'URL path, the same proven shape already used for Church/Parish/Province/Diocese detail. '
-        'A real, fixable gap, not yet done.',
-  ),
+  const PageRegistryEntry(name: 'Course list', route: '/courses/:parishId/:churchId', sourceFile: 'screens/course_list_screen.dart'),
+  const PageRegistryEntry(name: 'Course detail', route: '/course/:parishId/:churchId/:courseId', sourceFile: 'screens/course_detail_screen.dart'),
   const PageRegistryEntry(
     name: 'Lesson editor',
     sourceFile: 'screens/lesson_editor_screen.dart',
@@ -352,18 +336,8 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'Events', route: '/events', sourceFile: 'screens/events_screen.dart', diagnostics: eventsDiagnostics),
   const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart'),
   const PageRegistryEntry(name: 'Settings', route: '/settings', sourceFile: 'screens/settings_screen.dart'),
-  const PageRegistryEntry(
-    name: 'Priest profile',
-    sourceFile: 'screens/priest_profile_screen.dart',
-    noRouteReason: 'Needs parishId + priestId - two plain ids, the same safe shape as Church '
-        'detail. A real, fixable gap, not yet done.',
-  ),
-  const PageRegistryEntry(
-    name: 'User profile (public)',
-    sourceFile: 'screens/user_profile_screen.dart',
-    noRouteReason: 'Needs only uid - one plain id, the simplest of all the fixable gaps on this '
-        'page. Same safe shape as Church detail. Not yet done.',
-  ),
+  const PageRegistryEntry(name: 'Priest profile', route: '/priest/:parishId/:priestId', sourceFile: 'screens/priest_profile_screen.dart'),
+  const PageRegistryEntry(name: 'User profile (public)', route: '/user/:uid', sourceFile: 'screens/user_profile_screen.dart'),
   const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics),
   const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics),
   const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics),
@@ -388,12 +362,7 @@ final List<PageRegistryEntry> appPages = [
         'this one specifically; not a bug today.',
   ),
   const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart'),
-  const PageRegistryEntry(
-    name: 'Server-driven page',
-    sourceFile: 'screens/server_driven_page_screen.dart',
-    noRouteReason: 'Needs only pageId - one plain id, the simplest possible case. No particular '
-        "reason it hasn't got a route yet - genuinely just missed so far.",
-  ),
+  const PageRegistryEntry(name: 'Server-driven page', route: '/page/:pageId', sourceFile: 'screens/server_driven_page_screen.dart'),
   const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart',
       navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart',
@@ -412,15 +381,6 @@ final List<PageRegistryEntry> appPages = [
       navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart',
       accessRoles: _superAdminAccess),
-  const PageRegistryEntry(
-    name: 'Page Management (this screen)',
-    sourceFile: 'screens/page_management_screen.dart',
-    noRouteReason: "Needs no id at all - genuinely just missed. The irony: the one screen that "
-        "tracks every other page's URL doesn't have its own.",
-  ),
-  const PageRegistryEntry(
-    name: 'Diagnostics (Our Item Page)',
-    sourceFile: 'screens/our_item_page.dart',
-    noRouteReason: 'Needs no id at all - same as Page Management above, just missed.',
-  ),
+  const PageRegistryEntry(name: 'Page Management (this screen)', route: '/page-management', sourceFile: 'screens/page_management_screen.dart'),
+  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', route: '/diagnostics', sourceFile: 'screens/our_item_page.dart'),
 ];
