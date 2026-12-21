@@ -70,6 +70,32 @@ describe('location vault (chatEvidence) is closed to everyone', () => {
       await assertFails(setDoc(doc(db, 'chatLimits/alice'), { minuteCount: 0 }));
     }
   });
+  test('legal roles, legal requests and holds are closed to everyone (phase 3b)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'chatLegalRoles/alice'), { role: 'security' });
+      await setDoc(doc(ctx.firestore(), 'chatLegalRequests/q1'), { requestedBy: 'alice' });
+      await setDoc(doc(ctx.firestore(), 'chatHolds/h1'), { placedBy: 'alice' });
+    });
+    for (const who of ['alice', 'boss']) {
+      const db = testEnv.authenticatedContext(who).firestore();
+      await assertFails(getDoc(doc(db, 'chatLegalRoles/alice')));
+      await assertFails(setDoc(doc(db, 'chatLegalRoles/' + who), { role: 'ceo_office' }));
+      await assertFails(getDoc(doc(db, 'chatLegalRequests/q1')));
+      await assertFails(setDoc(doc(db, 'chatLegalRequests/q2'), { status: 'released' }));
+      await assertFails(getDoc(doc(db, 'chatHolds/h1')));
+      await assertFails(setDoc(doc(db, 'chatHolds/h1'), { active: false }, { merge: true }));
+    }
+  });
+  test('helpdesk saved replies are closed to everyone (phase 4)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'chatSavedReplies/r1'), { team: 'app', title: 'Hi', text: 'Hello' });
+    });
+    for (const who of ['alice', 'boss']) {
+      const db = testEnv.authenticatedContext(who).firestore();
+      await assertFails(getDoc(doc(db, 'chatSavedReplies/r1')));
+      await assertFails(setDoc(doc(db, 'chatSavedReplies/r2'), { team: 'app', title: 'x', text: 'y' }));
+    }
+  });
   test('the audit trail is closed too', async () => {
     await assertFails(getDoc(doc(testEnv.authenticatedContext('boss').firestore(), 'chatAudit/a1')));
   });

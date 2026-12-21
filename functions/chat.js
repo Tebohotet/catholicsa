@@ -115,6 +115,66 @@ async function isModerator({ db, uid, conversation }) {
   return (await db.doc(`parishes/${parishId}/admins/${uid}`).get()).exists;
 }
 
+// ---------- Helpdesk (phase 4) ----------
+// A request goes to the person's parish office first (their homeParishId, if that parish has an office and
+// has not turned the helpdesk off with featureFlags.helpdesk == false); otherwise to CatholicSA support.
+// The parish can pass it up to CatholicSA support (Super Admins and Developers), who can send it back.
+const APP_TEAM = "app";
+const APP_TEAM_NAME = "CatholicSA support";
+
+async function parishName(db, parishId) {
+  const p = await db.doc(`parishes/${parishId}`).get();
+  return (p.exists && p.get("name")) || "Your parish";
+}
+
+async function routeTicket({ db, uid }) {
+  const u = await userOf(db, uid);
+  const pid = u && u.homeParishId;
+  if (typeof pid === "string" && PARISH_ID.test(pid) && pid !== "demo-parish") {
+    const parish = await db.doc(`parishes/${pid}`).get();
+    const office = await db.collection(`parishes/${pid}/admins`).limit(1).get();
+    if (parish.exists && !office.empty && parish.get("featureFlags.helpdesk") !== false) {
+      return { team: pid, teamName: parish.get("name") || "Your parish" };
+    }
+  }
+  return { team: APP_TEAM, teamName: APP_TEAM_NAME };
+}
+
+// Which parishes a person runs: one scan of the (small, public) admins lists, kept for 5 minutes.
+const officeCache = new Map();
+async function parishesRunBy(db, uid) {
+  const hit = officeCache.get(uid);
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.parishes;
+  const snap = await db.collectionGroup("admins").get();
+  const parishes = snap.docs
+    .filter((d) => d.id === uid && d.ref.parent.parent && d.ref.parent.parent.parent.id === "parishes")
+    .map((d) => d.ref.parent.parent.id)
+    .filter((p) => p !== "demo-parish");
+  officeCache.set(uid, { at: Date.now(), parishes });
+  return parishes;
+}
+
+async function agentTeams({ db, uid }) {
+  const [me, parishes] = await Promise.all([userOf(db, uid), parishesRunBy(db, uid)]);
+  return { app: isStaff(me), teams: parishes };
+}
+
+async function teamAgents({ db, team }) {
+  if (team === APP_TEAM) {
+    const [a, b] = await Promise.all([
+      db.collection("users").where("isSuperAdmin", "==", true).get(),
+      db.collection("users").where("isDeveloper", "==", true).get(),
+    ]);
+    return [...new Set([...a.docs, ...b.docs].map((d) => d.id))];
+  }
+  if (!PARISH_ID.test(team)) return [];
+  return (await db.collection(`parishes/${team}/admins`).get()).docs.map((d) => d.id);
+}
+
+async function teamName({ db, team }) {
+  return team === APP_TEAM ? APP_TEAM_NAME : parishName(db, team);
+}
+
 async function canCreateGroup({ db, from, context }) {
   const me = await userOf(db, from);
   if (isStaff(me)) return true;
@@ -139,4 +199,30 @@ module.exports = {
   limits: { perMinute: 20, perDay: 500, mediaPerDay: 60 },
   // The daily retention job runs in Cloud Scheduler here (the handover: scheduled jobs in europe-west1).
   jobsRegion: "europe-west1",
+
+  // Legal (phase 3b). Each is a switch for the lawyer's January answers.
+  // A location release: asked by one office, approved by the other (security + CEO office). Never one person.
+  releaseNeedsBothOffices: true,
+  // "Download my chat data": the person's own sealed locations and messages others sent them stay out.
+  exportOwnLocation: false,
+  exportReceivedText: false,
+
+  // Helpdesk (phase 4): parish office first, then CatholicSA support.
+  support: {
+    routeTicket,
+    agentTeams,
+    teamAgents,
+    teamName,
+    appTeamName: APP_TEAM_NAME,
+    categories: {
+      general: "A general question",
+      account: "My account or signing in",
+      parish: "My parish, Mass times or sacraments",
+      payment: "Orders, payments or donations",
+      bug: "Something in the app is not working",
+      other: "Something else",
+    },
+    autoSolveDays: 7, // a request waiting for the person this long is solved by the daily job
+    maxOpenPerPerson: 5,
+  },
 };

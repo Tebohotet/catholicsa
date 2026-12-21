@@ -37,6 +37,40 @@ class ChatHomeScreen extends StatelessWidget {
               title: 'Chat',
               subtitle: signedIn ? 'Your conversations' : 'Sign in to see your conversations.',
               actions: [
+                // Get help: anyone signed in opens a support request (it goes to their parish office first).
+                if (signedIn)
+                  IconButton(
+                    tooltip: 'Get help',
+                    icon: const Icon(Icons.help_outline),
+                    onPressed: () async {
+                      final id = await openSupportRequest(context);
+                      if (id != null && context.mounted) context.push('/chat/$id');
+                    },
+                  ),
+                // Helpdesk inbox: parish offices and CatholicSA support only (asked once per sign-in).
+                if (signedIn)
+                  FutureBuilder<SupportMe>(
+                    future: EfundaChat.service.supportMe(),
+                    builder: (context, snap) => snap.data?.isAgent == true
+                        ? IconButton(
+                            tooltip: 'Helpdesk',
+                            icon: const Icon(Icons.support_agent),
+                            onPressed: () => context.push('/chat/helpdesk'),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                // Legal page: only people with a legal role (asked once per sign-in; the server checks every call).
+                if (signedIn)
+                  FutureBuilder<LegalMe>(
+                    future: EfundaChat.service.legalMe(),
+                    builder: (context, snap) => snap.data?.any == true
+                        ? IconButton(
+                            tooltip: 'Legal requests, holds and audit',
+                            icon: const Icon(Icons.gavel_outlined),
+                            onPressed: () => context.push('/chat/legal'),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 // Reports inbox: staff only (the server checks again; group admins moderate inside their groups).
                 if (signedIn)
                   FutureBuilder<bool>(
@@ -182,6 +216,49 @@ class ChatReportsScreen extends StatelessWidget {
           children: [
             AppPageHeader(title: 'Chat reports', subtitle: 'Reported messages, with the messages around them'),
             Expanded(child: ChatReportsView()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// /chat/legal - lawful requests (two-person location releases), legal holds and the audit trail
+/// (efunda_chat's ChatLegalView). Only security, the CEO office and auditors see anything here.
+class ChatLegalScreen extends StatelessWidget {
+  const ChatLegalScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppPageHeader(title: 'Legal', subtitle: 'Lawful requests, legal holds and the audit trail'),
+            Expanded(child: ChatLegalView()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// /chat/helpdesk - support requests for parish offices and CatholicSA support (efunda_chat's ChatHelpdeskView).
+class ChatHelpdeskScreen extends StatelessWidget {
+  const ChatHelpdeskScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppPageHeader(title: 'Helpdesk', subtitle: 'Support requests for your parish and CatholicSA'),
+            Expanded(child: ChatHelpdeskView(onOpen: (c, id) => c.push('/chat/$id'))),
           ],
         ),
       ),

@@ -852,6 +852,23 @@ service cloud.firestore {
     match /chatLimits/{uid} {
       allow read, write: if false;
     }
+    // Phase 3b - legal roles, lawful requests (two-person releases, hold lifts) and legal holds.
+    // Server only: the legal page reads them through chatLegalMe / chatLegalList / chatAuditList,
+    // which check the person's role every time. Roles are set from Cloud Shell (scripts/legal-role.js).
+    match /chatLegalRoles/{uid} {
+      allow read, write: if false;
+    }
+    match /chatLegalRequests/{id} {
+      allow read, write: if false;
+    }
+    match /chatHolds/{id} {
+      allow read, write: if false;
+    }
+    // Phase 4 - the helpdesk's saved replies per team: server only (chatSupportReplies checks the team).
+    // Support requests themselves are ordinary conversations (kind 'support') under the chat root above.
+    match /chatSavedReplies/{id} {
+      allow read, write: if false;
+    }
     // efunda_chat:end
 
     // ---------- Public profile cards ----------

@@ -80,6 +80,11 @@ service firebase.storage {
         !('scan' in request.resource.metadata);
       allow update, delete: if false;
     }
+    // Signed location releases (phase 3b): never through the rules. Only the two people who signed one
+    // get it, through the chatLegalDownload function.
+    match /chatReleases/{file=**} {
+      allow read, write: if false;
+    }
     // efunda_chat:end
   }
 }

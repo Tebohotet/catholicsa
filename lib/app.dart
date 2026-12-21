@@ -274,6 +274,10 @@ GoRouter _buildAppRouter() {
         GoRoute(path: '/chat', builder: (context, state) => const ChatHomeScreen()),
         // Moderators' reports inbox (before /chat/:conversationId so "reports" is not taken as an id).
         GoRoute(path: '/chat/reports', builder: (context, state) => const ChatReportsScreen()),
+        // Legal page (security, CEO office, auditors): two-person releases, holds, audit trail.
+        GoRoute(path: '/chat/legal', builder: (context, state) => const ChatLegalScreen()),
+        // Helpdesk inbox for parish offices and CatholicSA support (phase 4).
+        GoRoute(path: '/chat/helpdesk', builder: (context, state) => const ChatHelpdeskScreen()),
         // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
         GoRoute(
           path: '/chat/:conversationId',

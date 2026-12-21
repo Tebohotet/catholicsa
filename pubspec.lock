@@ -358,7 +358,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "895bfce92b140e8d0d8a582ba2803a79337be450"
+      resolved-ref: cdc29aa5f375331d51d69edefa584a9d10f3a61a
       url: "https://github.com/TebohoTet/efunda_chat.git"
     source: git
     version: "0.1.0"
