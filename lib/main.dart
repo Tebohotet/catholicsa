@@ -33,7 +33,7 @@ Future<void> main() async {
     EfundaChat.init(const ChatConfig(
       app: 'catholicsa',
       location: LocationRule.optional,
-      features: ChatFeatures(photos: true, voice: true),
+      features: ChatFeatures(photos: true, voice: true, video: true, files: true),
     ));
     // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
     // open plays the alert sound and shows a banner with "Open".
