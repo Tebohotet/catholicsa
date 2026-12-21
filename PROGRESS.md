@@ -1630,3 +1630,29 @@ for Province/Diocese/Parish; the Admin Panel access gate; and migrating
 Church/Parish/Diocese/Province/Readings onto the real shared header
 (now doing double duty - fixes both the look AND the sticky-top-bar ask
 at once, once it's done).
+
+
+## 2026-12-21 (round 11 correction) - The icon centering fix didn't actually work
+
+Bad news first: you were right, the icons were still left-aligned after
+round 11 went live - the fix I made then did nothing, and I should have
+checked the live site before telling you it was done.
+
+What went wrong: that same icon row also has the "Report incorrect info"
+link pinned to the far right using a flexible spacer. A spacer like that
+always grabs every bit of a row's free space for itself first, so there
+was never anything left over for "center the icons" to actually do.
+Adding the centering setting without dealing with that spacer changed
+nothing visible - which is exactly what you saw.
+
+What's fixed now: split that row into three parts instead - empty
+flexible space on the left, the icon group sized to just itself in the
+middle, and flexible space holding "Report incorrect info" pinned to the
+right. Two equal flexible spaces either side of a fixed-size middle is
+what actually centers something, no matter what's sitting in the side
+spaces.
+
+Please test: open any church page (St Peter the Fisherman is a good one)
+on a wide browser window - the heart/share/QR/notices/song book/edit
+icon row should now sit centered in the page, and "Report incorrect
+info" should still sit at the far right like before.
