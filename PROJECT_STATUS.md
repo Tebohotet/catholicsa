@@ -1903,3 +1903,49 @@ that build. Clipboard-based CSV works identically on both, and pasting
 CSV text into Excel/Sheets already produces a proper grid with zero
 extra tooling - simpler and safer than adding a spreadsheet-writing
 package for what's fundamentally a copy/paste request.
+
+
+**Round 11 correction: icon row centering fix had no effect (Spacer absorbs free space)**
+
+Verified live after PR #33 merged (catholicsa.co.za, wide viewport via
+the built-in browser, hard-refreshed to rule out caching, confirmed
+`main.dart.js`'s `last-modified` header was fresh/post-deploy) that the
+round-11 `mainAxisAlignment: MainAxisAlignment.center` fix to the icon
+Row in `church_detail_screen.dart` had genuinely zero visible effect -
+not a caching issue this time, a real logic miss.
+
+Root cause: the SAME Row also contains `const Spacer()` further down
+(added before this session, to push the trailing "Report incorrect
+info" `TextButton` to the far right). `Spacer` is `Expanded(child:
+SizedBox())` - a flexible child. Flutter's flex layout algorithm gives
+every flexible child its full share of a Row's leftover space before
+`mainAxisAlignment` ever gets a chance to redistribute anything, so with
+a `Spacer` present, `mainAxisAlignment` has no free space left to work
+with at all. The icons stayed glued to the Row's start; "Report
+incorrect info" stayed glued to the Row's end - both exactly as before
+round 11's change, matching the project owner's follow-up screenshot
+precisely.
+
+Fix: restructured the Row into
+`[Expanded(SizedBox()), Row(mainAxisSize: MainAxisSize.min, children:
+[...icons...]), Expanded(child: Align(alignment: Alignment.centerRight,
+child: reportButton))]` - two equal (implicit `flex: 1` each) flexible
+fillers either side of a non-flex icon group. This is the standard
+"centered middle, pinned edges" Flutter pattern: a non-flex child
+between two equal-flex children always lands centered in the parent's
+total width, regardless of what the flex children themselves contain,
+as long as the flex children's own content fits within their allotted
+share (comfortably true here - "Report incorrect info" is narrow, the
+icon group is narrow, the Row is ~920px on a capped 960px content area).
+
+Lesson reinforced: a `mainAxisAlignment` change on a Row should always be
+checked against every OTHER child of that same Row for a `Spacer`/
+`Expanded`/`Flexible` before assuming it will have any visual effect -
+and checked live, not just read in the diff, before reporting a visual
+fix as done. This was caught this time specifically by re-opening the
+live site in the built-in browser after the project owner reported "I
+don't see any changes," rather than assuming it was another caching
+false alarm (the established pattern from earlier rounds) - a useful
+reminder that not every "I don't see changes" report is caching, and a
+genuinely broken fix should always be checked for first, live, before
+explaining it away.

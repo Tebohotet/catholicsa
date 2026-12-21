@@ -469,64 +469,97 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           // The Wrap of bigger, labelled buttons just above
                           // doesn't show the same problem as clearly since
                           // its buttons fill more of that same width.
+                          //
+                          // Round 11 correction (found after the project
+                          // owner reported it was STILL left-aligned after
+                          // the round-10 "fix" went live): adding
+                          // mainAxisAlignment.center alone did nothing,
+                          // because this same Row also has a `const
+                          // Spacer()` further down (to push "Report
+                          // incorrect info" to the far right). A Spacer is
+                          // a flexible child - it always grabs ALL of a
+                          // Row's leftover space for itself first, so
+                          // there is never any free space left over for
+                          // mainAxisAlignment to center anything with.
+                          // That's why the icons stayed glued to the left
+                          // edge while the report link sat glued to the
+                          // right. Fixed properly below by splitting this
+                          // into its own three-part Row: an Expanded
+                          // filler, then the icon group (sized to its own
+                          // content, not flexible), then a second Expanded
+                          // filler that right-aligns the report link
+                          // inside it. Two equal (flex: 1) fillers either
+                          // side of a non-flex middle group is what
+                          // actually centers that middle group in Flutter,
+                          // regardless of what either filler's own content
+                          // is doing.
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              FavouriteButton(churchId: church.id, parishId: parishId),
-                              // The '#' here is not decorative - this app has no
-                              // usePathUrlStrategy() call in main.dart, so it runs
-                              // on Flutter Web's default HASH url strategy. Found
-                              // 2026-12-06 after the project owner reported a
-                              // shared link "not taking a person to a specific
-                              // link" - without the '#', a recipient's browser
-                              // requested a bare path the app's own router (which
-                              // only ever looks at the URL fragment) never sees,
-                              // so it silently fell back to the landing page
-                              // instead of this church. See the same fix just
-                              // below in _showQrDialog's QR/copy-link url.
-                              ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
-                              IconButton(
-                                tooltip: 'Show QR code',
-                                icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
-                                onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
+                              const Expanded(child: SizedBox()),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FavouriteButton(churchId: church.id, parishId: parishId),
+                                  // The '#' here is not decorative - this app has no
+                                  // usePathUrlStrategy() call in main.dart, so it runs
+                                  // on Flutter Web's default HASH url strategy. Found
+                                  // 2026-12-06 after the project owner reported a
+                                  // shared link "not taking a person to a specific
+                                  // link" - without the '#', a recipient's browser
+                                  // requested a bare path the app's own router (which
+                                  // only ever looks at the URL fragment) never sees,
+                                  // so it silently fell back to the landing page
+                                  // instead of this church. See the same fix just
+                                  // below in _showQrDialog's QR/copy-link url.
+                                  ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
+                                  IconButton(
+                                    tooltip: 'Show QR code',
+                                    icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
+                                    onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
+                                  ),
+                                  NoticesBellButton(parishId: parishId, churchId: church.id),
+                                  IconButton(
+                                    tooltip: 'Song Book — look up by number',
+                                    icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
+                                    onPressed: () => showDialog(
+                                      context: context,
+                                      builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
+                                    ),
+                                  ),
+                                  // round 9, project owner's own ask: "if
+                                  // Parochial notices, Prayers, Courses are
+                                  // null, please don't show the icons to
+                                  // that page" - these two used to always
+                                  // show even for a church with nothing
+                                  // behind them. Now small self-contained
+                                  // widgets below that fetch once and hide
+                                  // themselves when empty, same idea as the
+                                  // NoticesBellButton fix just above and the
+                                  // round 7 hide-when-empty sections.
+                                  _PrayersIconButton(parishId: parishId, churchId: church.id),
+                                  _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
+                                  if (_canManage)
+                                    IconButton(
+                                      tooltip: 'Edit this church',
+                                      icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
+                                      onPressed: () => showChurchFormDialog(
+                                        context,
+                                        parishId: parishId,
+                                        existing: church,
+                                        onSaved: (_) => setState(() {}),
+                                      ),
+                                    ),
+                                ],
                               ),
-                              NoticesBellButton(parishId: parishId, churchId: church.id),
-                              IconButton(
-                                tooltip: 'Song Book — look up by number',
-                                icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
-                                onPressed: () => showDialog(
-                                  context: context,
-                                  builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
-                                ),
-                              ),
-                              // round 9, project owner's own ask: "if
-                              // Parochial notices, Prayers, Courses are
-                              // null, please don't show the icons to
-                              // that page" - these two used to always
-                              // show even for a church with nothing
-                              // behind them. Now small self-contained
-                              // widgets below that fetch once and hide
-                              // themselves when empty, same idea as the
-                              // NoticesBellButton fix just above and the
-                              // round 7 hide-when-empty sections.
-                              _PrayersIconButton(parishId: parishId, churchId: church.id),
-                              _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
-                              if (_canManage)
-                                IconButton(
-                                  tooltip: 'Edit this church',
-                                  icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
-                                  onPressed: () => showChurchFormDialog(
-                                    context,
-                                    parishId: parishId,
-                                    existing: church,
-                                    onSaved: (_) => setState(() {}),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () => _showReportDialog(context, parishId, church.id),
+                                    icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
+                                    label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
                                   ),
                                 ),
-                              const Spacer(),
-                              TextButton.icon(
-                                onPressed: () => _showReportDialog(context, parishId, church.id),
-                                icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
-                                label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
                               ),
                             ],
                           ),
