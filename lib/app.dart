@@ -272,6 +272,8 @@ GoRouter _buildAppRouter() {
         GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
         // New shared chat (efunda_chat phase 1), beside the old /messages until it is tested.
         GoRoute(path: '/chat', builder: (context, state) => const ChatHomeScreen()),
+        // Moderators' reports inbox (before /chat/:conversationId so "reports" is not taken as an id).
+        GoRoute(path: '/chat/reports', builder: (context, state) => const ChatReportsScreen()),
         // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
         GoRoute(
           path: '/chat/:conversationId',

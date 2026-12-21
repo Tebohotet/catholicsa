@@ -58,6 +58,18 @@ describe('location vault (chatEvidence) is closed to everyone', () => {
   test('signed-out cannot read it either', async () => {
     await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), `chatEvidence/${CID}_m1`)));
   });
+  test('reports and sending limits are closed too (moderators use the chatListReports function)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'chatReports/r1'), { reportedBy: 'alice' });
+      await setDoc(doc(ctx.firestore(), 'chatLimits/alice'), { minuteCount: 1 });
+    });
+    for (const who of ['alice', 'boss']) {
+      const db = testEnv.authenticatedContext(who).firestore();
+      await assertFails(getDoc(doc(db, 'chatReports/r1')));
+      await assertFails(getDoc(doc(db, 'chatLimits/alice')));
+      await assertFails(setDoc(doc(db, 'chatLimits/alice'), { minuteCount: 0 }));
+    }
+  });
   test('the audit trail is closed too', async () => {
     await assertFails(getDoc(doc(testEnv.authenticatedContext('boss').firestore(), 'chatAudit/a1')));
   });
@@ -110,6 +122,8 @@ describe('member settings and prefs', () => {
     await assertSucceeds(setDoc(doc(alice, 'chatPrefs/alice'), { consentVersion: 1, consentAt: serverTimestamp(), allowDirect: false }));
     await assertFails(setDoc(doc(alice, 'chatPrefs/bob'), { allowDirect: false }));
     await assertFails(setDoc(doc(alice, 'chatPrefs/alice'), { consentVersion: 1, isStaff: true }));
+    await assertSucceeds(setDoc(doc(alice, 'chatPrefs/alice'), { blocked: ['bob'] }, { merge: true }));
+    await assertFails(setDoc(doc(alice, 'chatPrefs/alice'), { blocked: 'bob' }, { merge: true }));
     await assertFails(getDoc(doc(testEnv.authenticatedContext('bob').firestore(), 'chatPrefs/alice')));
   });
 });

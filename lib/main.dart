@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:efunda_maps/efunda_maps.dart';
 import 'package:efunda_chat/efunda_chat.dart';
 import 'firebase_options.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
       app: 'catholicsa',
       location: LocationRule.optional,
       features: ChatFeatures(photos: true, voice: true, video: true, files: true),
+      isStaff: isChatStaff,
     ));
     // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
     // open plays the alert sound and shows a banner with "Open".
@@ -71,4 +73,13 @@ Future<void> main() async {
   }, (error, stack) {
     LogService.error('Uncaught zone error', source: 'runZonedGuarded', error: error, stack: stack);
   });
+}
+
+/// Chat staff (moderate every chat, see all reports): Super Admins and Developers - the same people
+/// functions/chat.js treats as moderators. Only the person's own users/{uid} is read.
+Future<bool> isChatStaff() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return false;
+  final d = (await FirebaseFirestore.instance.collection('users').doc(uid).get()).data();
+  return d?['isSuperAdmin'] == true || d?['isDeveloper'] == true;
 }

@@ -822,11 +822,12 @@ service cloud.firestore {
       allow read: if request.auth != null && resource.data.chat == true && resource.data.uid == request.auth.uid;
     }
 
-    // A person's own chat settings: consent, "don't message me", previews, push off.
+    // A person's own chat settings: consent, "don't message me", previews, push off, and who they blocked.
     match /chatPrefs/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid &&
-        request.resource.data.keys().hasOnly(['consentVersion', 'consentAt', 'allowDirect', 'previews', 'pushOff']) &&
+        request.resource.data.keys().hasOnly(['consentVersion', 'consentAt', 'allowDirect', 'previews', 'pushOff', 'blocked']) &&
+        (!('blocked' in request.resource.data) || (request.resource.data.blocked is list && request.resource.data.blocked.size() <= 500)) &&
         (!('consentVersion' in request.resource.data) || request.resource.data.consentVersion is int) &&
         (!('consentAt' in request.resource.data) || request.resource.data.consentAt is timestamp) &&
         (!('allowDirect' in request.resource.data) || request.resource.data.allowDirect is bool) &&
@@ -841,6 +842,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /chatAudit/{id} {
+      allow read, write: if false;
+    }
+    // Reports (with the messages around the reported one) and sending-limit counters: server only.
+    // Moderators read reports through the chatListReports function, which checks who they are.
+    match /chatReports/{id} {
+      allow read, write: if false;
+    }
+    match /chatLimits/{uid} {
       allow read, write: if false;
     }
     // efunda_chat:end

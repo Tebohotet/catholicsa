@@ -37,6 +37,18 @@ class ChatHomeScreen extends StatelessWidget {
               title: 'Chat',
               subtitle: signedIn ? 'Your conversations' : 'Sign in to see your conversations.',
               actions: [
+                // Reports inbox: staff only (the server checks again; group admins moderate inside their groups).
+                if (signedIn)
+                  FutureBuilder<bool>(
+                    future: EfundaChat.service.amStaff(),
+                    builder: (context, snap) => snap.data == true
+                        ? IconButton(
+                            tooltip: 'Reports (moderators)',
+                            icon: const Icon(Icons.flag_outlined),
+                            onPressed: () => context.push('/chat/reports'),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 if (signedIn)
                   IconButton(
                     tooltip: 'Chat settings',
@@ -149,6 +161,27 @@ class _NewChatSheetState extends State<_NewChatSheet> {
                 },
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// /chat/reports - reported messages for moderators to act on (efunda_chat's ChatReportsView).
+class ChatReportsScreen extends StatelessWidget {
+  const ChatReportsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppPageHeader(title: 'Chat reports', subtitle: 'Reported messages, with the messages around them'),
+            Expanded(child: ChatReportsView()),
           ],
         ),
       ),

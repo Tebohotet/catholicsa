@@ -102,6 +102,19 @@ async function canTalk({ db, from, to, context }) {
   return no("Chats about this are not available.");
 }
 
+// Moderators (hide messages, mute or remove members, close chats, read reports):
+//   - Super Admins and Developers: every chat (conversation null = "may they see all reports?")
+//   - a parish's priests and office: chats tied to their parish (an order, event or the parish itself)
+// Group admins always moderate their own group; the package handles that.
+async function isModerator({ db, uid, conversation }) {
+  if (isStaff(await userOf(db, uid))) return true;
+  const ctx = conversation && conversation.context;
+  if (!ctx || typeof ctx.id !== "string") return false;
+  const parishId = ctx.kind === "parish" ? ctx.id : (ctx.id.startsWith("parishes/") ? parishOf(ctx.id) : null);
+  if (!parishId || !PARISH_ID.test(parishId) || parishId === "demo-parish") return false;
+  return (await db.doc(`parishes/${parishId}/admins/${uid}`).get()).exists;
+}
+
 async function canCreateGroup({ db, from, context }) {
   const me = await userOf(db, from);
   if (isStaff(me)) return true;
@@ -121,4 +134,9 @@ module.exports = {
   consentVersion: 1,
   canTalk,
   canCreateGroup,
+  isModerator,
+  // Sending limits per person (spam): 20 a minute, 500 a day, 60 photos/voice notes/videos/files a day.
+  limits: { perMinute: 20, perDay: 500, mediaPerDay: 60 },
+  // The daily retention job runs in Cloud Scheduler here (the handover: scheduled jobs in europe-west1).
+  jobsRegion: "europe-west1",
 };
