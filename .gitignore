@@ -59,3 +59,4 @@ lib/seed/serviceAccountKey.json
 node_modules/
 functions/node_modules/
 firestore-tests/node_modules/
+.firebase/
