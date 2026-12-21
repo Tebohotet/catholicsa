@@ -1,10 +1,64 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:go_router/go_router.dart';
 import '../diagnostics/page_registry.dart';
 import '../diagnostics/page_run_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/share_button.dart';
+
+// Round 10, project owner's own asks: "please add that filter select
+// thing, so that I can copy and paste pages to fix" and "something I can
+// export so that I can share with you, in an excel grid thing." Deliberately
+// kept to plain-text Clipboard (same approach already proven on the Logs
+// screen for "I can not copy and paste" - see logs_section.dart's own
+// _formatLog/_copyAll) rather than a real file download - this app also
+// ships a Windows desktop build (see hymns_admin_section.dart's own
+// kIsWeb check), so a web-only dart:html download would break that build;
+// Clipboard works identically everywhere Flutter runs. A CSV string
+// pasted into a blank Excel or Google Sheets cell splits into columns on
+// its own - no real spreadsheet file needs to be generated here for that
+// to work.
+String _csvField(String s) {
+  if (s.contains(',') || s.contains('"') || s.contains('\n')) {
+    return '"${s.replaceAll('"', '""')}"';
+  }
+  return s;
+}
+
+String pagesToCsv(List<PageRegistryEntry> pages) {
+  const header = [
+    'Name', 'Route/URL', 'No route reason', 'Source file', 'Diagnostics wired',
+    'Nav / centered', 'Description', 'Menu fixed on top', 'Access roles',
+  ];
+  final rows = <List<String>>[header];
+  for (final p in pages) {
+    rows.add([
+      p.name,
+      p.route ?? '',
+      p.noRouteReason ?? '',
+      p.sourceFile,
+      p.diagnostics != null ? 'Yes' : 'No',
+      p.navBasics ?? 'Not yet audited',
+      p.hasDescription ?? 'Not yet audited',
+      p.menuFixed ?? 'Not yet audited',
+      p.accessRoles ?? 'Not yet audited',
+    ]);
+  }
+  return rows.map((r) => r.map(_csvField).join(',')).join('\n');
+}
+
+String _formatPageForCopy(PageRegistryEntry p) {
+  final buf = StringBuffer()
+    ..writeln(p.name)
+    ..writeln('URL: ${p.route ?? 'No link yet'}${p.noRouteReason != null ? ' (${p.noRouteReason})' : ''}')
+    ..writeln('Source: ${p.sourceFile}')
+    ..writeln('Nav / centered: ${p.navBasics ?? 'Not yet audited'}')
+    ..writeln('Description: ${p.hasDescription ?? 'Not yet audited'}')
+    ..writeln('Menu fixed on top: ${p.menuFixed ?? 'Not yet audited'}')
+    ..writeln('Access roles: ${p.accessRoles ?? 'Not yet audited'}');
+  return buf.toString();
+}
 
 enum _SortMode { catalogOrder, name, wiredFirst, linkedFirst }
 
@@ -44,6 +98,40 @@ class PageManagementScreen extends StatefulWidget {
 class _PageManagementScreenState extends State<PageManagementScreen> {
   _SortMode _sort = _SortMode.catalogOrder;
   Timer? _ticker;
+  // Round 10, project owner's own ask: "please add that filter select
+  // thing, so that I can copy and paste pages to fix" - keyed by name
+  // since PageRegistryEntry has no separate id.
+  final Set<String> _selected = {};
+
+  void _toggleSelected(String name, bool? value) {
+    setState(() {
+      if (value ?? false) {
+        _selected.add(name);
+      } else {
+        _selected.remove(name);
+      }
+    });
+  }
+
+  Future<void> _copySelected() async {
+    final pages = appPages.where((p) => _selected.contains(p.name)).toList();
+    final text = pages.map(_formatPageForCopy).join('\n${'-' * 40}\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Copied ${pages.length} page${pages.length == 1 ? '' : 's'} to the clipboard.')),
+      );
+    }
+  }
+
+  Future<void> _exportAllAsCsv() async {
+    await Clipboard.setData(ClipboardData(text: pagesToCsv(appPages)));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Copied all pages as CSV - paste into a blank Excel or Google Sheets cell and it\'ll split into columns.')),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -92,6 +180,13 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
     final navAuditedCount = appPages.where((p) => p.navBasics != null).length;
     final accessAuditedCount = appPages.where((p) => p.accessRoles != null).length;
     final flaggedCount = appPages.where((p) => p.accessRoles?.startsWith('**') ?? false).length;
+    // Round 10, project owner's own ask: "Description and URL please,
+    // Menu fixed on top on every page, please add that to be check on
+    // page Management." Same honest "not yet audited" counting as the
+    // two fields above - most pages genuinely haven't been checked for
+    // these two yet.
+    final descriptionAuditedCount = appPages.where((p) => p.hasDescription != null).length;
+    final menuFixedAuditedCount = appPages.where((p) => p.menuFixed != null).length;
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -100,6 +195,15 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
         foregroundColor: Colors.white,
         title: const Text('Page Management'),
         actions: [
+          // Round 10, project owner's own ask: "something I can export so
+          // that I can share with you, in an excel grid thing." See this
+          // file's own top comment for why this is Clipboard+CSV rather
+          // than a real file download.
+          IconButton(
+            tooltip: 'Copy all pages as CSV (paste into Excel/Sheets)',
+            icon: const Icon(Icons.table_chart_outlined),
+            onPressed: _exportAllAsCsv,
+          ),
           PopupMenuButton<_SortMode>(
             tooltip: 'Order',
             icon: const Icon(Icons.sort),
@@ -126,9 +230,12 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
               '$wiredCount have page-specific diagnostics wired up (everything else falls back to the '
               'generic checks on Our Item Page). Open any page below with no link to see why.\n'
               'Basics audit (new, ongoing): $navAuditedCount/${appPages.length} have their nav/centering '
-              'checked, $accessAuditedCount/${appPages.length} have their access roles confirmed'
-              '${flaggedCount > 0 ? " - $flaggedCount flagged for a real gap" : ""}. Expand any page below '
-              'to see what\'s been found so far; "Not yet audited" means genuinely not checked yet, not "fine."',
+              'checked, $descriptionAuditedCount/${appPages.length} have their description checked, '
+              '$menuFixedAuditedCount/${appPages.length} have their "menu fixed on top" checked, '
+              '$accessAuditedCount/${appPages.length} have their access roles confirmed'
+              '${flaggedCount > 0 ? " - $flaggedCount flagged for a real gap" : ""}. Tick pages to copy a '
+              'worklist, or use the grid icon above to copy everything as CSV. Expand any page below to see '
+              'what\'s been found so far; "Not yet audited" means genuinely not checked yet, not "fine."',
               style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
           ),
@@ -136,6 +243,28 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
             valueListenable: pageRunState,
             builder: (context, snap, _) => _RunControls(snapshot: snap, wiredCount: wiredCount),
           ),
+          // Round 10, project owner's own ask: "please add that filter
+          // select thing, so that I can copy and paste pages to fix" -
+          // only shown once at least one page is ticked, so it doesn't
+          // clutter the screen the rest of the time.
+          if (_selected.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(
+                children: [
+                  Text('${_selected.length} selected', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
+                    onPressed: _copySelected,
+                    icon: const Icon(Icons.copy_all_outlined, size: 16),
+                    label: const Text('Copy Selected'),
+                  ),
+                  const SizedBox(width: 10),
+                  TextButton(onPressed: () => setState(() => _selected.clear()), child: const Text('Clear')),
+                ],
+              ),
+            ),
           Expanded(
             child: ValueListenableBuilder<PageRunSnapshot>(
               valueListenable: pageRunState,
@@ -144,7 +273,12 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   itemCount: entries.length,
-                  itemBuilder: (context, i) => _PageEntryTile(entry: entries[i], snapshot: snap),
+                  itemBuilder: (context, i) => _PageEntryTile(
+                    entry: entries[i],
+                    snapshot: snap,
+                    selected: _selected.contains(entries[i].name),
+                    onSelectedChanged: (v) => _toggleSelected(entries[i].name, v),
+                  ),
                 );
               },
             ),
@@ -231,7 +365,9 @@ class _RunControls extends StatelessWidget {
 class _PageEntryTile extends StatelessWidget {
   final PageRegistryEntry entry;
   final PageRunSnapshot snapshot;
-  const _PageEntryTile({required this.entry, required this.snapshot});
+  final bool selected;
+  final ValueChanged<bool?> onSelectedChanged;
+  const _PageEntryTile({required this.entry, required this.snapshot, required this.selected, required this.onSelectedChanged});
 
   // A route with a `:something` segment needs a real id this screen has
   // no way to know (which church, which parish) - shown honestly instead
@@ -247,6 +383,9 @@ class _PageEntryTile extends StatelessWidget {
       color: AppColors.paperDark,
       elevation: 0,
       child: ExpansionTile(
+        // Round 10, project owner's own ask: "please add that filter
+        // select thing, so that I can copy and paste pages to fix."
+        leading: Checkbox(value: selected, onChanged: onSelectedChanged),
         title: Text(entry.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         subtitle: Text(
           '${entry.route ?? 'No link yet'} · ${entry.sourceFile}',
@@ -286,6 +425,21 @@ class _PageEntryTile extends StatelessWidget {
                   const Text('Basics', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 6),
                   _BasicsRow(label: 'Nav / centered', value: entry.navBasics),
+                  const SizedBox(height: 4),
+                  // URL itself is already shown in the subtitle above -
+                  // this line is just the plain yes/no the project owner
+                  // asked for ("Description and URL please"), so it's
+                  // visible at a glance without reading the subtitle.
+                  _BasicsRow(
+                    label: 'Real URL',
+                    value: entry.route != null
+                        ? 'Yes - ${entry.route}'
+                        : '** No real URL yet${entry.noRouteReason != null ? ' - ${entry.noRouteReason}' : ''}',
+                  ),
+                  const SizedBox(height: 4),
+                  _BasicsRow(label: 'Description', value: entry.hasDescription),
+                  const SizedBox(height: 4),
+                  _BasicsRow(label: 'Menu fixed on top', value: entry.menuFixed),
                   const SizedBox(height: 4),
                   _BasicsRow(label: 'Access roles', value: entry.accessRoles),
                 ],

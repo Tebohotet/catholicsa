@@ -77,6 +77,33 @@ class PageRegistryEntry {
   // with no gate at all) - not the UI alone, since a few screens only
   // hide a button rather than guard the page. null = not yet audited.
   final String? accessRoles;
+  // Round 10, project owner's own ask - "Description and URL please,
+  // Menu fixed on top on every page, please add that to be check on
+  // page Management." URL is already covered by route/noRouteReason
+  // above, so just the other two are new fields here. Same honesty
+  // convention as navBasics/accessRoles: null means genuinely not yet
+  // checked, filled in only where actually confirmed by reading that
+  // screen's own code this session, not guessed from its name.
+  //
+  // hasDescription: does this page actually show the person a one-line
+  // explanation of what it's for (a subtitle under its title, same idea
+  // as Hymns' "Lyrics, sheet music, and audio for every hymn.") - not
+  // whether the CODE has a doc comment, whether a real PERSON opening
+  // the page sees one.
+  final String? hasDescription;
+  // menuFixed: does the top nav bar (back/search/profile) stay pinned
+  // on screen while scrolling down this page, or does it scroll away
+  // with everything else. Confirmed 2026-12-20 that every screen using
+  // the shared AppPageHeader widget already gets this for free (the
+  // header sits outside the scrolling body in a plain Column, not
+  // inside a shared SingleChildScrollView - see shop_screen.dart's own
+  // structure) - the 5 screens that still hand-roll their own header
+  // (Church/Parish/Diocese/Province/Readings) put EVERYTHING, header
+  // included, inside one SingleChildScrollView, so their header scrolls
+  // away too. Migrating those 5 onto the real shared header (task #52/
+  // #69) fixes this at the same time as the "Our Template" ask - not
+  // done yet, scoped as its own round.
+  final String? menuFixed;
   const PageRegistryEntry({
     required this.name,
     this.route,
@@ -85,6 +112,8 @@ class PageRegistryEntry {
     this.noRouteReason,
     this.navBasics,
     this.accessRoles,
+    this.hasDescription,
+    this.menuFixed,
   });
 }
 
@@ -211,28 +240,46 @@ final List<PageRegistryEntry> appPages = [
       navBasics: "Hand-rolled header (_StoneHeader, matches AppPageHeader's look) - body content "
           'centered via CenteredContent.',
       accessRoles: 'Public - no sign-in needed. Admin controls (add church, manage parish) only show for an '
-          'account that is this parish\'s own admin, or Super Admin/Developer.'),
+          'account that is this parish\'s own admin, or Super Admin/Developer.',
+      hasDescription: 'Yes - "Every province, diocese, and parish in one place." subtitle under the title '
+          '(confirmed live, 2026-12-20).'),
   const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'both the title row and the date-nav row below it are now centered to match (previously the '
           'date-nav row reached the true window edges, a confirmed bug).',
       accessRoles: 'Public - no sign-in needed. The pencil "edit this page" icon only shows for a real '
-          'Super Admin (isRealSuperAdminProvider).'),
+          'Super Admin (isRealSuperAdminProvider).',
+      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
+          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
+          'not done yet.'),
   const PageRegistryEntry(name: 'Hymns', route: '/hymns', sourceFile: 'screens/hymns_screen.dart', diagnostics: hymnsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'the header was already centered, but the search box and hymn list below it were not (confirmed '
           'from the project owner\'s own screenshot) - fixed this round to match.',
-      accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.'),
+      accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.',
+      hasDescription: 'Yes - "Lyrics, sheet music, and audio for every hymn." subtitle under the title '
+          '(confirmed live, 2026-12-20).'),
   const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart'),
   const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960) (reverted back to this in '
-          'round 8, after round 7 briefly removed it by mistake).',
+          'round 8, after round 7 briefly removed it by mistake). Round 10: the heart/share/QR/edit icon '
+          'row below the contact buttons was centered too - it used to hug the left edge of its own '
+          '960px-capped area, barely visible on a phone but a big, obvious gap on a wide monitor '
+          '(confirmed from the project owner\'s own screenshot).',
       accessRoles: 'Public - no sign-in needed. "Manage this church" button only shows for this parish\'s '
-          'own admin, or Super Admin/Developer.'),
+          'own admin, or Super Admin/Developer.',
+      hasDescription: 'No - just the church name and address, no one-line explanation of what this page is.',
+      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
+          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
+          'not done yet.'),
   const PageRegistryEntry(name: 'Parish detail', route: '/:parishSlug', sourceFile: 'screens/parish_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960).',
+      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Round 10: contact buttons '
+          '(phone/email/Facebook) moved out of the dark banner into their own row below it, matching '
+          "Church's own styling, with WhatsApp added.",
       accessRoles: 'Public - no sign-in needed. "Manage this parish" button/admin controls only show for '
-          "this parish's own admin, or Super Admin/Developer."),
+          "this parish's own admin, or Super Admin/Developer.",
+      hasDescription: 'No - just the parish name, no one-line explanation of what this page is (task #79).',
+      menuFixed: 'No - same reason as Church detail above (one shared SingleChildScrollView), not fixed yet.'),
   const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
       accessRoles: '** FLAGGED 2026-12-20 ** - confirmed by reading this screen: reached directly by this '
           "URL, it has NO access check of its own - it fetches the signed-in account's role for this "
@@ -256,10 +303,14 @@ final List<PageRegistryEntry> appPages = [
   ),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
-      accessRoles: 'Public - no sign-in needed.'),
+      accessRoles: 'Public - no sign-in needed.',
+      hasDescription: 'No - just the province name, no one-line explanation of what this page is (task #79).',
+      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
   const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
-      accessRoles: 'Public - no sign-in needed.'),
+      accessRoles: 'Public - no sign-in needed.',
+      hasDescription: 'No - just the diocese name, no one-line explanation of what this page is (task #79).',
+      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
   const PageRegistryEntry(
     name: 'Association detail',
     sourceFile: 'screens/association_detail_screen.dart',
