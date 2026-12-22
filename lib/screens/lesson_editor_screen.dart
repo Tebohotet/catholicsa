@@ -187,6 +187,7 @@ class _LessonEditorScreenState extends State<LessonEditorScreen> {
               ),
             ),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -221,6 +222,7 @@ class _LessonEditorScreenState extends State<LessonEditorScreen> {
                         : const Text('Save Lesson'),
                   ),
                 ],
+              ),
               ),
             ),
           ],

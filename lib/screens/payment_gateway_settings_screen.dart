@@ -160,7 +160,8 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : SingleChildScrollView(
+                  : CenteredContent(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -398,6 +399,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                         ],
                       ),
                     ),
+                  ),
             ),
           ],
         ),

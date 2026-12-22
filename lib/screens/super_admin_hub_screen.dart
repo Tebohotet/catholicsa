@@ -36,6 +36,7 @@ class SuperAdminHubScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'Super Admin', subtitle: 'Tools for managing the whole app.'),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -132,6 +133,7 @@ class SuperAdminHubScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperHubScreen())),
                   ),
                 ],
+              ),
               ),
             ),
           ],

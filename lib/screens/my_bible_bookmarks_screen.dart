@@ -46,7 +46,8 @@ class _MyBibleBookmarksScreenState extends State<MyBibleBookmarksScreen> {
                       child: Text('No bookmarks yet - tap the bookmark icon while reading to save a chapter here.', style: TextStyle(color: Colors.black45)),
                     );
                   }
-                  return ListView.builder(
+                  return CenteredContent(
+                    child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: bookmarks.length,
                     itemBuilder: (context, i) {
@@ -75,6 +76,7 @@ class _MyBibleBookmarksScreenState extends State<MyBibleBookmarksScreen> {
                         ),
                       );
                     },
+                  ),
                   );
                 },
               ),

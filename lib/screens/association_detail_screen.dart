@@ -51,6 +51,7 @@ class _AssociationDetailScreenState extends State<AssociationDetailScreen> {
               ),
             ),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
@@ -131,6 +132,7 @@ class _AssociationDetailScreenState extends State<AssociationDetailScreen> {
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),

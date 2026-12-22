@@ -61,7 +61,8 @@ class _KnowYourStuffScreenState extends State<KnowYourStuffScreen> {
                   // nothing's been seeded into Firestore yet.
                   final List<Map<String, dynamic>> sections =
                       (snap.hasError || (snap.data?.isEmpty ?? true)) ? knowYourStuffDefaultSections : snap.data!;
-                  return ListView(
+                  return CenteredContent(
+                    child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
                       const Padding(
@@ -77,6 +78,7 @@ class _KnowYourStuffScreenState extends State<KnowYourStuffScreen> {
                         const SizedBox(height: 12),
                       ],
                     ],
+                    ),
                   );
                 },
               ),

@@ -964,7 +964,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 ),
 
               Expanded(
-                child: ListView.builder(
+                child: CenteredContent(
+                  child: ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: _sortedChurches.length,
                   itemBuilder: (context, i) {
@@ -1102,6 +1103,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       ),
                     );
                   },
+                ),
                 ),
               ),
             ],

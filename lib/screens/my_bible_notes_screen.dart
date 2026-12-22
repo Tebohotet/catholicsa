@@ -58,7 +58,8 @@ class _MyBibleNotesScreenState extends State<MyBibleNotesScreen> {
                       child: Text('No highlights or notes yet - long-press any verse while reading to add one.', style: TextStyle(color: Colors.black45)),
                     );
                   }
-                  return ListView.builder(
+                  return CenteredContent(
+                    child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: notes.length,
                     itemBuilder: (context, i) {
@@ -92,6 +93,7 @@ class _MyBibleNotesScreenState extends State<MyBibleNotesScreen> {
                         ),
                       );
                     },
+                  ),
                   );
                 },
               ),

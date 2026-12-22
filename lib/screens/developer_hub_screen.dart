@@ -308,15 +308,17 @@ class _DeveloperHubScreenState extends State<DeveloperHubScreen> {
       appBar: AppBar(title: const Text('Developer Hub')),
       body: _loadingLog
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _buildLiveStatusCard(),
-                const SizedBox(height: 16),
-                const Text('Progress log', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 8),
-                ..._entries.map(_buildEntryCard),
-              ],
+          : CenteredContent(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _buildLiveStatusCard(),
+                  const SizedBox(height: 16),
+                  const Text('Progress log', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 8),
+                  ..._entries.map(_buildEntryCard),
+                ],
+              ),
             ),
     );
   }

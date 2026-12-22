@@ -18,6 +18,7 @@ class SuperAdminStoreScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'Store', subtitle: 'National marketplace fee and settings.'),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -53,6 +54,7 @@ class SuperAdminStoreScreen extends StatelessWidget {
                     onTap: () => _showNotBuiltYet(context, 'Payments', 'Individual orders already show buyer/seller payment and refund status on their own order screens. A single, platform-wide view across every parish\'s payments doesn\'t exist yet - this menu entry is here to show where it will live once it does.'),
                   ),
                 ],
+              ),
               ),
             ),
           ],

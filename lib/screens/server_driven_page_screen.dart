@@ -41,11 +41,13 @@ class ServerDrivenPageScreen extends StatelessWidget {
                 Expanded(
                   child: blocks.isEmpty
                       ? const Center(child: Text('This page has no content yet.', style: TextStyle(color: Colors.black45)))
-                      : SingleChildScrollView(
+                      : CenteredContent(
+                          child: SingleChildScrollView(
                           padding: const EdgeInsets.all(20),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: blocks.map((b) => BlockRegistry.build(context, (b as Map).cast<String, dynamic>())).toList(),
+                          ),
                           ),
                         ),
                 ),

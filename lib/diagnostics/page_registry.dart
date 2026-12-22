@@ -225,7 +225,9 @@ const _superAdminAccess = 'Super Admin or Developer only - enforced by SuperAdmi
 // 2026-12-14) reached only by Navigator.push, so `route` is left null
 // rather than guessed at.
 final List<PageRegistryEntry> appPages = [
-  const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart'),
+  const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart',
+      navBasics: "2026-12-22 (centering audit): hand-rolled header, body already centered via "
+          'Center+ConstrainedBox(960) - confirmed compliant, just undocumented until now.'),
   // 'Onboarding' removed from this list 2026-12-21 - this entry's own
   // noRouteReason had already confirmed it as dead code (nothing in
   // app.dart reached it since the carousel was removed 2026-11-28); the
@@ -233,7 +235,13 @@ final List<PageRegistryEntry> appPages = [
   // along with this entry, rather than leaving confirmed-dead code and
   // its own tracking row sitting around indefinitely.
   const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics,
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
+      navBasics: 'Uses the shared AppPageHeader widget. 2026-12-22 (centering audit): the project owner\'s own '
+          'rule is "everything centered except maps" - the FlutterMap canvas itself (a fixed-height '
+          "320px SizedBox, not stretched) correctly stays full-bleed, left untouched. But this screen's "
+          'separate list-view mode (a scrollable list of nearby churches shown alongside/below the map, not '
+          'part of it) was a genuine gap - that list is now wrapped in CenteredContent, matching every other '
+          'list in the app.',
+      accessRoles: 'Public - no sign-in needed.'),
   const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics,
       navBasics: "Hand-rolled header (_StoneHeader, matches AppPageHeader's look) - body content "
           'centered via CenteredContent.',
@@ -257,7 +265,10 @@ final List<PageRegistryEntry> appPages = [
       accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.',
       hasDescription: 'Yes - "Lyrics, sheet music, and audio for every hymn." subtitle under the title '
           '(confirmed live, 2026-12-20).'),
-  const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart'),
+  const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart',
+      navBasics: '2026-12-22 (centering audit): deliberately left full-bleed, same reasoning as Map\'s own '
+          'exception - this is a full-page document viewer that already auto-fits the PDF to the screen, so '
+          'capping its width would just shrink the useful viewing area with no real benefit, not an oversight.'),
   const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960) (reverted back to this in '
           'round 8, after round 7 briefly removed it by mistake). Round 10: the heart/share/QR/edit icon '
@@ -279,6 +290,8 @@ final List<PageRegistryEntry> appPages = [
       hasDescription: 'No - just the parish name, no one-line explanation of what this page is (task #79).',
       menuFixed: 'No - same reason as Church detail above (one shared SingleChildScrollView), not fixed yet.'),
   const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now.',
       accessRoles: '** FIXED 2026-12-21 ** (flagged 2026-12-20) - reached directly by this URL, this '
           "screen used to have NO access check of its own: it fetched the signed-in account's role for "
           'this parish (_role, via AuthService().getAdminProfile) but only ever used that to toggle a '
@@ -292,7 +305,12 @@ final List<PageRegistryEntry> appPages = [
           'authStateChanges-based check so a genuine admin landing here mid-auth-restore isn\'t '
           'incorrectly locked out either (see that same fix on Super Admin\'s own gate, same round). '
           'Firestore rules remain the real security boundary underneath regardless.'),
-  const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
+  const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - this page had been wrongly assumed compliant '
+          "earlier (its only ConstrainedBox usages are maxHeight caps for dropdown/search-result popups, not "
+          'a body-width cap) - on a wide screen the actual verse text ran edge-to-edge. All four real states '
+          '(no book/chapter selected yet, chapter not available for this translation, and the main '
+          'chapter-reading view) are now wrapped in CenteredContent.'),
   const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics,
       navBasics: 'Uses the shared AppPageHeader widget.'),
   // 2026-12-22: Messages replaced by Chat everywhere in the UI (CHAT.md
@@ -300,7 +318,9 @@ final List<PageRegistryEntry> appPages = [
   // messages_inbox_screen.dart/chat_screen.dart stay on disk (CHAT.md's
   // own old-conversation migration script may still need them), just no
   // longer reachable as their own pages.
-  const PageRegistryEntry(name: 'Messages inbox (redirects to Chat)', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
+  const PageRegistryEntry(name: 'Messages inbox (redirects to Chat)', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the signed-in ListView.separated is now wrapped '
+          'in CenteredContent. The signed-out state (a compact centered message) needed no change.'),
   const PageRegistryEntry(name: 'Chat thread (old link, opens real Chat)', route: '/messages/:otherUid', sourceFile: 'screens/messaging/open_chat_screen.dart'),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
@@ -319,9 +339,14 @@ final List<PageRegistryEntry> appPages = [
         'carry parishId but has nowhere to carry the rest. Would need a small change to this '
         "screen so it fetches the association by id itself, the way Church detail's screen does, "
         'before it could get a real route.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.',
   ),
-  const PageRegistryEntry(name: 'Course list', route: '/courses/:parishId/:churchId', sourceFile: 'screens/course_list_screen.dart'),
-  const PageRegistryEntry(name: 'Course detail', route: '/course/:parishId/:churchId/:courseId', sourceFile: 'screens/course_detail_screen.dart'),
+  const PageRegistryEntry(name: 'Course list', route: '/courses/:parishId/:churchId', sourceFile: 'screens/course_list_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now.'),
+  const PageRegistryEntry(name: 'Course detail', route: '/course/:parishId/:churchId/:courseId', sourceFile: 'screens/course_detail_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now.'),
   const PageRegistryEntry(
     name: 'Lesson editor',
     sourceFile: 'screens/lesson_editor_screen.dart',
@@ -330,25 +355,43 @@ final List<PageRegistryEntry> appPages = [
         'other AdminSectionHost sub-pages (Dev Flags, Saints Database, and the rest) - a scope '
         "choice made when the Super Admin routes were added, see this file's own comment above "
         'and app.dart - not a bug.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.',
   ),
-  const PageRegistryEntry(name: 'Know Your Stuff', route: '/know-your-stuff', sourceFile: 'screens/know_your_stuff_screen.dart', diagnostics: knowYourStuffDiagnostics),
+  const PageRegistryEntry(name: 'Know Your Stuff', route: '/know-your-stuff', sourceFile: 'screens/know_your_stuff_screen.dart', diagnostics: knowYourStuffDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.'),
   const PageRegistryEntry(
     name: 'Quiz',
     sourceFile: 'screens/quiz_screen.dart',
     noRouteReason: 'Needs parishId + churchId + courseId + lessonId - four plain ids. Could get a '
         'route the same safe way as Course detail above, just a longer path. Not yet done.',
+    navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the question view (_buildQuestion) is '
+        'now wrapped in CenteredContent; the result view (_ResultView) needed no change, since it already '
+        'centers itself with Center + Column(mainAxisSize: min) and never stretches full-width.',
   ),
   const PageRegistryEntry(name: 'Events', route: '/events', sourceFile: 'screens/events_screen.dart', diagnostics: eventsDiagnostics),
-  const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart'),
+  const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart',
+      navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the results list is now wrapped in '
+          'CenteredContent. The scope-chip row, tab-chip row, and filter fields above it are NOT yet '
+          'centered - a deliberate, honest partial fix given the scope of this round, not hidden.'),
   const PageRegistryEntry(name: 'Settings', route: '/settings', sourceFile: 'screens/settings_screen.dart'),
-  const PageRegistryEntry(name: 'Priest profile', route: '/priest/:parishId/:priestId', sourceFile: 'screens/priest_profile_screen.dart'),
-  const PageRegistryEntry(name: 'User profile (public)', route: '/user/:uid', sourceFile: 'screens/user_profile_screen.dart'),
-  const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics),
-  const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics),
-  const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics),
-  const PageRegistryEntry(name: 'My Listings', route: '/my-listings', sourceFile: 'screens/my_listings_screen.dart'),
-  const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics),
-  const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics),
+  const PageRegistryEntry(name: 'Priest profile', route: '/priest/:parishId/:priestId', sourceFile: 'screens/priest_profile_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses Center+ConstrainedBox - confirmed compliant, '
+          'just undocumented until now.'),
+  const PageRegistryEntry(name: 'User profile (public)', route: '/user/:uid', sourceFile: 'screens/user_profile_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the body (returned from inside the FutureBuilder) '
+          'is now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Listings', route: '/my-listings', sourceFile: 'screens/my_listings_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent.'),
   const PageRegistryEntry(name: 'Shop', route: '/shop', sourceFile: 'screens/shop_screen.dart', diagnostics: shopDiagnostics,
       navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
   const PageRegistryEntry(
@@ -357,6 +400,7 @@ final List<PageRegistryEntry> appPages = [
     noRouteReason: 'Needs the whole product record passed in, not just an id - same situation as '
         'Association detail above. Needs a small screen change to fetch by id before it could get '
         'a real route.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.',
   ),
   const PageRegistryEntry(
     name: 'Payment gateway settings',
@@ -365,27 +409,45 @@ final List<PageRegistryEntry> appPages = [
         "it's an AdminSectionHost sub-page and was deliberately left push-only, same scope choice "
         'as Lesson editor above. Worth revisiting if admins ever need to send a direct link to '
         'this one specifically; not a bug today.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body now wrapped in CenteredContent.',
   ),
-  const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart'),
-  const PageRegistryEntry(name: 'Server-driven page', route: '/page/:pageId', sourceFile: 'screens/server_driven_page_screen.dart'),
+  const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body now wrapped in CenteredContent.'),
+  const PageRegistryEntry(name: 'Server-driven page', route: '/page/:pageId', sourceFile: 'screens/server_driven_page_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the SingleChildScrollView branch is now wrapped '
+          'in CenteredContent.'),
   const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: directory', route: '/super-admin/directory', sourceFile: 'screens/super_admin_directory_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: users', route: '/super-admin/users', sourceFile: 'screens/super_admin_users_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body '
+          '(SingleChildScrollView) now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: store', route: '/super-admin/store', sourceFile: 'screens/super_admin_store_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: system', route: '/super-admin/system', sourceFile: 'screens/super_admin_system_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          '(ListView.separated) now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: designer', route: '/super-admin/designer', sourceFile: 'screens/super_admin_designer_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: development', route: '/super-admin/development', sourceFile: 'screens/super_admin_development_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess),
   const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the top-level SingleChildScrollView body is now '
+          'wrapped in CenteredContent.',
       accessRoles: _superAdminAccess),
-  const PageRegistryEntry(name: 'Page Management (this screen)', route: '/page-management', sourceFile: 'screens/page_management_screen.dart'),
-  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', route: '/diagnostics', sourceFile: 'screens/our_item_page.dart'),
+  const PageRegistryEntry(name: 'Page Management (this screen)', route: '/page-management', sourceFile: 'screens/page_management_screen.dart',
+      navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the main page list is now wrapped in '
+          'CenteredContent. The amber banner and the run controls above it are NOT yet centered - a '
+          'deliberate, honest partial fix given the scope of this round, not hidden.'),
+  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', route: '/diagnostics', sourceFile: 'screens/our_item_page.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent.'),
 ];

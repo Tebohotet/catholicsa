@@ -17,6 +17,7 @@ class SuperAdminDesignerScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'Designer', subtitle: 'Branding, colours, and app-wide design tokens.'),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -48,6 +49,7 @@ class SuperAdminDesignerScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(title: 'Know Your Stuff', child: KnowYourStuffAdminSection()))),
                   ),
                 ],
+              ),
               ),
             ),
           ],

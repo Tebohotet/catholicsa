@@ -212,13 +212,15 @@ class _SearchScreenState extends State<SearchScreen> {
                       ? const Center(child: Text('Type something and search.', style: TextStyle(color: Colors.black45)))
                       : _results.isEmpty
                           ? const Center(child: Text('No results.', style: TextStyle(color: Colors.black45)))
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              itemCount: _results.length,
-                              itemBuilder: (context, i) {
-                                final r = _results[i];
-                                return _resultTile(context, r);
-                              },
+                          : CenteredContent(
+                              child: ListView.builder(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                itemCount: _results.length,
+                                itemBuilder: (context, i) {
+                                  final r = _results[i];
+                                  return _resultTile(context, r);
+                                },
+                              ),
                             ),
             ),
           ],

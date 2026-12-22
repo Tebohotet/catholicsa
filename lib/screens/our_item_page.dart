@@ -52,10 +52,12 @@ class OurItemPage extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              itemBuilder: (context, i) => _TestItemTile(testCase: items[i]),
+            child: CenteredContent(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length,
+                itemBuilder: (context, i) => _TestItemTile(testCase: items[i]),
+              ),
             ),
           ),
         ],

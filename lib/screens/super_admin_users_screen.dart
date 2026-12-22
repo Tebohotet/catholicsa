@@ -70,7 +70,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
           children: [
             const AppPageHeader(title: 'Users', subtitle: 'Every signed-up user and their roles.'),
             Expanded(
-              child: SingleChildScrollView(
+              child: CenteredContent(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,6 +111,7 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
                       onToggle: () => setState(() => _expandedUid = _expandedUid == u['uid'] ? null : u['uid']),
                     )),
                   ],
+                ),
                 ),
               ),
             ),
