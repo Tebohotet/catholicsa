@@ -2334,3 +2334,18 @@ open: Parish/Province page descriptions + admin-editable banner/logo/icon; a Cou
 Provinces (for Lesotho) with admin edit access; and the side-panel/chat/docs/accessibility-settings
 idea, which the project owner asked to see as a short written plan before any code - to be delivered
 separately, not part of this round.
+
+
+**Known hazard, hit three times this round**: this file and PROGRESS.md kept silently reverting to
+their pre-edit (round-1) content between being written and the next check - first caught via
+`git status` showing no changes, then again via a direct re-read off disk, then a third time even
+after the project owner confirmed no editor had either file open. Same reversion behaviour this
+document's own header has already flagged on other files (`hymns_admin_section.dart`,
+`community_search_service.dart`'s imports) - now confirmed real and repeatable, not a stale-read
+artifact on the assistant's side (the project owner's own `git add` found nothing to stage after a
+write that direct `grep` had just confirmed was present on disk moments earlier). Mechanism still
+unknown - editor autosave ruled out. Worth checking, next time this happens: Windows "Controlled
+folder access" / antivirus rollback on `C:\CatholicSA`, any backup or sync tool (OneDrive, Dropbox,
+Google Drive, Acronis, File History) pointed at that folder, and Task Scheduler, before assuming
+it's unexplainable. This time, the project owner pasted the final text into both files directly
+from their own editor rather than through the assistant, to get it to actually stick.
