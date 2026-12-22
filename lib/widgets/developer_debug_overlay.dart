@@ -27,6 +27,17 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
   bool _sheetOpen = false;
   bool _diagnosticsOpen = false;
   bool _pageManagementOpen = false;
+  // 2026-12-23: project owner's own report - "Can I be able to hide
+  // devtools... I can't send a message on the phone, it sits on top of
+  // that." Confirmed: Chat's own compose bar sits right at the bottom of
+  // its screen (no bottom nav reserving space there, unlike the Map/
+  // Browse/Readings/Hymns tabs), and this overlay's fixed bottom:90
+  // position lands squarely on top of it. Rather than guess a position
+  // that avoids every current and future screen, add a real collapse
+  // toggle - resets to expanded on each fresh app launch (not persisted
+  // across restarts; the simplest fix that actually solves "I can't get
+  // to what's underneath this" without losing the feature).
+  bool _collapsed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +48,24 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
     return Stack(
       children: [
         widget.child,
-        if (isDev)
+        if (isDev && _collapsed)
+          Positioned(
+            right: 12,
+            bottom: 90,
+            child: GestureDetector(
+              onTap: () => setState(() => _collapsed = false),
+              child: Opacity(
+                opacity: 0.55,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(color: AppColors.stone, shape: BoxShape.circle),
+                  child: const Icon(Icons.developer_mode, color: Colors.white, size: 16),
+                ),
+              ),
+            ),
+          ),
+        if (isDev && !_collapsed)
           Positioned(
             right: 12,
             bottom: 90,
@@ -51,6 +79,19 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
                     decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(6)),
                     child: Text('Viewing as: ${viewAsRoleLabel(viewAs)}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
+                // Collapse handle - tap to hide the icons below (e.g. to
+                // reach a compose bar they're covering); tap the small
+                // reopen chip above to bring them back.
+                GestureDetector(
+                  onTap: () => setState(() => _collapsed = true),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(color: Colors.black26, shape: BoxShape.circle),
+                    child: const Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 16),
+                  ),
+                ),
                 FloatingActionButton.small(
                   heroTag: 'devDiagnosticsIcon',
                   backgroundColor: AppColors.sage,

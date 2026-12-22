@@ -82,6 +82,15 @@
       ]
     },
     {
+      "collectionGroup": "members",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "chat", "order": "ASCENDING" },
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "clearedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "chatReports",
       "queryScope": "COLLECTION",
       "fields": [

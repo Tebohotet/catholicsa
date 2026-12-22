@@ -95,7 +95,22 @@ class AppPageHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (actions != null) ...actions!,
+          // 2026-12-23: project owner's own report - "This icons are not
+          // visible enough," confirmed on Chat's own help/helpdesk/legal/
+          // reports/settings action icons. Root cause: every screen that
+          // passes `actions` builds a plain IconButton/Icon with no colour
+          // of its own, so it fell back to the ambient (dark) theme colour
+          // against this header's dark stone background - nearly invisible.
+          // Fixed once, here, for every screen's actions at once (same
+          // "fix it here, not per-screen" reasoning as the rest of this
+          // file) - an action icon that sets its own colour explicitly
+          // (e.g. a red alert) still wins, since IconTheme only supplies a
+          // default.
+          if (actions != null)
+            IconTheme.merge(
+              data: const IconThemeData(color: Colors.white),
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+            ),
           if (showProfileMenu) const ProfileMenuButton(embedded: true),
         ],
       ),
