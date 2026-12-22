@@ -1752,3 +1752,51 @@ Please test:
 Still open (same as last round): Association detail and Product
 detail need the bigger fetch-by-id change; the ~25 pages not yet
 checked for nav/description/menu-fixed/access roles.
+
+
+## [PR #44] 2026-12-22 (later same day) - Developer Hub: progress log, live GitHub status, and your own notes - right in the app
+
+You asked to see progress the way a developer would, without having to go
+check GitHub yourself - what's live, what's still open, and a flag if a
+pull request needs your decision. New "Developer Hub" card on the Super
+Admin hub, reached the same way as Security or Logs.
+
+What it shows:
+- The same dated history as this file, right inside the app.
+- A live card straight from GitHub: the latest build on the live app and
+  on staging (green or red), and every pull request open right now - with
+  a red flag on any one the automated daily bot says it's stuck on and
+  needs your decision.
+- A note and priority on any entry - your own space to jot "do this
+  next" or a reminder. Unlike the Security log, this one is meant to be
+  edited by you.
+
+Please test:
+- Super Admin hub -> Developer Hub. You should see this same history.
+- The live-status card needs one more one-time step (a GitHub access
+  token) before it shows real numbers - until then it shows plain
+  instructions right there on the card, not a blank or broken screen.
+
+Still open: that GitHub token step, whenever you're ready for it.
+
+
+## [PR #46] 2026-12-22 (later same day) - A real staging environment, fully separate from live
+
+You asked for a real staging environment, not just a label. catholicsa-dev
+is now a completely separate Firebase project - its own database, its own
+sign-ins, its own files - so anything tried there can never touch the
+live app or a real person's data.
+
+How it works: pushing to the `develop` branch (instead of `main`) builds
+and deploys to staging automatically, the same way `main` already deploys
+to the live app. Nothing changes about how `main`/the live app works.
+
+Please test: staging starts completely empty - no churches, no accounts
+yet - so there's nothing to click through until it's seeded or a test
+account is created there. Once there is, open the staging link and
+confirm it looks and works like the real app, just clearly separate.
+
+Still open: seeding staging with test data (the existing "Seed Firestore"
+button currently only targets the live app), and the two documentation
+sites you asked for (docs.catholicsa.co.za, developer.catholicsa.co.za) -
+next up.
