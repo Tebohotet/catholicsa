@@ -2010,3 +2010,103 @@ own choice, before any screen uses it.
 **PR #38** - bundled all of the above plus whatever the separate chat-integration work had
 already added to this branch (4 chat phases, `CHAT.md`) - opened and merged into `main` the same
 day, deploy green.
+
+
+## 2026-12-22 (later same day) - Security audit log (sign-ins/outs, sessions, IP); Messages replaced with Chat in nav
+
+Project owner's ask, verbatim: "Audit logs, shows no logs, I need everything to be audited, from
+log in to log out, unidentified users on which page, IP Address, so that I can easy spot brut
+force," plus "Please replace all message with Chat not, Just hide message don't delete it."
+
+Checked the three existing logging systems first rather than assume a gap: `LogService`/`appLogs`
+(crash/error logs only, open-write), `AuditLogService`/`auditLogs` (sensitive admin actions only,
+e.g. role grants - requires a signed-in actor), `PresenceService` (writes `lastSeen`/`lastPage`
+onto `/users/{uid}` via `touch(page)`, but `if (uid == null) return;` - deliberately never tracks
+anonymous visitors). None of the three cover sign-in/out, failed logins, anonymous page views, or
+IP addresses - this was a real, new gap, not a bug in an existing feature.
+
+**New Cloud Function: `recordSecurityEvent`** (`functions/index.js`, callable, added right after
+`detectProvince`). Flutter Web can't read its own public IP, and a client-reported IP can't be
+trusted, so this reads the real IP server-side from `context.rawRequest.headers['x-forwarded-for']`
+(falls back to `context.rawRequest.ip`) - this can't be spoofed by the caller, since the proxy sets
+that header, not the client. Takes `event` (`login_success` / `login_failure` / `logout` /
+`page_view`), optional `email`/`reason`/`page`/`sessionId`. Uses `context.auth`/
+`context.auth.token.email` (verified ID token) for uid/email when signed in; only trusts a
+client-supplied `data.email` for `login_failure` (there's no verified identity for a failed
+login - nothing else to go on). Writes to `securityEvents` (`.add()`, append-only) for the three
+auth events, and upserts `sessions/{sessionId}` (`.set(..., {merge:true})`) for any call carrying a
+`sessionId` - one continuously-updated doc per browser session, covering anonymous visitors too.
+
+**Two new Firestore collections**, both `allow read: if isSuperAdmin(); allow write: if false;` in
+`firestore.rules` (added after the `appLogs` block) - all writes go through the Admin SDK only
+(bypasses rules), so no client, not even a Super Admin, can ever write or clear these. Deliberately
+stricter than `auditLogs`' own clearable design (that file's doc comments already flag the
+clear-vs-tamper-proof tension) - a log meant to catch a break-in has to stay tamper-proof.
+- `securityEvents` - append-only trail of every login_success/login_failure/logout.
+- `sessions/{sessionId}` - "who's online right now and on which page," one doc per session.
+
+**New `lib/services/security_log_service.dart`** - client-side service, one in-memory `_sessionId`
+(random 24-hex via `Random.secure()`, generated once per app load). `_call(event, {email, reason,
+page})` is fire-and-forget and silently swallows errors (never blocks or breaks sign-in on a
+logging failure) - calls the Cloud Function above. Public: `recordLoginSuccess()`,
+`recordLogout()`, `recordLoginFailure({email, required reason})`, `recordPageView(page)` (throttled
+via a static dedup, same pattern as `PresenceService.touch()` but deliberately with no signed-in
+check), `getRecentEvents({limit=300})`, `getActiveSessions({limit=300})`.
+
+**Wired into `lib/services/auth_service.dart`**: new private `_signInWithCredentialAudited(credential)`
+used by both Google sign-in paths - records success/failure (failure has no email available from
+an OAuth credential; accepted, since Google-path brute-forcing isn't the realistic attack vector).
+`signInWithEmailAndPassword(email, password)` got its own inline try/catch instead (it has a real
+attempted email to report) - this is the realistic brute-force target. `signOut()` now calls
+`SecurityLogService.recordLogout()` as the very first thing, *before* `_auth.signOut()` - the
+Cloud Function needs the still-valid ID token to resolve uid/email, which is gone the instant the
+real sign-out completes.
+
+**Wired into `lib/screens/home_screen.dart`**: `SecurityLogService.recordPageView(path)` added as a
+second `addPostFrameCallback` right alongside the existing `PresenceService.touch(path)` call,
+inside `build()`'s existing `if (path != _lastTrackedPath)` block - same hook, deliberately with no
+signed-in gating, so this is the one place that also sees an unidentified visitor and which page
+they're on. (Confirmed by direct `Read`, correcting an earlier mistaken Grep result mid-session,
+that this `build()`-based hook already fires correctly on the very first page too, since
+`_lastTrackedPath` starts `null`.)
+
+**New `lib/screens/security_section.dart`** (`SecuritySection`, ~300 lines) - two tabs via
+`TabController`. "Sign-in events": `getRecentEvents()`, color-coded by type, with a client-side
+`_bruteForceCandidates({threshold=5})` heuristic grouping `login_failure` rows from the last hour
+by ip or email and flagging any group at or above the threshold - documented in its own comment as
+"not a real intrusion-detection system, good enough for easy to spot." "Active sessions":
+`getActiveSessions()`, shows email-or-"Not signed in", page, ip, time-ago. Deliberately NOT built
+on `ManageableLogList` - no Clear/Delete anywhere, on purpose, since this collection must stay
+tamper-proof even from a Super Admin. Reached from a new "Security" `AdminMenuCard` on
+`lib/screens/super_admin_hub_screen.dart`, right after the existing "Logs" card.
+
+**Known, accepted limitation** (in code comments, and now said plainly here): this only sees
+attempts made through the app's own UI. Someone hitting Firebase Auth's REST API directly, bypassing
+the app, would not appear in `securityEvents` or `sessions`.
+
+**Messages replaced by Chat everywhere, per CHAT.md section 3** (adapted: hide, don't delete -
+project owner's own instruction, since the old screens may still be needed by CHAT.md's own
+old-conversation migration script):
+- `lib/screens/account_screen.dart`: the "Messages" button now reads "Chats" and pushes `/chat`
+  instead of `/messages`.
+- `lib/widgets/profile_menu_button.dart`: removed the `'messages'` `PopupMenuItem` from the
+  signed-in menu (the existing `'chat'` entry, with `ChatUnreadBadge`, was already there).
+- New `lib/screens/messaging/open_chat_screen.dart` (`OpenChatWithUserScreen`): on `initState()`,
+  calls `ChatButton.start(context, to: otherUid, onOpen: (c, id) => c.go('/chat/$id'))`, showing a
+  spinner meanwhile - nobody actually sees this screen, just the brief loading state.
+- `lib/app.dart`: `/messages` now `redirect: (context, state) => '/chat'`; `/messages/:otherUid`
+  now builds `OpenChatWithUserScreen` instead of the old `ChatScreen`, so an old shared/printed
+  link still lands somewhere real. `messages_inbox_screen.dart`/`chat_screen.dart` stay on disk,
+  unreferenced, not deleted.
+- `lib/diagnostics/page_registry.dart`: renamed the two entries to make the redirect/handoff
+  explicit (`"Messages inbox (redirects to Chat)"`, `"Chat thread (old link, opens real Chat)"`).
+
+**Note for next time**: committing this batch produced a diffstat that looked alarmingly large
+(`functions/index.js` showed as a near-total-file rewrite). Traced to `core.autocrlf=true` on the
+project owner's machine - confirmed with `git diff -w --stat` that the real change was exactly the
+~88 new lines, nothing else. Pure CRLF/LF noise, not a real problem, but worth a `-w` diff check
+before pushing any large `functions/index.js` diffstat again rather than assuming the worst or
+pushing blind.
+
+**PR #40** ("Security audit log + replace Messages with Chat") - opened and merged into `main`,
+deploy green.
