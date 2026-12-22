@@ -206,12 +206,21 @@ exports.recordSecurityEvent = functions.https.onCall(async (data, context) => {
  * call itself claims.
  *
  * Needs a GITHUB_TOKEN secret (read-only Actions + Pull requests access on
- * this one repo) added once via `firebase functions:secrets:set
+ * this one repo), added once via `firebase functions:secrets:set
  * GITHUB_TOKEN` - never typed anywhere in chat or committed to the repo.
  * Until that's set, this throws a clear failed-precondition rather than a
  * confusing network error.
+ *
+ * Deliberately NOT declared via `runWith({ secrets: [...] })` yet: Firebase
+ * refuses to deploy the ENTIRE batch (hosting, every function, rules - not
+ * just this one) if a declared secret doesn't already have a version in
+ * Secret Manager, which is exactly what broke deploy the first time this
+ * shipped, before the secret existed. Add `.runWith({ secrets:
+ * ["GITHUB_TOKEN"] })` back right after the project owner actually runs
+ * `firebase functions:secrets:set GITHUB_TOKEN` - not before - since only
+ * then does the secret exist for Firebase to validate against.
  */
-exports.getDevOpsStatus = functions.runWith({ secrets: ["GITHUB_TOKEN"] }).https.onCall(async (data, context) => {
+exports.getDevOpsStatus = functions.https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError("unauthenticated", "Sign in required.");
   }
