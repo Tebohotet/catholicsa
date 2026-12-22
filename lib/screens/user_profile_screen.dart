@@ -87,7 +87,8 @@ class UserProfileScreen extends StatelessWidget {
               (user['publicFavouriteChurches'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? [],
             );
 
-            return SingleChildScrollView(
+            return CenteredContent(
+              child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,6 +204,7 @@ class UserProfileScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: 24),
                 ],
+              ),
               ),
             );
           },

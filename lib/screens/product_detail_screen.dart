@@ -37,6 +37,7 @@ class ProductDetailScreen extends StatelessWidget {
               ),
             ),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
@@ -99,6 +100,7 @@ class ProductDetailScreen extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
             ),
           ],
         ),

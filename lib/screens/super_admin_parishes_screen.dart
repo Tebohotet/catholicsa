@@ -40,7 +40,8 @@ class SuperAdminParishesScreen extends StatelessWidget {
                   if (parishes.isEmpty) {
                     return const Center(child: Text('No parishes yet.', style: TextStyle(color: Colors.black45)));
                   }
-                  return ListView.builder(
+                  return CenteredContent(
+                    child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: parishes.length,
                     itemBuilder: (context, i) {
@@ -57,6 +58,7 @@ class SuperAdminParishesScreen extends StatelessWidget {
                         ),
                       );
                     },
+                  ),
                   );
                 },
               ),

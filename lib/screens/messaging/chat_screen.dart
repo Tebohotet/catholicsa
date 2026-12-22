@@ -96,7 +96,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (_scrollCtrl.hasClients) _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
                         });
-                        return ListView.builder(
+                        return CenteredContent(
+                          child: ListView.builder(
                           controller: _scrollCtrl,
                           padding: const EdgeInsets.all(12),
                           itemCount: messages.length,
@@ -131,6 +132,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                             );
                           },
+                        ),
                         );
                       },
                     ),

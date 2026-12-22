@@ -72,6 +72,7 @@ class _MySalesScreenState extends State<MySalesScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),
+                child: CenteredContent(
                 child: AsyncSection<List<Map<String, dynamic>>>(
                   future: _future,
                   isEmpty: (l) => l.isEmpty,
@@ -153,6 +154,7 @@ class _MySalesScreenState extends State<MySalesScreen> {
                       );
                     },
                   ),
+                ),
                 ),
               ),
             ),

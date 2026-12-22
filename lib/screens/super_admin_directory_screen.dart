@@ -25,6 +25,7 @@ class SuperAdminDirectoryScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'Directory', subtitle: 'Countries, provinces, and the audit log.'),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -51,6 +52,7 @@ class SuperAdminDirectoryScreen extends StatelessWidget {
                     ))),
                   ),
                 ],
+              ),
               ),
             ),
           ],

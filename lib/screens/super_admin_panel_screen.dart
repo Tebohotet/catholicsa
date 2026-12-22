@@ -226,7 +226,8 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
+              child: CenteredContent(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,6 +620,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                     const SizedBox(height: 10),
                     const AuditLogSection(),
                   ],
+                ),
                 ),
               ),
             ),

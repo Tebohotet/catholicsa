@@ -739,7 +739,8 @@ class _BibleScreenState extends State<BibleScreen> {
             ),
             Expanded(
               child: (_selectedBookCode == null || _selectedChapter == null)
-                  ? SingleChildScrollView(
+                  ? CenteredContent(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -762,6 +763,7 @@ class _BibleScreenState extends State<BibleScreen> {
                           ),
                         ],
                       ),
+                    ),
                     )
                   : FutureBuilder<Map<String, dynamic>?>(
                       future: _chapterFuture,
@@ -771,18 +773,21 @@ class _BibleScreenState extends State<BibleScreen> {
                         }
                         final data = snap.data;
                         if (data == null) {
-                          return Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              '${_selectedBookName ?? _parsed?.bookName ?? ''} chapter $_selectedChapter hasn\'t been added for this translation yet.',
-                              style: const TextStyle(fontSize: 14, color: Colors.black54),
+                          return CenteredContent(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                '${_selectedBookName ?? _parsed?.bookName ?? ''} chapter $_selectedChapter hasn\'t been added for this translation yet.',
+                                style: const TextStyle(fontSize: 14, color: Colors.black54),
+                              ),
                             ),
                           );
                         }
                         final verses = Map<String, String>.from(data['verses'] ?? {});
                         final sortedKeys = verses.keys.toList()..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
                         final fullText = sortedKeys.map((k) => '$k ${verses[k]}').join(' ');
-                        return SingleChildScrollView(
+                        return CenteredContent(
+                          child: SingleChildScrollView(
                           padding: const EdgeInsets.all(24),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -835,6 +840,7 @@ class _BibleScreenState extends State<BibleScreen> {
                               ),
                               _CrossReferencesBlock(bookCode: _selectedBookCode!, chapter: _selectedChapter!, manifestBooks: _manifestBooks, showBottomNav: widget.showBottomNav),
                             ],
+                          ),
                           ),
                         );
                       },

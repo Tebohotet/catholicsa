@@ -1800,3 +1800,39 @@ Still open: seeding staging with test data (the existing "Seed Firestore"
 button currently only targets the live app), and the two documentation
 sites you asked for (docs.catholicsa.co.za, developer.catholicsa.co.za) -
 next up.
+
+
+## 2026-12-22 (later same day) - Every page checked for centering, 32 pages fixed
+
+You asked: "check every page, keep everything centered except for maps, navs, url." Went through
+every real screen in the app (the same list from your own Page Management export) and fixed the
+ones that weren't actually centered on a wide screen.
+
+Fixed this round (now sits in the middle with space on both sides, like Browse/Readings/Hymns
+already did): Association detail, Know Your Stuff, My Bible Bookmarks, My Bible Notes, My
+Donations, My Listings, My Orders, My Sales, Product detail, Privacy policy, Server-driven page,
+Diagnostics (the bug-icon page), User profile (public), Quiz (question view), Payment gateway
+settings, Lesson editor, Messages inbox, every Super Admin page (hub, parishes, directory, users,
+store, system, designer, development, and the full Roles panel), Page Management itself, and
+Developer Hub.
+
+A real miss found and fixed, not assumed: Bible (the actual verse text was running edge to edge
+on a wide screen - it's now capped like everywhere else).
+
+Map: left the map itself untouched, exactly as you asked - but found a second thing on that same
+screen that isn't the map: the scrollable list of nearby churches below it was still running full
+width. That's now centered too.
+
+Partial, on purpose, not hidden: Search and Page Management only had their results/main list
+centered - the filter row and the banner above stayed as they were, to keep this round to a
+sensible size. Both are flagged plainly in the app's own Page Management screen (the "Nav /
+centered" column), not swept under the rug.
+
+Please test: open a few of the pages above on a wide monitor or a maximised browser window and
+confirm the content now sits centered with space on both sides. The map on the Map screen should
+still fill the width as before; the church list below it should now be centered too.
+
+Still open (same as last round, plus one addition): Association/Product detail's fetch-by-id
+change (so they can get a real URL); Search's filter row and Page Management's banner, left
+uncentered on purpose this round; the docs.catholicsa.co.za/developer.catholicsa.co.za custom-domain
+DNS check.

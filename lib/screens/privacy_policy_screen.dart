@@ -31,6 +31,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               ),
             ),
             Expanded(
+              child: CenteredContent(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -92,6 +93,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
               ),
             ),
           ],
