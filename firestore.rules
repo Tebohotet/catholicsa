@@ -306,6 +306,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Developer Hub (project owner's own ask, 2026-12-22: "something like
+    // clickup, but for the app") - the project owner's own priority flag
+    // and notes on a devlog.json entry. Different from securityEvents/
+    // sessions above on purpose: this is the project owner's own working
+    // notes, not a tamper-proof trail, so direct read/write by a Super
+    // Admin/Developer is exactly right here.
+    match /devNotes/{entryId} {
+      allow read, write: if isSuperAdmin();
+    }
+
     // A growing, shared list of patronage tags - "Patron of travelers"
     // gets typed once, ever, then reused as a real option on every saint
     // after that, rather than retyped slightly differently each time.
