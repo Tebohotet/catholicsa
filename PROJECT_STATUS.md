@@ -1949,3 +1949,64 @@ false alarm (the established pattern from earlier rounds) - a useful
 reminder that not every "I don't see changes" report is caching, and a
 genuinely broken fix should always be checked for first, live, before
 explaining it away.
+
+
+**Admin Panel access gate added - reused SuperAdminGate's reactive-auth fix**
+
+`admin_panel_screen.dart` fetched `_role` via `AuthService().getAdminProfile(parishId)` but only
+ever used it to toggle priest-only buttons - the whole screen (church list, every edit control)
+rendered for any visitor regardless of role. Flagged in `page_registry.dart` as
+`** FLAGGED 2026-12-20 **`.
+
+Fixed with the exact same pattern just proven on `SuperAdminGate` (see the entry above this one):
+added `_manageCheckedForUid`/`_manageFuture` fields + a `_canManageFutureFor(uid)` helper wrapping
+the already-existing `AuthService().canManageParish(parishId)` check (previously used only to
+decide whether to show an inline "add church" button elsewhere - never to gate the whole screen).
+The old `build()` method (the entire panel UI) was renamed to `_buildPanel()` untouched, and a new
+`build()` wraps it in `StreamBuilder<User?>` on `authStateChanges` + `FutureBuilder<bool>`, same
+shape as `SuperAdminGate`, falling back to a loading spinner or a locked screen styled to match
+this screen's own existing dark header (it never used `AppPageHeader`).
+
+**8 new routes added to `app.dart`, `page_registry.dart` updated to match**
+
+Added real go_router routes for the 8 pages the Page Management CSV export had marked "no route":
+`/messages/:otherUid` (`ChatScreen` - the OLD one-to-one chat, kept alongside the new `/chat` -
+see the chat integration entry below), `/priest/:parishId/:priestId`, `/user/:uid`, `/page/:pageId`,
+`/courses/:parishId/:churchId`, `/course/:parishId/:churchId/:courseId`, `/page-management`,
+`/diagnostics`. `page_registry.dart` updated to add each one's `route:` and drop its
+`noRouteReason:`. The dead "Onboarding" entry was removed from the registry and
+`lib/screens/onboarding_screen.dart` deleted (confirmed via a full `lib/` grep: referenced only
+by itself and that one registry entry).
+
+**Chat package (efunda_chat) integration found already underway on a separate track**
+
+While reconciling `app.dart` for the above, found it had diverged from what this session last
+read: `efunda_chat` was already a pubspec dependency, `main.dart` already called
+`EfundaChat.init(...)`/`ChatAlerts.start(...)`, and `chat_home_screen.dart` already had the real
+Chat page (inbox, new message, get help, helpdesk, legal, reports, settings) - none of it done
+through this session. `CHAT.md` (repo root) is the project owner's own working doc for this -
+read it in full before touching anything chat-related again. Per its own table: package code
+(screens, sending, location vault, push, legal, helpdesk) lives in `efunda_chat`/
+`efunda_chat_functions` at `C:\eFundaSA\packages` and is never edited from inside CatholicSA;
+CatholicSA only owns who may talk to whom (`functions/chat.js`), the look (`ChatStyle` in
+`app.dart`'s theme), and which pages have a chat button.
+
+Re-applied this session's 8 new routes on top of the current (not stale) `app.dart` rather than
+overwriting the chat work. Confirmed via `git log`/`git diff` after the fact that nothing was
+lost - the files matched HEAD exactly once CRLF was accounted for (`git show HEAD:path | wc -c`
+reads the raw LF-only blob, roughly 1 byte per line less than the real CRLF working copy, which is
+what caused an earlier false alarm that these files hadn't been committed at all).
+
+**New: `lib/widgets/context_chat_button.dart` - one reusable "Chat about this X" button**
+
+Project owner's own ask, 2026-12-22: the app will have 50+ screens, and hand-adding a button plus
+the `appChatId` call to every booking/order/intention/donation/application/report screen wastes
+time and stops being uniform the moment one copy drifts from another. `ContextChatButton(kind:
+'...', path: '...')` is the one place that ever builds that button now - same reasoning as the
+single `ShellRoute` for the bottom nav and `QuickNavIcons` for the header icons. Not yet wired
+into any booking/order/etc. screen - built as the reusable piece only, per the project owner's
+own choice, before any screen uses it.
+
+**PR #38** - bundled all of the above plus whatever the separate chat-integration work had
+already added to this branch (4 chat phases, `CHAT.md`) - opened and merged into `main` the same
+day, deploy green.

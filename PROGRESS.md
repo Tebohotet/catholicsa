@@ -1656,3 +1656,44 @@ Please test: open any church page (St Peter the Fisherman is a good one)
 on a wide browser window - the heart/share/QR/notices/song book/edit
 icon row should now sit centered in the page, and "Report incorrect
 info" should still sit at the far right like before.
+
+
+## 2026-12-22 - Super admin lockout fixed, Admin Panel locked down, 8 new page links added
+
+Bad news first: the Admin Panel had a real gap - anyone who opened it
+could see and use every edit control, whether or not they actually
+managed that parish. That's fixed now, along with the super admin
+lockout you reported.
+
+What's fixed:
+- Signing in as Super Admin and opening /super-admin directly (a
+  refresh, a bookmark, a link someone sent you) no longer shows "access
+  needed" by mistake. That was a timing bug: the page checked whether
+  you were signed in before Firebase had finished restoring your
+  session, and never checked again after.
+- The exact same timing bug, and a real missing check, is now fixed on
+  the Admin Panel too - it now only shows the edit controls to someone
+  who actually manages that parish, or a Super Admin/Developer. Before
+  this, anyone with the link could see and use everything in there.
+- Added 8 real links the Page Management list had flagged as missing: a
+  chat thread, a priest's profile, a user's public profile, a
+  server-driven page, a church's course list and course detail, the
+  Page Management screen itself, and the diagnostics page.
+- Removed the old onboarding screen - confirmed nothing in the app
+  still uses it.
+- Added one reusable "Chat about this" button for bookings, orders,
+  Mass intentions and the rest, so adding that button to a new page
+  from here on is one line, not a new copy of the same code each time.
+
+Please test:
+- Sign in as Super Admin, then open /super-admin directly (paste the
+  link, or refresh while on it) - it should open straight away, never
+  "access needed".
+- Open the Admin Panel for a parish you don't manage - it should say
+  "Admin access needed" instead of showing that parish's controls.
+
+Still open from the Page Management list: Association detail and
+Product detail need a bigger change (loading the thing by its id,
+instead of being handed the whole thing up front) - not done this
+round. The ~25 pages not yet checked for nav/description/menu-fixed/
+access roles are also still open.
