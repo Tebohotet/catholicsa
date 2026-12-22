@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp, GeoPoint;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -60,6 +61,34 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   String? _role;
   Key _servicesKey = UniqueKey();
 
+  // Round 11 fix, confirmed by reading this whole class: reached directly
+  // by /admin/:parishId, this screen fetched _role above (used only to
+  // toggle a couple of priest-only buttons) but never actually checked
+  // whether the signed-in account - or a signed-out visitor - had ANY
+  // real reason to be here at all. The church list, every edit control,
+  // and every other admin section below rendered regardless. Firestore
+  // rules likely reject the actual writes server-side either way, but
+  // the page itself handed out the full admin UI to anyone who knew or
+  // guessed this URL - the same gap Super Admin's own routes had before
+  // SuperAdminGate (widgets/super_admin_gate.dart) closed it there, now
+  // closed here the same way: AuthService().canManageParish(parishId)
+  // already does exactly the right check (a registered admin for THIS
+  // parish, of any role, or a Super Admin/Developer) - it just was never
+  // used to gate this screen, only to decide whether to show inline
+  // "add church" buttons elsewhere. Cached per-uid, same reasoning as
+  // SuperAdminGate's own _roleFutureFor - a Firestore read shouldn't
+  // repeat on every authStateChanges event.
+  String? _manageCheckedForUid;
+  Future<bool>? _manageFuture;
+
+  Future<bool> _canManageFutureFor(String uid) {
+    if (_manageCheckedForUid != uid) {
+      _manageCheckedForUid = uid;
+      _manageFuture = AuthService().canManageParish(widget.parishId);
+    }
+    return _manageFuture!;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +135,98 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: AuthService().authStateChanges,
+      initialData: AuthService().currentUser,
+      builder: (context, authSnap) {
+        final user = authSnap.data;
+        if (user == null) {
+          // Same reasoning as SuperAdminGate's own fix, same session:
+          // Firebase Auth restores a signed-in session asynchronously on
+          // web, so a null user on the very first event could just mean
+          // "not confirmed yet," not "really signed out" - show the quiet
+          // loading state for that one case, not "access needed."
+          if (authSnap.connectionState == ConnectionState.waiting) {
+            return _gateScaffold(context, loading: true);
+          }
+          return _gateScaffold(context, loading: false);
+        }
+        return FutureBuilder<bool>(
+          future: _canManageFutureFor(user.uid),
+          builder: (context, manageSnap) {
+            if (!manageSnap.hasData) return _gateScaffold(context, loading: true);
+            if (manageSnap.data != true) return _gateScaffold(context, loading: false);
+            return _buildPanel(context);
+          },
+        );
+      },
+    );
+  }
+
+  /// "Admin access needed" / quiet loading - same dark-header look as the
+  /// real panel below (this screen never used AppPageHeader, so this
+  /// matches ITS OWN style rather than introducing a different one) so a
+  /// legitimate admin who lands here mid-auth-restore doesn't see a jarring
+  /// flash of a totally different page before the real content appears.
+  Widget _gateScaffold(BuildContext context, {required bool loading}) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.stone,
+              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/browse');
+                      }
+                    },
+                  ),
+                  const Expanded(
+                    child: Text('Admin Panel', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: loading
+                    ? const CircularProgressIndicator()
+                    : Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.lock_outline, size: 48, color: AppColors.stone),
+                            const SizedBox(height: 16),
+                            const Text('Admin access needed', style: TextStyle(fontFamily: appSerif, fontSize: 18)),
+                            const SizedBox(height: 8),
+                            const Text(
+                              "Sign in with an account that manages this parish, or a Super Admin/Developer account, to see this page.",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 13, color: Colors.black54),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(

@@ -66,5 +66,13 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CatholicSA uses the microphone to record voice notes you send in chat.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>CatholicSA uses your location to find churches near you and, for safety, to record where chat messages are sent from. Nobody you chat with sees it.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>CatholicSA uses the camera to take photos you send in chat.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CatholicSA lets you choose photos from your library to send in chat.</string>
 </dict>
 </plist>

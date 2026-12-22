@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Chat (efunda_chat): voice notes record from the microphone; each message records where it was
+         sent from (sealed on the server, never shown to the other person). The map's "near me" uses the
+         same location permission. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application
         android:label="catholicsa"
         android:name="${applicationName}"

@@ -16,6 +16,8 @@ import 'screens/pdf_viewer_screen.dart';
 import 'screens/bible_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/messaging/messages_inbox_screen.dart';
+import 'screens/messaging/chat_home_screen.dart';
+import 'package:efunda_chat/efunda_chat.dart' show ChatThread;
 import 'screens/know_your_stuff_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/search_screen.dart';
@@ -37,6 +39,14 @@ import 'screens/super_admin_development_screen.dart';
 import 'screens/super_admin_designer_screen.dart';
 import 'screens/super_admin_directory_screen.dart';
 import 'screens/super_admin_parishes_screen.dart';
+import 'screens/messaging/chat_screen.dart';
+import 'screens/priest_profile_screen.dart';
+import 'screens/user_profile_screen.dart';
+import 'screens/server_driven_page_screen.dart';
+import 'screens/page_management_screen.dart';
+import 'screens/our_item_page.dart';
+import 'screens/course_list_screen.dart';
+import 'screens/course_detail_screen.dart';
 import 'providers/design_tokens_provider.dart';
 import 'providers/branding_provider.dart';
 import 'widgets/developer_debug_overlay.dart';
@@ -260,6 +270,59 @@ GoRouter _buildAppRouter() {
         // Search, Settings, Privacy Policy, Bible).
         GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
         GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
+        // New shared chat (efunda_chat phase 1), beside the old /messages until it is tested.
+        GoRoute(path: '/chat', builder: (context, state) => const ChatHomeScreen()),
+        // Moderators' reports inbox (before /chat/:conversationId so "reports" is not taken as an id).
+        GoRoute(path: '/chat/reports', builder: (context, state) => const ChatReportsScreen()),
+        // Legal page (security, CEO office, auditors): two-person releases, holds, audit trail.
+        GoRoute(path: '/chat/legal', builder: (context, state) => const ChatLegalScreen()),
+        // Helpdesk inbox for parish offices and CatholicSA support (phase 4).
+        GoRoute(path: '/chat/helpdesk', builder: (context, state) => const ChatHelpdeskScreen()),
+        // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
+        GoRoute(
+          path: '/chat/:conversationId',
+          builder: (context, state) => ChatThread(conversationId: state.pathParameters['conversationId']!),
+        ),
+        // 2026-12-21, project owner's own ask ("Please fix all of this.. And
+        // add what's next") - real links for pages the Page Management
+        // registry had flagged as "no route" gaps: a chat thread, a priest's
+        // public profile, a user's public profile, a server-driven page, the
+        // Page Management screen itself, the diagnostics page, and a
+        // church's course list/detail.
+        GoRoute(
+          path: '/messages/:otherUid',
+          builder: (context, state) => ChatScreen(
+            otherUid: state.pathParameters['otherUid']!,
+            otherName: state.uri.queryParameters['otherName'] ?? '',
+          ),
+        ),
+        GoRoute(
+          path: '/priest/:parishId/:priestId',
+          builder: (context, state) => PriestProfileScreen(
+            parishId: state.pathParameters['parishId']!,
+            priestId: state.pathParameters['priestId']!,
+          ),
+        ),
+        GoRoute(path: '/user/:uid', builder: (context, state) => UserProfileScreen(uid: state.pathParameters['uid']!)),
+        GoRoute(path: '/page/:pageId', builder: (context, state) => ServerDrivenPageScreen(pageId: state.pathParameters['pageId']!)),
+        GoRoute(
+          path: '/courses/:parishId/:churchId',
+          builder: (context, state) => CourseListScreen(
+            parishId: state.pathParameters['parishId']!,
+            churchId: state.pathParameters['churchId']!,
+            churchName: state.uri.queryParameters['churchName'] ?? '',
+          ),
+        ),
+        GoRoute(
+          path: '/course/:parishId/:churchId/:courseId',
+          builder: (context, state) => CourseDetailScreen(
+            parishId: state.pathParameters['parishId']!,
+            churchId: state.pathParameters['churchId']!,
+            courseId: state.pathParameters['courseId']!,
+          ),
+        ),
+        GoRoute(path: '/page-management', builder: (context, state) => const PageManagementScreen()),
+        GoRoute(path: '/diagnostics', builder: (context, state) => const OurItemPage()),
         GoRoute(path: '/know-your-stuff', builder: (context, state) => const KnowYourStuffScreen()),
         GoRoute(path: '/events', builder: (context, state) => const EventsScreen()),
         // 2026-12-20, project owner's own ask ("every page must have a url...

@@ -1,8 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
-import 'messaging/chat_screen.dart';
+import 'package:efunda_chat/efunda_chat.dart' show ChatButton;
+import 'package:go_router/go_router.dart';
 
 /// A user's own profile, opened by tapping them in the Users list - the
 /// project owner's own framing: "when you click one... you will see all
@@ -28,7 +30,7 @@ class UserProfileScreen extends StatelessWidget {
       body: SafeArea(
         child: FutureBuilder(
           future: Future.wait([
-            service.getUserDoc(uid),
+            _loadUser(service, uid),
             service.getParishesUserAdministers(uid),
             // Not getMyProducts - that one's only safe to call for your
             // OWN uid (see its own doc comment for the permission-denied
@@ -36,7 +38,8 @@ class UserProfileScreen extends StatelessWidget {
             // profile was open, which broke for anyone who isn't a
             // super admin viewing someone else's page).
             service.getApprovedProductsForSeller(uid),
-            service.getUserCheckInSummary(uid),
+            // Attendance is private (users/{uid}); only the person and Super Admins see it.
+            service.getUserCheckInSummary(uid).catchError((_) => <String, dynamic>{'streak': 0, 'totalCheckIns': 0, 'churches': <Map<String, dynamic>>[]}),
           ]),
           builder: (context, snap) {
             if (snap.hasError) {
@@ -77,6 +80,8 @@ class UserProfileScreen extends StatelessWidget {
             final currentKeys = currentRoles.map((r) => '${r['parishId']}_${r['role']}').toSet();
             final priorRoles = roleHistory.where((h) => h['action'] == 'revoked' && !currentKeys.contains('${h['parishId']}_${h['role']}')).toList();
 
+            // Public view = someone else's profile seen by a non-Super-Admin: only the public card.
+            final publicView = user['publicView'] == true;
             final favouritesPublic = user['favouritesPublic'] == true;
             final favouriteChurches = List<Map<String, dynamic>>.from(
               (user['publicFavouriteChurches'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? [],
@@ -109,9 +114,10 @@ class UserProfileScreen extends StatelessWidget {
                       ),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => ChatScreen(otherUid: uid, otherName: user['displayName'] ?? 'this user'),
-                        )),
+                        // 2026-12-21: opens the new shared chat (efunda_chat). The old ChatScreen failed
+                        // with permission-denied on a first message (it read a conversation that did not
+                        // exist yet). Who may message whom is checked on the server (functions/chat.js).
+                        onPressed: () => ChatButton.start(context, to: uid, onOpen: (c, id) => c.push('/chat/$id')),
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
                         label: const Text('Message'),
                       ),
@@ -119,6 +125,7 @@ class UserProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
 
+                  if (!publicView) ...[
                   _SectionHeading('Church Attendance'),
                   _StatRow(icon: Icons.local_fire_department, label: 'Current streak', value: '${checkIns['streak']} week${checkIns['streak'] == 1 ? '' : 's'}'),
                   _StatRow(icon: Icons.check_circle_outline, label: 'Total check-ins', value: '${checkIns['totalCheckIns']}'),
@@ -135,8 +142,8 @@ class UserProfileScreen extends StatelessWidget {
                         Text('${c['count']}x', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                       ]),
                     )),
-
                   const SizedBox(height: 24),
+                  ],
                   _SectionHeading('Roles'),
                   if (currentRoles.isEmpty)
                     const Text('Not currently an admin of any parish.', style: TextStyle(fontSize: 12, color: Colors.black45))
@@ -162,10 +169,12 @@ class UserProfileScreen extends StatelessWidget {
                     }),
                   ],
 
+                  if (!publicView) ...[
                   const SizedBox(height: 24),
                   _SectionHeading('Learning'),
                   _StatRow(icon: Icons.school_outlined, label: 'Courses completed', value: '${(user['coursesCompleted'] as num?)?.toInt() ?? 0}'),
                   _StatRow(icon: Icons.bolt_outlined, label: 'XP', value: '${(user['xp'] as num?)?.toInt() ?? 0}'),
+                  ],
 
                   if (products.isNotEmpty) ...[
                     const SizedBox(height: 24),
@@ -200,6 +209,18 @@ class UserProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The full private document for the person themselves and Super Admins; for anyone else the
+/// rules refuse it (2026-12-21 privacy fix), so the public card is shown instead.
+Future<Map<String, dynamic>?> _loadUser(FirestoreService service, String uid) async {
+  try {
+    return await service.getUserDoc(uid);
+  } on FirebaseException catch (e) {
+    if (e.code != 'permission-denied') rethrow;
+    final card = await service.getPublicProfile(uid);
+    return card == null ? null : {...card, 'publicView': true};
   }
 }
 

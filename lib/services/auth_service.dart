@@ -11,6 +11,7 @@ import '../config/google_desktop_oauth_config.dart';
 import 'notification_service.dart';
 import 'engagement_service.dart';
 import 'presence_service.dart';
+import 'firestore_service.dart' show FirestoreService, PublicProfileService;
 
 /// Handles Google Sign-In and makes sure a corresponding /users/{uid}
 /// document exists in Firestore (created on first login only).
@@ -185,6 +186,8 @@ class AuthService {
           'privacy': {'profileVisible': true, 'showAttendanceHistory': false},
         },
       });
+      // First sign-in: create the public card now (the start-up sync may have run before this doc existed).
+      await FirestoreService().syncPublicProfile(user.uid).catchError((_) {});
     }
   }
 

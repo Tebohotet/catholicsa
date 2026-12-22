@@ -8,6 +8,7 @@
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
     "cheerio": "^1.0.0",
+    "efunda_chat_functions": "git+https://github.com/TebohoTet/efunda_chat_functions.git#main",
     "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0"
   },

@@ -768,7 +768,11 @@ service cloud.firestore {
     // is private correspondence, not something a profile or admin view
     // exposes, unlike the public summaries elsewhere in this file.
     match /conversations/{conversationId} {
-      allow read, update: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
+      // 2026-12-21 fix: a participant could rewrite `participants` and add someone else, who could
+      // then read the whole conversation. Updates may now only touch the last-message summary.
+      allow update: if isSignedIn() && request.auth.uid in resource.data.participants &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt', 'lastSenderId']);
       allow create: if isSignedIn() && request.auth.uid in request.resource.data.participants &&
         request.resource.data.participants.size() == 2;
 
@@ -783,9 +787,114 @@ service cloud.firestore {
       }
     }
 
+    // efunda_chat:begin  (copied from efunda_chat_functions/rules - change it there, then paste again)
+    // Conversations live under the app's chat root (CatholicSA: chats). Members read; nobody writes
+    // directly - every message goes through the chatSend function, which splits off and seals the location.
+    match /chats/{conversationId} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.members;
+      allow write: if false;
+
+      // Hidden (moderated) messages stay for evidence but members never read them, so the app's
+      // query must ask for removed == false.
+      match /messages/{messageId} {
+        allow read: if request.auth != null &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(conversationId)).data.members &&
+          resource.data.removed == false;
+        allow write: if false;
+      }
+
+      // A member's own read marker, mute switch and unread count. Only by that member: the marker is
+      // "now", the count can only go back to 0 (the server adds to it).
+      match /members/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow update: if request.auth != null && request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastReadAt', 'muted', 'unread']) &&
+          (!('lastReadAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.lastReadAt == request.time) &&
+          (!('unread' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.unread == 0) &&
+          request.resource.data.muted is bool;
+        allow create, delete: if false;
+      }
+    }
+
+    // The unread badge: a person's own chat entries across all conversations, in one query
+    // (where chat == true and uid == me).
+    match /{path=**}/members/{memberId} {
+      allow read: if request.auth != null && resource.data.chat == true && resource.data.uid == request.auth.uid;
+    }
+
+    // A person's own chat settings: consent, "don't message me", previews, push off, and who they blocked.
+    match /chatPrefs/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['consentVersion', 'consentAt', 'allowDirect', 'previews', 'pushOff', 'blocked']) &&
+        (!('blocked' in request.resource.data) || (request.resource.data.blocked is list && request.resource.data.blocked.size() <= 500)) &&
+        (!('consentVersion' in request.resource.data) || request.resource.data.consentVersion is int) &&
+        (!('consentAt' in request.resource.data) || request.resource.data.consentAt is timestamp) &&
+        (!('allowDirect' in request.resource.data) || request.resource.data.allowDirect is bool) &&
+        (!('previews' in request.resource.data) || request.resource.data.previews is bool) &&
+        (!('pushOff' in request.resource.data) || request.resource.data.pushOff is bool);
+      allow delete: if false;
+    }
+
+    // The location vault and its audit trail: closed to every app user, staff screen and developer
+    // tool. Only server functions (admin SDK) read or write them.
+    match /chatEvidence/{id} {
+      allow read, write: if false;
+    }
+    match /chatAudit/{id} {
+      allow read, write: if false;
+    }
+    // Reports (with the messages around the reported one) and sending-limit counters: server only.
+    // Moderators read reports through the chatListReports function, which checks who they are.
+    match /chatReports/{id} {
+      allow read, write: if false;
+    }
+    match /chatLimits/{uid} {
+      allow read, write: if false;
+    }
+    // Phase 3b - legal roles, lawful requests (two-person releases, hold lifts) and legal holds.
+    // Server only: the legal page reads them through chatLegalMe / chatLegalList / chatAuditList,
+    // which check the person's role every time. Roles are set from Cloud Shell (scripts/legal-role.js).
+    match /chatLegalRoles/{uid} {
+      allow read, write: if false;
+    }
+    match /chatLegalRequests/{id} {
+      allow read, write: if false;
+    }
+    match /chatHolds/{id} {
+      allow read, write: if false;
+    }
+    // Phase 4 - the helpdesk's saved replies per team: server only (chatSupportReplies checks the team).
+    // Support requests themselves are ordinary conversations (kind 'support') under the chat root above.
+    match /chatSavedReplies/{id} {
+      allow read, write: if false;
+    }
+    // efunda_chat:end
+
+    // ---------- Public profile cards ----------
+    // The only things other members may see about a person: name (+ lower-case copy for search),
+    // photo, and favourite churches only when they chose to share them. Written by the person's own
+    // app (public_profile_service.dart) or a Super Admin; no other field is accepted (never email).
+    match /publicProfiles/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if ((isSignedIn() && request.auth.uid == uid) || isSuperAdmin()) &&
+        request.resource.data.keys().hasOnly(['displayName', 'searchName', 'photoUrl', 'favouritesPublic', 'publicFavouriteChurches', 'updatedAt']) &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 60 &&
+        request.resource.data.searchName == request.resource.data.displayName.lower() &&
+        request.resource.data.favouritesPublic is bool &&
+        request.resource.data.publicFavouriteChurches is list &&
+        request.resource.data.publicFavouriteChurches.size() <= 50 &&
+        (request.resource.data.favouritesPublic || request.resource.data.publicFavouriteChurches.size() == 0);
+      allow delete: if (isSignedIn() && request.auth.uid == uid) || isSuperAdmin();
+    }
+
     // ---------- Users ----------
+    // 2026-12-21 privacy fix: was `allow read: if true` - anyone, even signed out, could read every
+    // member's email, push tokens and roles. Now only the person and Super Admins/Developers.
+    // What others may see lives in publicProfiles/{uid} below.
     match /users/{uid} {
-      allow read: if true;
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isSuperAdmin();
       allow create: if isSignedIn() && request.auth.uid == uid;
       allow update: if isSignedIn() && request.auth.uid == uid &&
         request.resource.data.isSuperAdmin == resource.data.isSuperAdmin &&
