@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
 import '../services/presence_service.dart';
+import '../services/security_log_service.dart';
 import '../theme/app_theme.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
@@ -252,6 +253,11 @@ class _HomeShellState extends State<HomeShell> {
     if (path != _lastTrackedPath) {
       _lastTrackedPath = path;
       WidgetsBinding.instance.addPostFrameCallback((_) => PresenceService.touch(path));
+      // Security audit (security_log_service.dart) - same hook, but with
+      // no signed-in check: PresenceService.touch() above deliberately
+      // only ever tracks signed-in accounts, so this is the one place that
+      // also sees an unidentified visitor and which page they're on.
+      WidgetsBinding.instance.addPostFrameCallback((_) => SecurityLogService.recordPageView(path));
     }
 
     return Scaffold(

@@ -127,7 +127,10 @@ class ProfileMenuButton extends StatelessWidget {
   static List<PopupMenuEntry<String>> _items(bool signedIn) => signedIn
       ? const [
           PopupMenuItem(value: 'profile', child: ListTile(leading: Icon(Icons.person_outline), title: Text('My Profile'), contentPadding: EdgeInsets.zero)),
-          PopupMenuItem(value: 'messages', child: ListTile(leading: Icon(Icons.chat_bubble_outline), title: Text('Messages'), contentPadding: EdgeInsets.zero)),
+          // 'Messages' removed 2026-12-22 (CHAT.md section 3, "Replace the
+          // old Messages with Chat") - 'chat' below is the one entry point
+          // now. messages_inbox_screen.dart/chat_screen.dart are not
+          // deleted, just no longer linked to from here - see CHAT.md.
           PopupMenuItem(value: 'chat', child: ListTile(leading: ChatUnreadBadge(child: Icon(Icons.forum_outlined)), title: Text('Chat'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About Us'), contentPadding: EdgeInsets.zero)),
           PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout, color: Colors.redAccent), title: Text('Log out', style: TextStyle(color: Colors.redAccent)), contentPadding: EdgeInsets.zero)),

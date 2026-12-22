@@ -108,6 +108,94 @@ exports.detectProvince = functions.https.onCall(async (data, context) => {
 });
 
 /**
+ * Security/audit trail: who signed in, who failed to, who signed out, and
+ * which page a visitor (signed in or not) is on right now - the project
+ * owner's own ask, 2026-12-22: "I need everything to be audited, from log
+ * in to log out, unidentified users on which page, IP Address, so that I
+ * can easy spot brut force." A Flutter Web client can never read its own
+ * public IP reliably, and a malicious one could just lie about it even if
+ * it could - only the server sees the real one, in the request itself, so
+ * this has to be a Cloud Function rather than a client-side write the way
+ * LogService/AuditLogService work (lib/services/log_service.dart,
+ * audit_log_service.dart).
+ *
+ * Writes two different shapes on purpose:
+ * - `securityEvents` is an append-only trail of the things that actually
+ *   mean something happened (a sign-in, a failed sign-in, a sign-out) -
+ *   this is the real brute-force signal: many `login_failure` rows for the
+ *   same IP or email in a short time.
+ * - `sessions/{sessionId}` is a single doc per browser session that gets
+ *   overwritten (not appended) with whichever page it's currently on -
+ *   answers "who is on the site right now, and where" without an
+ *   ever-growing table of every past page view, which would cost far more
+ *   to store and be far slower to read for that same question.
+ *
+ * Honest limit, worth knowing: this only ever sees sign-in attempts made
+ * through this app's own UI. Someone hitting Firebase Auth's own REST API
+ * directly, bypassing the app entirely, never reaches this function at
+ * all - Firebase/Google's own abuse protection is what actually guards
+ * against that; this is for watching what happens through the app itself.
+ */
+exports.recordSecurityEvent = functions.https.onCall(async (data, context) => {
+  const EVENTS = ["login_success", "login_failure", "logout", "page_view"];
+  const event = data && data.event;
+  if (!EVENTS.includes(event)) {
+    throw new functions.https.HttpsError("invalid-argument", `event must be one of: ${EVENTS.join(", ")}`);
+  }
+
+  // Behind Firebase Hosting/Cloud Functions' own proxy, req.ip is the
+  // proxy's own address, not the visitor's - the real one is the first
+  // entry of x-forwarded-for (set by the proxy itself, not sent by
+  // whoever is calling this, so it can't just be spoofed in the call).
+  const forwarded = context.rawRequest && context.rawRequest.headers && context.rawRequest.headers["x-forwarded-for"];
+  const ip = (typeof forwarded === "string" && forwarded.length > 0)
+    ? forwarded.split(",")[0].trim()
+    : ((context.rawRequest && context.rawRequest.ip) || null);
+  const userAgent = (context.rawRequest && context.rawRequest.headers && context.rawRequest.headers["user-agent"]) || null;
+
+  const uid = context.auth ? context.auth.uid : null;
+  // Only ever trust the email a signed-in call carries on its own verified
+  // ID token, never whatever string the caller sent - except for a
+  // login_failure, which by definition has no verified identity to read
+  // one from, so the attempted email is all there is to go on there.
+  const email = context.auth
+    ? (context.auth.token && context.auth.token.email) || null
+    : (typeof data.email === "string" ? data.email.slice(0, 200) : null);
+
+  const db = admin.firestore();
+
+  if (event === "login_success" || event === "login_failure" || event === "logout") {
+    await db.collection("securityEvents").add({
+      event,
+      uid,
+      email,
+      reason: typeof data.reason === "string" ? data.reason.slice(0, 200) : null,
+      ip,
+      userAgent,
+      timestamp: FieldValue.serverTimestamp(),
+    });
+  }
+
+  const sessionId = typeof data.sessionId === "string" && data.sessionId.length > 0 ? data.sessionId : null;
+  if (sessionId) {
+    const ref = db.collection("sessions").doc(sessionId);
+    const update = {
+      uid,
+      email,
+      ip,
+      userAgent,
+      page: typeof data.page === "string" ? data.page.slice(0, 300) : null,
+      lastSeenAt: FieldValue.serverTimestamp(),
+    };
+    const snap = await ref.get();
+    if (!snap.exists) update.firstSeenAt = FieldValue.serverTimestamp();
+    await ref.set(update, { merge: true });
+  }
+
+  return { ok: true };
+});
+
+/**
  * Fires when a donation's status changes to approved, wrong_bank, or
  * rejected. Different shape from onNoticeBroadcast and
  * sendScheduledBroadcasts below - both of those resolve a whole audience
@@ -2211,7 +2299,7 @@ exports.payfastNotify = functions.https.onRequest(async (req, res) => {
     // it's logged above for a human to go find.
     res.status(200).send("OK");
   }
-});
+});
 
 // ---------- efunda_chat: the shared in-app chat ----------
 // Sending, the location vault, photo checks and push come from the shared package

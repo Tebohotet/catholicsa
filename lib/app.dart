@@ -15,7 +15,6 @@ import 'screens/admin_panel_screen.dart';
 import 'screens/pdf_viewer_screen.dart';
 import 'screens/bible_screen.dart';
 import 'screens/account_screen.dart';
-import 'screens/messaging/messages_inbox_screen.dart';
 import 'screens/messaging/chat_home_screen.dart';
 import 'package:efunda_chat/efunda_chat.dart' show ChatThread;
 import 'screens/know_your_stuff_screen.dart';
@@ -39,7 +38,7 @@ import 'screens/super_admin_development_screen.dart';
 import 'screens/super_admin_designer_screen.dart';
 import 'screens/super_admin_directory_screen.dart';
 import 'screens/super_admin_parishes_screen.dart';
-import 'screens/messaging/chat_screen.dart';
+import 'screens/messaging/open_chat_screen.dart';
 import 'screens/priest_profile_screen.dart';
 import 'screens/user_profile_screen.dart';
 import 'screens/server_driven_page_screen.dart';
@@ -269,7 +268,12 @@ GoRouter _buildAppRouter() {
         // Listings/Bible Bookmarks/Bible Notes, Shop, Know Your Stuff, Events,
         // Search, Settings, Privacy Policy, Bible).
         GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
-        GoRoute(path: '/messages', builder: (context, state) => const MessagesInboxScreen()),
+        // 2026-12-22: Messages replaced by Chat everywhere in the UI
+        // (CHAT.md section 3) - this keeps any old bookmark/shared link
+        // working by sending it straight to the real chat page instead.
+        // messages_inbox_screen.dart is not deleted (kept for CHAT.md's
+        // own old-conversation migration script), just unreferenced here.
+        GoRoute(path: '/messages', redirect: (context, state) => '/chat'),
         // New shared chat (efunda_chat phase 1), beside the old /messages until it is tested.
         GoRoute(path: '/chat', builder: (context, state) => const ChatHomeScreen()),
         // Moderators' reports inbox (before /chat/:conversationId so "reports" is not taken as an id).
@@ -289,12 +293,13 @@ GoRouter _buildAppRouter() {
         // public profile, a user's public profile, a server-driven page, the
         // Page Management screen itself, the diagnostics page, and a
         // church's course list/detail.
+        // Old one-to-one chat link (printed/shared before efunda_chat
+        // existed) - starts (or finds) the real chat with that person and
+        // hands off to it, rather than opening the old screen. See
+        // OpenChatWithUserScreen's own doc comment.
         GoRoute(
           path: '/messages/:otherUid',
-          builder: (context, state) => ChatScreen(
-            otherUid: state.pathParameters['otherUid']!,
-            otherName: state.uri.queryParameters['otherName'] ?? '',
-          ),
+          builder: (context, state) => OpenChatWithUserScreen(otherUid: state.pathParameters['otherUid']!),
         ),
         GoRoute(
           path: '/priest/:parishId/:priestId',
