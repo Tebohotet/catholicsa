@@ -2111,3 +2111,73 @@ pushing blind.
 
 **PR #40** ("Security audit log + replace Messages with Chat") - opened and merged into `main`,
 deploy green.
+
+**Developer Hub (PR #43, fixed in #44)** - three deliberately separate data sources, each serving a
+different purpose:
+- `assets/devlog.json` - a bundled, git-committed structured log (`id` = PR number, date, title,
+  summary, status, nextSteps), mirrors this file's own rounds but machine-readable. Added to
+  `pubspec.yaml`'s `flutter: assets:` list.
+- `devNotes/{entryId}` in Firestore - Super Admin read+write, deliberately NOT tamper-proof like
+  `securityEvents`/`sessions`: these are the project owner's own working notes/priority flags, meant
+  to be edited. Rule added right after the `sessions` block in `firestore.rules`.
+- New `exports.getDevOpsStatus` in `functions/index.js` - Super-Admin-gated callable (same
+  `context.auth` + `users/{uid}` doc check as `syncFeastCalendar`), reads `GITHUB_TOKEN` from
+  `process.env`, fetches `/actions/runs` and `/pulls?state=open` from the GitHub API via native
+  `fetch` (Node 22), flags any PR whose body matches
+  `/needs?\s+(your|the project owner'?s)\s+(input|decision)/i` as `needsInput: true` - ties into the
+  daily automated bot's own documented habit of saying so when it's stuck.
+
+New `lib/services/dev_log_service.dart` wraps all three: `getEntries()` (loads+caches
+`devlog.json`), `getNotes()`/`setNote()` (`devNotes`), `getLiveStatus()` (calls `getDevOpsStatus`).
+New `lib/screens/developer_hub_screen.dart` (~320 lines) - live-status card (build rows + open-PR
+list with a flag icon for `needsInput`; on `FirebaseFunctionsException` code `failed-precondition`,
+shows a plain-English `GITHUB_TOKEN` setup card instead of an error) above a scrollable list of
+devlog entries (priority dot, status chip, note/priority dialog). New `AdminMenuCard` on
+`super_admin_hub_screen.dart`, right after Security.
+
+**Real incident, caught and fixed same day**: PR #43 shipped `getDevOpsStatus` wrapped in
+`functions.runWith({ secrets: ["GITHUB_TOKEN"] })` before the `GITHUB_TOKEN` secret existed in
+Secret Manager. Firebase refuses to deploy the entire batch (hosting + every function + rules) if
+any declared secret has no version yet - broke production's "Build and Deploy" on merge. Root-caused
+from the actual error text (`Secret ... not found or has no versions`), fixed in PR #44 by removing
+the `runWith({ secrets: [...] })` wrapper entirely (the function already handles
+`process.env.GITHUB_TOKEN` being `undefined` via an explicit `if (!token) throw failed-precondition`)
+- comment left in code to add the binding back only once the secret actually exists. Confirmed
+fixed: the next `main` build (PR #44's merge) went green.
+
+**Staging environment (PR #45, #46)** - completed a plan `.github/workflows/deploy.yml` had already
+half-scaffolded (its own header comment already described main->production / develop->staging,
+before this round): push to `develop` now builds and deploys to a fully separate Firebase project,
+`catholicsa-dev`, isolated from production's Firestore/Auth/Storage entirely. New
+`lib/config/app_environment.dart` (`AppEnvironment.isStaging` reads `--dart-define=APP_ENV`), new
+`lib/firebase_options_dev.dart` (generated via `flutterfire configure --project=catholicsa-dev`).
+`lib/main.dart`'s `Firebase.initializeApp` now picks dev vs prod options based on
+`AppEnvironment.isStaging`.
+
+`flutterfire configure` also silently rewrote `android/app/google-services.json` (pointed at
+catholicsa-dev) and collapsed `firebase.json` to a near-empty stub - both caught via
+`git diff`/`git status` and discarded via `git checkout --`, never committed. Flagged as a standing
+gotcha in the new `FIREBASE_SETUP_CHECKLIST.md`.
+
+`catholicsa-dev`'s first-ever deploy needed a real chain of one-time GCP/IAM setup (not code) before
+it would go green - now documented in full, generically, in new root file
+`FIREBASE_SETUP_CHECKLIST.md` (PR #47) for reuse on any future new project: Editor role (covers
+enabling ~10 APIs one at a time), Cloud Functions Admin (needed for the public `payfastNotify`
+webhook), Secret Manager Admin (needed for the `CHAT_LOCATION_KEY` secret binding), manual
+Storage/Firestore "Get Started" console clicks, and `--force` on the `firebase deploy` command
+(PR #46) so a brand-new project's artifact-registry cleanup policy gets set automatically instead of
+turning an otherwise fully-successful deploy into a failed job. Confirmed fully green end to end:
+`develop`'s first clean run (`51143254098`) - hosting, Firestore rules/indexes, Storage rules, all
+~40 Cloud Functions.
+
+**Stale stash cleaned up**: a `git stash` entry from 2026-12-20 (branch `fix/presence-and-audit-tools`)
+was found still sitting uncommitted mid-session - PROGRESS.md/PROJECT_STATUS.md round-5 text and a
+`lib/app.dart` comment. All three confirmed, by direct comparison against the current file contents,
+to already be present verbatim on `main`/`develop` (shipped via a different path at the time).
+Dropped with `git stash drop` - zero data loss.
+
+**Still open**: `docs.catholicsa.co.za` / `developer.catholicsa.co.za` (next up); seeding
+`catholicsa-dev` with test data (the "Seed Firestore" GitHub Action is currently hardcoded to
+production only); adding the `GITHUB_TOKEN` secret + restoring its `runWith` binding on
+`getDevOpsStatus` whenever the project owner is ready; the Association/Product detail fetch-by-id
+refactor; the ~25-page Basics audit.
