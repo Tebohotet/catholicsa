@@ -9,6 +9,7 @@ import 'super_admin_directory_screen.dart';
 import 'super_admin_parishes_screen.dart';
 import 'logs_section.dart';
 import 'security_section.dart';
+import 'developer_hub_screen.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
@@ -122,6 +123,13 @@ class SuperAdminHubScreen extends StatelessWidget {
                       title: 'Security',
                       child: SecuritySection(),
                     ))),
+                  ),
+                  const SizedBox(height: 8),
+                  AdminMenuCard(
+                    icon: Icons.dashboard_customize_outlined,
+                    title: 'Developer Hub',
+                    subtitle: 'The progress log, live GitHub build/PR status, and your own notes and priority flags - the project owner\'s own "something like ClickUp, but for the app" ask.',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperHubScreen())),
                   ),
                 ],
               ),

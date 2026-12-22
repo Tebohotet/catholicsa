@@ -196,6 +196,98 @@ exports.recordSecurityEvent = functions.https.onCall(async (data, context) => {
 });
 
 /**
+ * Developer Hub (project owner's own ask, 2026-12-22: "I want to view the
+ * Current on app as a developer... what is on live and dev environments...
+ * notify if I have a pull request or the bot needs my input"). Reads
+ * straight from GitHub's own API server-side - a Flutter Web client has
+ * nowhere safe to keep a GitHub token, so this is the only place it can
+ * live. Super Admin/Developer only, same pattern as syncFeastCalendar
+ * below: read the caller's own user doc rather than trust anything the
+ * call itself claims.
+ *
+ * Needs a GITHUB_TOKEN secret (read-only Actions + Pull requests access on
+ * this one repo) added once via `firebase functions:secrets:set
+ * GITHUB_TOKEN` - never typed anywhere in chat or committed to the repo.
+ * Until that's set, this throws a clear failed-precondition rather than a
+ * confusing network error.
+ */
+exports.getDevOpsStatus = functions.runWith({ secrets: ["GITHUB_TOKEN"] }).https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError("unauthenticated", "Sign in required.");
+  }
+  const db = admin.firestore();
+  const callerDoc = await db.collection("users").doc(context.auth.uid).get();
+  const callerData = callerDoc.exists ? callerDoc.data() : {};
+  if (!(callerData.isSuperAdmin === true || callerData.isDeveloper === true)) {
+    throw new functions.https.HttpsError("permission-denied", "Super Admin only.");
+  }
+
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) {
+    throw new functions.https.HttpsError("failed-precondition", "GITHUB_TOKEN secret isn't set up yet.");
+  }
+
+  const repo = "Tebohotet/catholicsa";
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "catholicsa-dev-hub",
+  };
+
+  async function githubGet(path) {
+    const res = await fetch(`https://api.github.com${path}`, { headers });
+    if (!res.ok) {
+      throw new functions.https.HttpsError("internal", `GitHub API ${path} returned ${res.status}`);
+    }
+    return res.json();
+  }
+
+  const [runs, pulls] = await Promise.all([
+    githubGet(`/repos/${repo}/actions/runs?per_page=15`),
+    githubGet(`/repos/${repo}/pulls?state=open&per_page=20`),
+  ]);
+
+  // Latest run per branch - "main" is live, "staging" is the dev
+  // environment (see the Firebase Hosting staging-channel work). Runs
+  // come back newest first already, so the first one seen per branch is
+  // the latest.
+  const latestByBranch = {};
+  for (const run of runs.workflow_runs || []) {
+    if (!latestByBranch[run.head_branch]) {
+      latestByBranch[run.head_branch] = {
+        status: run.status,
+        conclusion: run.conclusion,
+        branch: run.head_branch,
+        htmlUrl: run.html_url,
+        createdAt: run.created_at,
+        workflowName: run.name,
+      };
+    }
+  }
+
+  const openPulls = (pulls || []).map((pr) => ({
+    number: pr.number,
+    title: pr.title,
+    branch: pr.head ? pr.head.ref : null,
+    author: pr.user ? pr.user.login : null,
+    htmlUrl: pr.html_url,
+    draft: pr.draft,
+    createdAt: pr.created_at,
+    // The daily bot's own ground rule (PROJECT_STATUS.md): when it's
+    // blocked on a decision only the project owner can make, it says so
+    // in the PR instead of guessing - surface that straight here as
+    // "needs your input" rather than just "PR open".
+    needsInput: typeof pr.body === "string" && /needs?\s+(your|the project owner'?s)\s+(input|decision)/i.test(pr.body),
+  }));
+
+  return {
+    live: latestByBranch["main"] || null,
+    staging: latestByBranch["staging"] || null,
+    openPulls,
+  };
+});
+
+/**
  * Fires when a donation's status changes to approved, wrong_bank, or
  * rejected. Different shape from onNoticeBroadcast and
  * sendScheduledBroadcasts below - both of those resolve a whole audience

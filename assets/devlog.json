@@ -1,0 +1,26 @@
+[
+  {
+    "id": "38",
+    "date": "2026-12-22",
+    "title": "Super admin lockout fixed, Admin Panel locked down, 8 new page links added",
+    "summary": "Fixed a timing bug that could lock a Super Admin out of their own panel after a refresh or shared link. Closed a real gap where anyone with the link could see and use a parish's Admin Panel whether or not they actually managed it. Added 8 page links Page Management had flagged as missing, removed the dead onboarding screen, and built one reusable \"Chat about this\" button for bookings/orders/intentions going forward.",
+    "status": "done",
+    "nextSteps": "Association detail and Product detail still need the bigger fetch-by-id change."
+  },
+  {
+    "id": "40",
+    "date": "2026-12-22",
+    "title": "Security audit log (sign-ins/outs, sessions, IP) + Messages replaced with Chat",
+    "summary": "New Security section on the Super Admin hub: every sign-in, failed sign-in and sign-out with IP address, a brute-force warning banner, and who's active right now - including anonymous visitors and which page they're on. Can't be cleared by anyone, not even a Super Admin, on purpose. Separately, every \"Messages\" button/menu item now says \"Chat\" and opens the real shared chat; old links still redirect; nothing was deleted.",
+    "status": "done",
+    "nextSteps": "Only catches sign-in attempts made through the app itself, not someone attacking Firebase Auth's API directly."
+  },
+  {
+    "id": "pending-devhub",
+    "date": "2026-12-22",
+    "title": "Developer Hub: live PR/deploy status, your own notes and priority flags",
+    "summary": "This page. Shows this same progress log, plus live status pulled straight from GitHub (latest build on live and staging, and any pull request open right now - including a flag for one the daily automated bot says it's stuck on), plus a place to add your own notes and mark priority on any entry.",
+    "status": "in_progress",
+    "nextSteps": "Needs a one-time GitHub access token added as a Firebase secret before the live status card will show anything real - see that card for the exact steps."
+  }
+]
