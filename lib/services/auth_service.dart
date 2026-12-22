@@ -11,6 +11,7 @@ import '../config/google_desktop_oauth_config.dart';
 import 'notification_service.dart';
 import 'engagement_service.dart';
 import 'presence_service.dart';
+import 'security_log_service.dart';
 import 'firestore_service.dart' show FirestoreService, PublicProfileService;
 
 /// Handles Google Sign-In and makes sure a corresponding /users/{uid}
@@ -67,7 +68,7 @@ class AuthService {
       idToken: googleAuth.idToken,
     );
 
-    final userCredential = await _auth.signInWithCredential(credential);
+    final userCredential = await _signInWithCredentialAudited(credential);
     final user = userCredential.user;
     if (user != null) {
       await _ensureUserDoc(user);
@@ -85,6 +86,29 @@ class AuthService {
       PresenceService.markActiveNow();
     }
     return user;
+  }
+
+  /// Shared by every sign-in path below (Google, Google/Windows, email) -
+  /// the one place that actually calls Firebase Auth's own
+  /// signInWithCredential/signInWithEmailAndPassword, so the audit trail
+  /// (security_log_service.dart) can't be missed from a new sign-in method
+  /// added later without also remembering to wire it in by hand. Records
+  /// success or failure either way, then rethrows exactly what Firebase
+  /// Auth threw - this never changes what the caller/UI actually sees,
+  /// only adds the audit record alongside it.
+  Future<UserCredential> _signInWithCredentialAudited(AuthCredential credential) async {
+    try {
+      final result = await _auth.signInWithCredential(credential);
+      SecurityLogService.recordLoginSuccess();
+      return result;
+    } on FirebaseAuthException catch (e) {
+      // credential (Google's OAuthCredential here) carries no email of its
+      // own to report - brute-forcing an OAuth sign-in isn't the realistic
+      // attack this exists to catch anyway (see
+      // signInWithEmailAndPassword's own audited wrapper below for that).
+      SecurityLogService.recordLoginFailure(reason: e.code);
+      rethrow;
+    }
   }
 
   /// Real Google Sign-In on Windows, via google_sign_in_all_platforms
@@ -116,7 +140,7 @@ class AuthService {
       idToken: googleCredentials.idToken,
     );
 
-    final userCredential = await _auth.signInWithCredential(credential);
+    final userCredential = await _signInWithCredentialAudited(credential);
     final user = userCredential.user;
     if (user != null) {
       await _ensureUserDoc(user);
@@ -147,10 +171,20 @@ class AuthService {
   /// alternative (same as on mobile/web) since it comes with its own
   /// "Forgot password?" flow already built.
   Future<User?> signInWithEmailAndPassword(String email, String password) async {
-    final userCredential = await _auth.signInWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    // The realistic brute-force target (CHAT.md's sibling ask, 2026-12-22:
+    // "so that I can easy spot brut force") - unlike the Google paths
+    // above, a password can genuinely be guessed, repeatedly, against one
+    // known email. [email] is reported on failure specifically so many
+    // `login_failure` rows for the same one, in a short time, stands out
+    // in the new Security section (security_section.dart).
+    final UserCredential userCredential;
+    try {
+      userCredential = await _auth.signInWithEmailAndPassword(email: email, password: password);
+      SecurityLogService.recordLoginSuccess();
+    } on FirebaseAuthException catch (e) {
+      SecurityLogService.recordLoginFailure(email: email, reason: e.code);
+      rethrow;
+    }
     final user = userCredential.user;
     if (user != null) {
       await _ensureUserDoc(user);
@@ -194,6 +228,11 @@ class AuthService {
   Future<void> signOut() async {
     final uid = _auth.currentUser?.uid;
     if (uid != null) {
+      // Recorded here, before _auth.signOut() below - the Cloud Function
+      // reads the caller's uid/email off the ID token it's still carrying
+      // at this point; a moment later there'd be no signed-in token left
+      // to read one from at all.
+      SecurityLogService.recordLogout();
       try {
         await NotificationService().removeTokenOnSignOut(uid);
       } catch (_) {

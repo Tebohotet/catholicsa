@@ -295,8 +295,13 @@ final List<PageRegistryEntry> appPages = [
   const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
   const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics,
       navBasics: 'Uses the shared AppPageHeader widget.'),
-  const PageRegistryEntry(name: 'Messages inbox', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
-  const PageRegistryEntry(name: 'Chat thread', route: '/messages/:otherUid', sourceFile: 'screens/messaging/chat_screen.dart'),
+  // 2026-12-22: Messages replaced by Chat everywhere in the UI (CHAT.md
+  // section 3) - /messages now just redirects to /chat in app.dart.
+  // messages_inbox_screen.dart/chat_screen.dart stay on disk (CHAT.md's
+  // own old-conversation migration script may still need them), just no
+  // longer reachable as their own pages.
+  const PageRegistryEntry(name: 'Messages inbox (redirects to Chat)', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
+  const PageRegistryEntry(name: 'Chat thread (old link, opens real Chat)', route: '/messages/:otherUid', sourceFile: 'screens/messaging/open_chat_screen.dart'),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
       navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
       accessRoles: 'Public - no sign-in needed.',

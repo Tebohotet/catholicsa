@@ -436,10 +436,14 @@ class _SignedInView extends ConsumerWidget {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
-            // Real URL + working back, same reasoning as Super Admin above.
-            onPressed: () => context.push('/messages'),
-            icon: const Icon(Icons.chat_bubble_outline, size: 16),
-            label: const Text('Messages'),
+            // 2026-12-22: was "Messages" -> /messages (the old one-to-one
+            // inbox). Replaced with the real shared chat (CHAT.md section
+            // 3, "Replace the old Messages with Chat") - the old screen
+            // isn't deleted (CHAT.md's own migration script may still need
+            // its data), just no longer linked to from here.
+            onPressed: () => context.push('/chat'),
+            icon: const Icon(Icons.forum_outlined, size: 16),
+            label: const Text('Chats'),
           ),
           const SizedBox(height: 10),
           const _FavouritesPrivacyToggle(),

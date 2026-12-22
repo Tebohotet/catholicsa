@@ -287,6 +287,25 @@ service cloud.firestore {
       allow create: if true;
     }
 
+    // Security/audit trail (sign-ins, sign-outs, failed sign-ins, and
+    // which page a visitor is on right now) - written ONLY by
+    // recordSecurityEvent (functions/index.js), never directly by a
+    // client, so an IP address or a failed-login record can't be forged
+    // by whoever is calling this. Firestore rules don't apply to the
+    // Admin SDK the function uses, so `allow write: if false` here only
+    // blocks a DIRECT client write attempt - the function's own writes go
+    // through regardless. Read is Super Admin/Developer only, stricter
+    // than appLogs above: this holds real IP addresses, which is personal
+    // information.
+    match /securityEvents/{eventId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+    match /sessions/{sessionId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
     // A growing, shared list of patronage tags - "Patron of travelers"
     // gets typed once, ever, then reused as a real option on every saint
     // after that, rather than retyped slightly differently each time.

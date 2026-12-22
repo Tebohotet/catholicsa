@@ -8,6 +8,7 @@ import 'super_admin_designer_screen.dart';
 import 'super_admin_directory_screen.dart';
 import 'super_admin_parishes_screen.dart';
 import 'logs_section.dart';
+import 'security_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
@@ -110,6 +111,16 @@ class SuperAdminHubScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(
                       title: 'Logs',
                       child: LogsSection(),
+                    ))),
+                  ),
+                  const SizedBox(height: 8),
+                  AdminMenuCard(
+                    icon: Icons.security,
+                    title: 'Security',
+                    subtitle: 'Every sign-in, failed sign-in and sign-out, plus who is on the site right now (signed in or not) and on which page - the project owner\'s own "so that I can easy spot brut force" ask.',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(
+                      title: 'Security',
+                      child: SecuritySection(),
                     ))),
                   ),
                 ],
