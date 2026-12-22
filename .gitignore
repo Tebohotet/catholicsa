@@ -60,3 +60,7 @@ node_modules/
 functions/node_modules/
 firestore-tests/node_modules/
 .firebase/
+
+# docs-site / developer-site (VitePress) build output and caches.
+**/.vitepress/dist
+**/.vitepress/cache

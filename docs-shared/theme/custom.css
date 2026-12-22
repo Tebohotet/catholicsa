@@ -1,0 +1,106 @@
+/*
+ * One shared design for docs.catholicsa.co.za and developer.catholicsa.co.za.
+ *
+ * These are the exact same design tokens as lib/theme/app_theme.dart (the
+ * Flutter app's own AppColors + serif heading font), so both docs sites
+ * actually look like part of the same product instead of generic VitePress
+ * defaults. If the app's own palette ever changes, update AppColors there
+ * and this file to match - this is the one other place those colors are
+ * duplicated.
+ *
+ * Both docs-site and developer-site import this same file - edit it once,
+ * both sites pick up the change.
+ */
+
+:root {
+  /* --- CatholicSA brand tokens (see lib/theme/app_theme.dart) --- */
+  --csa-ink: #26241f;
+  --csa-paper: #e9e2d0;
+  --csa-paper-dark: #ddd3ba;
+  --csa-stone: #324054;
+  --csa-stone-dark: #232c3a;
+  --csa-brass: #a9822f;
+  --csa-sage: #4c7a5e;
+  --csa-serif: 'Times New Roman', Georgia, serif;
+
+  /* --- VitePress theme variable overrides --- */
+  --vp-c-brand-1: var(--csa-brass);
+  --vp-c-brand-2: var(--csa-brass);
+  --vp-c-brand-3: var(--csa-brass);
+  --vp-c-brand-soft: rgba(169, 130, 47, 0.14);
+
+  --vp-c-bg: var(--csa-paper);
+  --vp-c-bg-alt: var(--csa-paper-dark);
+  --vp-c-bg-soft: var(--csa-paper-dark);
+
+  --vp-c-text-1: var(--csa-ink);
+  --vp-c-text-2: rgba(38, 36, 31, 0.78);
+  --vp-c-text-3: rgba(38, 36, 31, 0.56);
+
+  --vp-c-divider: rgba(38, 36, 31, 0.14);
+
+  --vp-nav-bg-color: var(--csa-stone);
+  --vp-sidebar-bg-color: var(--csa-paper-dark);
+
+  --vp-button-brand-bg: var(--csa-brass);
+  --vp-button-brand-hover-bg: #8f6e27;
+  --vp-button-brand-border: var(--csa-brass);
+  --vp-button-brand-text: #ffffff;
+}
+
+/* Dark mode: swap to the stone/stoneDark side of the same palette, same
+   family of colors as the app's own dark surfaces, not a different brand. */
+.dark {
+  --vp-c-bg: var(--csa-stone-dark);
+  --vp-c-bg-alt: var(--csa-stone);
+  --vp-c-bg-soft: var(--csa-stone);
+
+  --vp-c-text-1: #ece6d6;
+  --vp-c-text-2: rgba(236, 230, 214, 0.78);
+  --vp-c-text-3: rgba(236, 230, 214, 0.56);
+
+  --vp-c-divider: rgba(236, 230, 214, 0.14);
+
+  --vp-nav-bg-color: var(--csa-stone-dark);
+  --vp-sidebar-bg-color: var(--csa-stone-dark);
+}
+
+/* Headings in the app's own serif, matching SectionLabel's roman-numeral
+   header style - the same "I. Section Title" feel the app itself uses. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.VPNavBarTitle .title,
+.VPHero .name,
+.VPHero .text {
+  font-family: var(--csa-serif);
+}
+
+.vp-doc h2 {
+  border-top: none;
+  border-bottom: 1px solid var(--vp-c-divider);
+  padding-bottom: 8px;
+}
+
+/* The brass "Pill" tag look, reused here for callouts/status labels. */
+.csa-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: var(--csa-brass);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.csa-pill.sage {
+  background: var(--csa-sage);
+}
+
+.csa-pill.outline {
+  background: transparent;
+  color: var(--csa-ink);
+  border: 1px solid rgba(38, 36, 31, 0.35);
+}
