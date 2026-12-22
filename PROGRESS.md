@@ -1697,3 +1697,58 @@ Product detail need a bigger change (loading the thing by its id,
 instead of being handed the whole thing up front) - not done this
 round. The ~25 pages not yet checked for nav/description/menu-fixed/
 access roles are also still open.
+
+
+## 2026-12-22 (later same day) - New: who's signing in/out and from where; Messages replaced with Chat everywhere
+
+You asked for two things: a proper audit trail (log in to log out,
+unidentified visitors too, IP addresses, easy to spot brute force), and
+for "Messages" to become "Chat" everywhere without deleting the old
+screens. Both are done.
+
+What's new - Security:
+- A new "Security" card on the Super Admin hub, with two tabs.
+- "Sign-in events": every sign-in, every failed sign-in, and every
+  sign-out, with who it was (or blank if we don't know), their IP
+  address, and when. A red banner appears on its own if the same IP
+  address or email fails to sign in 5+ times within an hour, so a
+  brute-force attempt is easy to spot at a glance.
+- "Active sessions": everyone in the app right now, including people
+  just browsing without an account, and which page each one is on.
+  The existing "who's online" tracking only ever watched signed-in
+  accounts - this is the part that now also catches an unidentified
+  visitor.
+- This log can't be cleared or deleted by anyone, not even a Super
+  Admin - that's deliberate, since a log meant to catch a break-in
+  attempt has to stay tamper-proof.
+- Honest limit, so it's not oversold: this only sees sign-in attempts
+  made through the app itself. Someone who attacks the sign-in system
+  directly, bypassing the app, would not show up here.
+
+What's new - Messages to Chat:
+- Every "Messages" button and menu item (Account screen, the profile
+  menu) now says "Chat" or "Chats" and opens the real shared chat.
+- Any old link to the old one-to-one chat (e.g. one shared or
+  bookmarked before Chat existed) still works - it now redirects
+  straight into the real chat instead of opening the old inbox.
+- Nothing was deleted. The old Messages screens are still in the
+  project, just not linked to from anywhere, in case they're still
+  needed for moving old conversations across later.
+
+Please test:
+- Sign out, then try signing in with a wrong password a few times -
+  check Super Admin -> Security -> Sign-in events. You should see each
+  failed attempt with your IP address, and the warning banner once
+  you've done it 5 times inside an hour.
+- Sign in normally - the same screen should show it as a successful
+  sign-in.
+- While signed in, open Super Admin -> Security -> Active sessions -
+  you should see yourself there with the page you're currently on.
+- Open the Account screen and the profile menu - "Messages" should now
+  read "Chat"/"Chats".
+- If you have an old chat link lying around, try it - it should take
+  you straight into the real chat, not an old inbox screen.
+
+Still open (same as last round): Association detail and Product
+detail need the bigger fetch-by-id change; the ~25 pages not yet
+checked for nav/description/menu-fixed/access roles.
