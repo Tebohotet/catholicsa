@@ -7,7 +7,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:efunda_maps/efunda_maps.dart';
 import 'package:efunda_chat/efunda_chat.dart';
-import 'firebase_options.dart';
+import 'firebase_options.dart' as prod_firebase_options;
+import 'firebase_options_dev.dart' as dev_firebase_options;
+import 'config/app_environment.dart';
 import 'services/log_service.dart';
 import 'services/public_profile_service.dart' show startPublicProfileSync;
 import 'app.dart';
@@ -29,7 +31,13 @@ Future<void> main() async {
     // Maps (map pictures and church directions) from Geoapify, shared with Ilapha through efunda_maps.
     // Build with --dart-define=GEOAPIFY_KEY=... ; without it the free OpenStreetMap services are used (development only).
     GeoMaps.configure(apiKey: const String.fromEnvironment('GEOAPIFY_KEY'), userAgent: 'co.za.catholicsa');
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    // Staging builds (--dart-define=APP_ENV=staging) talk to the fully
+    // separate catholicsa-dev project instead - see config/app_environment.dart.
+    await Firebase.initializeApp(
+      options: AppEnvironment.isStaging
+          ? dev_firebase_options.DefaultFirebaseOptions.currentPlatform
+          : prod_firebase_options.DefaultFirebaseOptions.currentPlatform,
+    );
     // Shared chat (efunda_chat). Must match functions/chat.js: region, root, location rule, consent version.
     EfundaChat.init(const ChatConfig(
       app: 'catholicsa',
