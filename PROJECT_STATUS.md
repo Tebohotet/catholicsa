@@ -515,6 +515,7 @@ This is a lot of real, valuable work, but trying to build all six at once - espe
 - Never open, read, or print the contents of any credential or secret file (`serviceAccountKey.json`, `.env`, etc.).
 - If a task needs a decision only the project owner can make - a design choice, missing content only they have, a product tradeoff - stop and describe the blocker in the PR or an issue instead of guessing.
 - Keep changes scoped to the one item being worked. Don't bundle unrelated fixes into the same PR.
+- Starting 2026-12-22: tag each dated round's heading in this file and in `PROGRESS.md` with its PR number once merged, e.g. `## [PR #40] 2026-12-22 - ...`. This gives every round a stable ID the in-app Developer Hub can reference and link straight back to the PR. Applied going forward only - older rounds weren't retrofitted.
 - Only public-domain Bible translations get synced/stored in full (Douay-Rheims is confirmed public domain - see `syncFullBible`'s `BIBLE_SOURCES` comments). The project owner has copies of the Ignatius Bible (RSV, 2nd Catholic Edition) and the NRSV on their own machine for personal reference, but holds no license for either, and isn't pursuing one. Do not add a sync source, parser, or any bulk storage of either translation's text - both are under active copyright held by their publishers (Ignatius Press / National Council of Churches).
 - Hymn audio synthesis was instrumental-only until the project owner explicitly asked for real sung lyrics in chat tonight - that feature is now built (see Done section) but not yet working end to end (voice still not audible after the first fix; real diagnostic logging was added - see "Next up"). Instrumental tune/note accuracy is a separate, still-ongoing concern they're getting outside musical advice on. Don't touch the sung-voice code until the "finish debugging" item above is resolved.
 - App branding (the logo/wordmark) and major development changes need the project owner's approval before shipping - don't swap the logo, redesign the shared look-and-feel, or make a structural/architectural change without checking first. This does NOT apply to an individual church admin managing their own church's own content (photos, hours, history, etc.) from their own church panel (`showChurchFormDialog` and friends) - that stays fully self-service, same as always. Noted 2026-12-14, the project owner's own words: "Changing the logo and major development changes will need approvals, but the church admin can do so willingly on their own panel."
@@ -2012,7 +2013,7 @@ already added to this branch (4 chat phases, `CHAT.md`) - opened and merged into
 day, deploy green.
 
 
-## 2026-12-22 (later same day) - Security audit log (sign-ins/outs, sessions, IP); Messages replaced with Chat in nav
+## [PR #40] 2026-12-22 (later same day) - Security audit log (sign-ins/outs, sessions, IP); Messages replaced with Chat in nav
 
 Project owner's ask, verbatim: "Audit logs, shows no logs, I need everything to be audited, from
 log in to log out, unidentified users on which page, IP Address, so that I can easy spot brut

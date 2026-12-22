@@ -1658,7 +1658,7 @@ icon row should now sit centered in the page, and "Report incorrect
 info" should still sit at the far right like before.
 
 
-## 2026-12-22 - Super admin lockout fixed, Admin Panel locked down, 8 new page links added
+## [PR #38] 2026-12-22 - Super admin lockout fixed, Admin Panel locked down, 8 new page links added
 
 Bad news first: the Admin Panel had a real gap - anyone who opened it
 could see and use every edit control, whether or not they actually
@@ -1699,7 +1699,7 @@ round. The ~25 pages not yet checked for nav/description/menu-fixed/
 access roles are also still open.
 
 
-## 2026-12-22 (later same day) - New: who's signing in/out and from where; Messages replaced with Chat everywhere
+## [PR #40] 2026-12-22 (later same day) - New: who's signing in/out and from where; Messages replaced with Chat everywhere
 
 You asked for two things: a proper audit trail (log in to log out,
 unidentified visitors too, IP addresses, easy to spot brute force), and
