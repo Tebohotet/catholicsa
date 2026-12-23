@@ -255,7 +255,14 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
               // so the two don't look identical in the same header.
               FullScreenToggleButton(
                 isFullScreen: _fullScreen,
-                onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                // Also drives fullScreenRailsHiddenForTab (page_header.dart,
+                // see its own doc comment) - tags this tab (3 = Hymns) as
+                // wanting HomeShell's Help/Chat rails hidden, or clears it,
+                // alongside this screen's own `_fullScreen`.
+                onToggle: () => setState(() {
+                  _fullScreen = !_fullScreen;
+                  fullScreenRailsHiddenForTab.value = _fullScreen ? 3 : null;
+                }),
               ),
               IconButton(
                 key: _viewReadingsKey,

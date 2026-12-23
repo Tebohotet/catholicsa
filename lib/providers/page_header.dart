@@ -59,6 +59,21 @@ final currentPageHeader = ValueNotifier<Widget?>(null);
 /// displayIndex/realIndex.
 final activeTabIndex = ValueNotifier<int?>(null);
 
+/// 2026-12-23, project owner's own ask ("when the use click full screen
+/// hide the side and stretch the top nav, example on hymns"): which tab
+/// (if any) currently wants HomeShell's Help/Chat rails hidden entirely -
+/// set by that tab's own FullScreenToggleButton alongside its existing
+/// local `_fullScreen` field (see readings_screen.dart/hymns_screen.dart),
+/// not a plain bool, for the same reason activeTabIndex itself is an
+/// index and not a bool: HomeShell only hides the rails while THIS tab is
+/// also the one actually on screen (`fsTab == realIndex` in
+/// _HomeShellState.build() below) - switching to any other tab stops
+/// matching immediately, so the rails come back on their own the moment
+/// you leave, with nothing to remember to reset. A plain global bool
+/// would leak across tabs the instant you navigated away with it still
+/// on - the exact "full screen then move to another page" bug report.
+final fullScreenRailsHiddenForTab = ValueNotifier<int?>(null);
+
 void registerPageHeader(Widget header) {
   currentPageHeader.value = header;
 }

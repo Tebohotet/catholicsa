@@ -376,7 +376,17 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                         ),
                         FullScreenToggleButton(
                           isFullScreen: _fullScreen,
-                          onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                          // Also drives fullScreenRailsHiddenForTab
+                          // (page_header.dart) - see that field's own doc
+                          // comment: tags this tab (2 = Readings) as the
+                          // one wanting HomeShell's Help/Chat rails hidden,
+                          // or clears it, alongside this screen's own
+                          // `_fullScreen` (which still only widens the
+                          // content itself, via CenteredContent above).
+                          onToggle: () => setState(() {
+                            _fullScreen = !_fullScreen;
+                            fullScreenRailsHiddenForTab.value = _fullScreen ? 2 : null;
+                          }),
                         ),
                         // Embedded, not floating - this tab root already
                         // has its own icons right here in this Row

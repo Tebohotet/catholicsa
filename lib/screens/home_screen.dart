@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
 import '../services/presence_service.dart';
@@ -397,32 +399,89 @@ class _HomeShellState extends State<HomeShell> {
             // narrower ones (most phones) get the same content through two
             // small on-demand buttons instead - see side_rails.dart for why
             // a permanent rail doesn't work there.
-            child: context.isWideForRails
+            // fullScreenRailsHiddenForTab (page_header.dart) - whichever
+            // tab last toggled its own FullScreenToggleButton on, ONLY
+            // while that same tab is still the one actually showing
+            // (fsTab == realIndex): switch to any other tab and this stops
+            // matching on its own, so the rails come straight back with
+            // nothing to explicitly reset - see that field's own doc
+            // comment for the "move to another page" bug this avoids.
+            child: ValueListenableBuilder<int?>(
+              valueListenable: fullScreenRailsHiddenForTab,
+              builder: (context, fsTab, _) {
+                if (fsTab != null && fsTab == realIndex) return widget.child;
+                return context.isWideForRails
                 ? Row(
                     children: [
-                      CollapsibleSideRail(
-                        title: 'Help',
-                        icon: Icons.help_outline,
-                        child: const HelpRailContent(),
+                      // 2026-12-23, project owner's own ask ("no need to
+                      // show empty tile"): Map/Browse have nothing
+                      // registered here (see _syncHelpMenuForTab's own
+                      // default case) - rather than show the rail with its
+                      // "Nothing to drill into on this page yet." empty
+                      // state, skip rendering it at all on those pages and
+                      // give that width back to the content.
+                      ValueListenableBuilder<PageHelpMenu?>(
+                        valueListenable: currentPageHelpMenu,
+                        builder: (context, menu, _) {
+                          if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
+                          return CollapsibleSideRail(
+                            title: 'Help',
+                            icon: Icons.help_outline,
+                            child: const HelpRailContent(),
+                          );
+                        },
                       ),
                       Expanded(child: widget.child),
-                      CollapsibleSideRail(
-                        title: 'Chat',
-                        icon: Icons.chat_bubble_outline,
-                        onRight: true,
-                        child: const ChatRailContent(),
+                      // Same ask, the sign-in half of it ("hide it, when
+                      // the user clicks on it prompt them to sign in"): a
+                      // signed-out visitor can't use the conversation list
+                      // anyway, so this rail stays in its collapsed,
+                      // tab-only form for them - tapping it opens Account's
+                      // own sign-in form (same destination every other
+                      // "Sign in" in the app already uses) instead of
+                      // expanding into content they'd just see a
+                      // "sign in to see your messages" placeholder in.
+                      StreamBuilder<User?>(
+                        stream: AuthService().authStateChanges,
+                        initialData: AuthService().currentUser,
+                        builder: (context, snap) {
+                          final signedIn = snap.data != null;
+                          return CollapsibleSideRail(
+                            title: 'Chat',
+                            icon: Icons.chat_bubble_outline,
+                            onRight: true,
+                            locked: !signedIn,
+                            onLockedTap: signedIn ? null : () => context.push('/account'),
+                            child: const ChatRailContent(),
+                          );
+                        },
                       ),
                     ],
                   )
                 : Stack(
                     children: [
                       widget.child,
-                      RailQuickButtons(
-                        helpContent: const HelpRailContent(),
-                        chatContent: const ChatRailContent(),
+                      ValueListenableBuilder<PageHelpMenu?>(
+                        valueListenable: currentPageHelpMenu,
+                        builder: (context, menu, _) => StreamBuilder<User?>(
+                          stream: AuthService().authStateChanges,
+                          initialData: AuthService().currentUser,
+                          builder: (context, snap) {
+                            final signedIn = snap.data != null;
+                            return RailQuickButtons(
+                              helpContent: const HelpRailContent(),
+                              chatContent: const ChatRailContent(),
+                              showHelp: menu != null && menu.items.isNotEmpty,
+                              chatSignedIn: signedIn,
+                              onChatSignInTap: signedIn ? null : () => context.push('/account'),
+                            );
+                          },
+                        ),
                       ),
                     ],
-                  ),
+                  );
+              },
+            ),
           ),
         ],
       ),

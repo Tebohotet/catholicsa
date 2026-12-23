@@ -233,20 +233,24 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         // it); now it only insets this foreground content,
                         // so the photo/gradient layers above reach every
                         // edge of the banner.
-                        // 2026-12-20: reverted the previous version of this
-                        // comment's fix (removing Center+ConstrainedBox(960)
-                        // entirely) - project owner's own correction: the
-                        // Readings date-nav bar reaching the true edges was
-                        // itself the bug (see readings_screen.dart's own
-                        // fix, same day), not the reference to copy. Every
-                        // page should stay centered/capped at 960 like this
-                        // one always was - the real item 11 fix belongs in
-                        // a shared header widget (see widgets/app_page_
-                        // header.dart), not a per-page cap/uncap change.
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 960),
-                            child: Padding(
+                        // 2026-12-23, project owner's own report (two more
+                        // this round: icons sitting centered instead of
+                        // left-aligned, and too big a gap to the Help/Chat
+                        // rails): superseded the 2026-12-20 decision above
+                        // to stay centered/capped at 960 - that's exactly
+                        // what was causing both. CenteredContent(fullScreen:
+                        // true) drops the cap entirely (same wrapper Map/
+                        // Readings/Hymns/Parish now use, just hardcoded on
+                        // rather than behind a toggle - project owner's own
+                        // call: just the width/alignment fix here, no
+                        // FullScreenToggleButton on this screen). A plain
+                        // Row's children default to the start of whatever
+                        // width it's actually given, so the back button
+                        // lands at the band's true left edge once nothing
+                        // upstream is narrowing/centering that width first.
+                        CenteredContent(
+                          fullScreen: true,
+                          child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                               child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,18 +382,23 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           ],
                         ),
                             ),
-                          ),
-                        ), // closes Padding/ConstrainedBox/Center (restored)
+                        ), // closes Padding/CenteredContent
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Padding(
+                // 2026-12-23: same CenteredContent(fullScreen: true) swap
+                // as the header banner above - this was the second,
+                // separate 960px cap on this screen (everything below the
+                // banner: quick-action buttons, Horarium, Confessions,
+                // Mass Intentions, Clergy, and the rest), so dropping only
+                // the header's cap would have left this part still capped
+                // and still leaving the same oversized gap to the rails.
+                CenteredContent(
+                  fullScreen: true,
+                  child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -740,8 +749,7 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         ],
                       ),
                     ),
-                  ),
-                ),
+                ), // closes Padding/CenteredContent
               ],
             ),
           );
