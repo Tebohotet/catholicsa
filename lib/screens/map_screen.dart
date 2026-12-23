@@ -658,16 +658,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ],
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guards against the backgrounded-tab race - see activeTabIndex's
-      // own doc comment in page_header.dart. Map is tab index 0.
-      if (mounted && activeTabIndex.value == 0) registerPageHeader(header);
-    });
-
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
+            // Registers `header` with HomeShell only while Map (tab index
+            // 0) is the active tab - see PageHeaderRegistrar's own doc
+            // comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 0, header: header),
             const _DailyVerseCard(),
 
             if (_feasibleMasses != null)

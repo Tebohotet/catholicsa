@@ -31,22 +31,32 @@ import 'package:flutter/material.dart';
 /// whenever that's the case.
 final currentPageHeader = ValueNotifier<Widget?>(null);
 
-/// 2026-12-23 fix, found via the project owner's own screenshot: all 4
-/// main tabs stay mounted in the background (StatefulShellRoute keeps
-/// every branch alive, same reason _syncHelpMenuForTab/_syncDiagnosticsForTab
-/// in home_screen.dart already have to account for), and it turns out ALL
-/// of them re-run their build() - and so their registerPageHeader call -
-/// on every single frame, not just the one actually on screen. Without a
-/// guard, whichever tab happens to register LAST each frame silently wins,
-/// regardless of which page is really visible - this is exactly how the
-/// Readings page ended up showing the Hymns header (Hymns, being last in
-/// tab order, was winning the race every time).
+/// 2026-12-23 fix, found via the project owner's own screenshot (the
+/// header was stuck on "Hymns" everywhere, even on Map right after a
+/// fresh launch). The real cause, confirmed after a first wrong guess
+/// (an earlier version of this comment blamed a build()-every-frame
+/// race - that was wrong): StatefulShellRoute's IndexedStack builds all
+/// 4 tab roots ONCE, up front, and keeps them alive offstage from then
+/// on - simply tapping a different tab in the bottom nav bar does NOT
+/// make that tab's build() run again (no new Route is pushed, nothing
+/// about its own widget config changed, so Flutter has no reason to
+/// rebuild it). That means a tab that register its header directly from
+/// build() only ever gets ONE chance to do so - whichever tab happened
+/// to be active at that single moment (in practice, whichever tab the
+/// app happens to land on first) wins forever, and every other tab's one
+/// attempt silently failed its "am I active" check with no way to retry.
 ///
-/// HomeShell sets this to the real current tab index (0-3) on every
-/// build - see _HomeShellState.build()'s own displayIndex. Each of the 4
-/// screens checks it before actually calling registerPageHeader, so a
-/// backgrounded tab's own stale re-registration is simply skipped instead
-/// of winning the race.
+/// Fixed properly with PageHeaderRegistrar below: a tiny widget that
+/// LISTENS to this value (via ValueListenableBuilder) instead of reading
+/// it once. Flutter keeps a widget's listeners subscribed for as long as
+/// it stays mounted, even while offstage in an IndexedStack - so this
+/// fires every time the active tab actually changes, giving a
+/// backgrounded tab a fresh chance to register the moment it becomes
+/// active, not just at its own one-time build.
+///
+/// HomeShell sets this to the real current tab index (0-3, or null for a
+/// non-tab page) on every build - see _HomeShellState.build()'s own
+/// displayIndex/realIndex.
 final activeTabIndex = ValueNotifier<int?>(null);
 
 void registerPageHeader(Widget header) {
@@ -54,3 +64,38 @@ void registerPageHeader(Widget header) {
 }
 
 void clearPageHeader() => currentPageHeader.value = null;
+
+/// Drop this anywhere in one of the 4 main tabs' own widget tree instead
+/// of calling registerPageHeader directly from build() - see
+/// activeTabIndex's own doc comment above for why a plain one-shot call
+/// doesn't work here. Paints nothing (SizedBox.shrink()); its only job is
+/// staying subscribed to activeTabIndex for as long as this tab is
+/// mounted, including while backgrounded/offstage, and registering
+/// [header] the moment [tabIndex] becomes the active one.
+class PageHeaderRegistrar extends StatelessWidget {
+  final int tabIndex;
+  final Widget header;
+  const PageHeaderRegistrar({super.key, required this.tabIndex, required this.header});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int?>(
+      valueListenable: activeTabIndex,
+      builder: (context, _, __) {
+        // Deferred, not called inline here - activeTabIndex can change
+        // synchronously during HomeShell's own build() (see
+        // _HomeShellState.build()), which would mean calling
+        // registerPageHeader (and so notifying currentPageHeader's own
+        // listeners) WHILE an ancestor is still mid-build - the classic
+        // "setState()/markNeedsBuild() called during build" trap. Re-reads
+        // activeTabIndex.value fresh here (rather than trusting the value
+        // this builder was called with) in case it changed again before
+        // this callback actually runs.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (activeTabIndex.value == tabIndex) registerPageHeader(header);
+        });
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}

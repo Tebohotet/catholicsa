@@ -301,18 +301,17 @@ class _CountryListScreen extends StatelessWidget {
         const QuickNavIcons(),
       ],
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guards against the backgrounded-tab race - see activeTabIndex's
-      // own doc comment in page_header.dart. Browse is tab index 1.
-      if (context.mounted && activeTabIndex.value == 1) registerPageHeader(header);
-    });
-
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Registers `header` with HomeShell only while Browse (tab
+            // index 1) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // maxWidth: double.infinity (2026-12-23, project owner's own
@@ -427,18 +426,17 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
         QuickNavIcons(key: _quickNavKey),
       ],
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guards against the backgrounded-tab race - see activeTabIndex's
-      // own doc comment in page_header.dart. Browse is tab index 1.
-      if (mounted && activeTabIndex.value == 1) registerPageHeader(header);
-    });
-
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Registers `header` with HomeShell only while Browse (tab
+            // index 1) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // Same maxWidth: double.infinity override as _CountryListScreen

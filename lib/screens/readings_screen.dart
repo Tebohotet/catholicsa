@@ -471,18 +471,17 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                 ],
               ),
             );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guards against the backgrounded-tab race - see activeTabIndex's
-      // own doc comment in page_header.dart. Readings is tab index 2.
-      if (mounted && activeTabIndex.value == 2) registerPageHeader(header);
-    });
-
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Registers `header` with HomeShell only while Readings (tab
+            // index 2) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 2, header: header),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),

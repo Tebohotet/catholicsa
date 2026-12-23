@@ -277,18 +277,17 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
           ),
         ),
       );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guards against the backgrounded-tab race - see activeTabIndex's
-      // own doc comment in page_header.dart. Hymns is tab index 3.
-      if (mounted && activeTabIndex.value == 3) registerPageHeader(header);
-    });
-
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Registers `header` with HomeShell only while Hymns (tab
+            // index 3) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 3, header: header),
             // 2026-12-20: wrapped the search box in CenteredContent too -
             // project owner's own screenshot showed the hymn list below
             // reaching the true window edges on a wide screen while the
