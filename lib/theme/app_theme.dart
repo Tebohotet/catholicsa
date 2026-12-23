@@ -30,7 +30,7 @@ class CenteredContent extends StatelessWidget {
   final Widget child;
   final double maxWidth;
   final bool fullScreen;
-  const CenteredContent({super.key, required this.child, this.maxWidth = 960, this.fullScreen = false});
+  const CenteredContent({super.key, required this.child, this.maxWidth = 1200, this.fullScreen = false});
 
   @override
   Widget build(BuildContext context) {
