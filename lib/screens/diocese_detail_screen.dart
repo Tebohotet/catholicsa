@@ -11,6 +11,7 @@ import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
+import '../widgets/diocese_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'parish_detail_screen.dart';
 
@@ -89,13 +90,38 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
         // HomeShell renders this full width, above the rails row, through
         // currentPageHeader/PageHeaderRegistrar below, instead of this
         // screen drawing its own SafeArea'd copy inline.
+        final photoUrl = diocese['photoUrl'] as String?;
+        final photoOverlayOpacity = (diocese['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
         final header = Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
+          // No padding on this outer Container (same fix as Parish/
+          // Province's own headers) - padding here would shrink the
+          // banner photo below in on every side instead of letting it
+          // reach the actual edges. Moved onto just the foreground
+          // content (the CenteredContent's own child) instead.
+          decoration: BoxDecoration(
+            gradient: photoUrl == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]) : null,
           ),
-          child: CenteredContent(
+          child: Stack(
+            children: [
+              // 2026-12-23, project owner's own ask ("Diocese, provinces,
+              // Banner please") - same photo/darken-overlay treatment as
+              // Parish/Province/Church's own header banner (see
+              // showDioceseFormDialog for where it's set).
+              if (photoUrl != null)
+                Positioned.fill(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(photoUrl, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      Container(color: Colors.black.withValues(alpha: photoOverlayOpacity)),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: CenteredContent(
             fullScreen: _fullScreen,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,6 +255,9 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
               ],
             ),
           ),
+              ),
+            ],
+          ),
         );
 
         return Scaffold(
@@ -264,16 +293,32 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                             if (canManageSnap.data != true) return const SizedBox.shrink();
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 20),
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => AdminSectionHost(
-                                    title: 'Shared Content — ${diocese['name']}',
-                                    child: SharedContentAdminSection(level: 'diocese', levelId: widget.dioceseId),
+                              child: Wrap(
+                                spacing: 10, runSpacing: 10,
+                                children: [
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                    onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => AdminSectionHost(
+                                        title: 'Shared Content — ${diocese['name']}',
+                                        child: SharedContentAdminSection(level: 'diocese', levelId: widget.dioceseId),
+                                      ),
+                                    )),
+                                    icon: const Icon(Icons.share_outlined, size: 16),
+                                    label: const Text('Manage shared content for this whole diocese'),
                                   ),
-                                )),
-                                icon: const Icon(Icons.share_outlined, size: 16),
-                                label: const Text('Manage shared content for this whole diocese'),
+                                  // 2026-12-23, project owner's own ask
+                                  // ("Diocese, provinces, Banner please") -
+                                  // same reasoning as Parish/Province's own
+                                  // "Edit this parish/province" button
+                                  // right next to its own "Manage" one.
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                    onPressed: () => showDioceseFormDialog(context, diocese: diocese, onSaved: () => setState(() {})),
+                                    icon: const Icon(Icons.edit_outlined, size: 16),
+                                    label: const Text('Edit this diocese'),
+                                  ),
+                                ],
                               ),
                             );
                           },

@@ -747,12 +747,25 @@ class FirestoreService {
     required String name,
     String dioceseType = 'diocese',
     String? metropolitanSeeId,
+    double? photoOverlayOpacity,
   }) async {
     await _db.collection('dioceses').doc(dioceseId).update({
       'name': name,
       'dioceseType': dioceseType,
       'metropolitanSeeId': metropolitanSeeId,
+      if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
     });
+  }
+
+  /// Same shape as setProvincePhoto/setChurchPhoto - see those ones' own doc comments.
+  Future<void> setDiocesePhoto({required String dioceseId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'dioceses/$dioceseId/photo.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('dioceses').doc(dioceseId).update({'photoUrl': url});
   }
 
   /// Every diocese below it (in the same province) loses its
