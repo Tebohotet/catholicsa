@@ -181,39 +181,165 @@ class _BrowseHierarchy extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Project owner's own ask, 2026-11-28: "On browse it skip when there
-    // is only one item, no options to pick from." Checked here, one level
-    // up from where this screen's own province list renders below, so a
-    // single visible province skips straight into ProvinceDetailScreen -
-    // same idea DioceseDetailScreen (one diocese) and ParishDetailScreen's
-    // listing (one parish) now apply one level down each, see those files.
-    // This does mean the "South Africa" page's own national notices/
-    // prayers/courses/gallery/marketplace rollups don't show in that case -
-    // same trade-off the single-active-parish shortcut in BrowseScreen
-    // above already makes, just applied one level at a time here instead
-    // of only all-the-way-through. A second province re-fetch below (the
-    // existing one, inside the page itself) is simpler and safer than
-    // threading this result all the way down for what's a small, rarely-
-    // changing list.
+    // Country, added above Province (2026-12-23, project owner's own ask:
+    // "Country page showing provinces is not showing well... can't I
+    // start there as an admin?"). The backend/admin side of this
+    // (Country CRUD, provinces' optional countryId) already existed - see
+    // FirestoreService.getCountries' own doc comment - this is the first
+    // time the public Browse screen actually reads it.
+    //
+    // Same "skip when there's only one item" rule already used one level
+    // down (province/diocese/parish) applies here too: with zero or one
+    // country, there's nothing to choose, so this goes straight to that
+    // country's provinces (today, that's every real install - South
+    // Africa is the only country anyone has added so far). A province
+    // with no countryId set (every province created before this field
+    // existed) counts as belonging to that sole country too, so nothing
+    // already live quietly disappears just because this shipped - see
+    // _ProvinceGate's own includeUntagged. Only once a second country
+    // actually exists does picking one become a real step, and only then
+    // does a province need to be explicitly tagged (in Super Admin ->
+    // Directory -> Provinces) to show up under the right one.
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: FirestoreService().getCountries(),
+      builder: (context, countrySnap) {
+        if (!countrySnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        final countries = countrySnap.data!;
+        if (countries.length > 1) {
+          return _CountryListScreen(isAdmin: isAdmin, countries: countries);
+        }
+        final country = countries.isEmpty ? null : countries.first;
+        return _ProvinceGate(
+          isAdmin: isAdmin,
+          countryId: country?['id'] as String?,
+          countryName: (country?['name'] as String?) ?? 'South Africa',
+          includeUntagged: true,
+        );
+      },
+    );
+  }
+}
+
+/// One country's own provinces list, reached either directly (zero/one
+/// country total) or after picking one from _CountryListScreen below.
+/// [includeUntagged] is only ever true in the zero/one-country case
+/// above - once a second country exists, a province has to be explicitly
+/// tagged to show up under either one, rather than guessing.
+class _ProvinceGate extends StatelessWidget {
+  final bool isAdmin;
+  final String? countryId;
+  final String countryName;
+  final bool includeUntagged;
+  const _ProvinceGate({
+    required this.isAdmin,
+    required this.countryId,
+    required this.countryName,
+    this.includeUntagged = false,
+  });
+
+  List<Map<String, dynamic>> _forThisCountry(List<Map<String, dynamic>> all) {
+    return all.where((p) => p['countryId'] == countryId || (includeUntagged && p['countryId'] == null)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Same "skip when there is only one item" rule the whole hierarchy
+    // uses, now scoped to this one country's own provinces instead of
+    // every province globally.
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: FirestoreService().getProvinces(),
       builder: (context, gateSnap) {
         if (!gateSnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        final forCountry = _forThisCountry(gateSnap.data!);
         final gateProvinces = isAdmin
-            ? gateSnap.data!
-            : gateSnap.data!.where((p) => (p['isActive'] as bool?) ?? true).toList();
+            ? forCountry
+            : forCountry.where((p) => (p['isActive'] as bool?) ?? true).toList();
         if (gateProvinces.length == 1) {
           return ProvinceDetailScreen(provinceId: gateProvinces.first['id']);
         }
-        return _BrowseHierarchyBody(isAdmin: isAdmin);
+        return _BrowseHierarchyBody(
+          isAdmin: isAdmin,
+          countryId: countryId,
+          countryName: countryName,
+          includeUntagged: includeUntagged,
+        );
       },
+    );
+  }
+}
+
+/// Shown only once a second country actually exists - picking one is a
+/// real step at that point, not a guess. Back button to get here again
+/// is free: this is reached via a plain Navigator.push, same as every
+/// other level in this hierarchy, so _StoneHeader's existing
+/// Navigator.canPop check already shows it.
+class _CountryListScreen extends StatelessWidget {
+  final bool isAdmin;
+  final List<Map<String, dynamic>> countries;
+  const _CountryListScreen({required this.isAdmin, required this.countries});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StoneHeader(
+              title: 'Browse',
+              subtitle: 'Pick a country to see its provinces, dioceses, and parishes.',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.search, color: Colors.white),
+                    onPressed: () => context.push('/search'),
+                  ),
+                  const QuickNavIcons(),
+                  const ProfileMenuButton(embedded: true),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: CenteredContent(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionLabel(numeral: 'I', title: 'Countries'),
+                    ...countries.map((c) => _FlatListCard(
+                          title: c['name'] ?? '',
+                          onTap: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => _ProvinceGate(
+                              isAdmin: isAdmin,
+                              countryId: c['id'] as String,
+                              countryName: (c['name'] as String?) ?? '',
+                            ),
+                          )),
+                        )),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _BrowseHierarchyBody extends StatefulWidget {
   final bool isAdmin;
-  const _BrowseHierarchyBody({required this.isAdmin});
+  final String? countryId;
+  final String countryName;
+  final bool includeUntagged;
+  const _BrowseHierarchyBody({
+    required this.isAdmin,
+    required this.countryId,
+    required this.countryName,
+    this.includeUntagged = false,
+  });
 
   @override
   State<_BrowseHierarchyBody> createState() => _BrowseHierarchyBodyState();
@@ -260,7 +386,7 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _StoneHeader(
-              title: 'South Africa',
+              title: widget.countryName,
               subtitle: 'Every province, diocese, and parish in one place.',
               // Same uniform-header icon set Readings/Hymns already have,
               // plus this page's own existing search icon and a real
@@ -298,8 +424,15 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                   // the Province->Diocese->Parish hierarchy itself), an
                   // ordinary visitor only sees ones not explicitly hidden.
                   // Toggle lives in Super Admin -> Directory -> Provinces.
-                  final allProvinces = snap.data!;
-                  final provinces = isAdmin ? allProvinces : allProvinces.where((p) => (p['isActive'] as bool?) ?? true).toList();
+                  // Scoped to this one country - same rule as the gate
+                  // above it (_ProvinceGate), applied again here since
+                  // this FutureBuilder does its own separate fetch rather
+                  // than reusing the gate's result (simpler and safer
+                  // than threading it all the way down, same tradeoff
+                  // already made for the isActive filter right below).
+                  final forCountry = snap.data!.where((p) =>
+                      p['countryId'] == widget.countryId || (widget.includeUntagged && p['countryId'] == null)).toList();
+                  final provinces = isAdmin ? forCountry : forCountry.where((p) => (p['isActive'] as bool?) ?? true).toList();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

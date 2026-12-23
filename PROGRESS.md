@@ -1929,3 +1929,8 @@ Still open: same remaining items as before (Parish/Province descriptions and ban
 Countries-above-Provinces restructuring for Lesotho) - plus the bigger pieces of the side-panel
 idea (the help/drill-down rail and the chat-shortcut rail), and an actual "app colour" setting,
 which turned out to need a bigger change first (see PROJECT_STATUS.md).
+
+## Country level on Browse (2026-12-23)
+- Browse now shows a Country picker first, but only once there are 2 or more countries. Right now there's only South Africa, so nothing looks different yet — it goes straight to the provinces, same as before.
+- To test: as Super Admin, add a second country (e.g. Lesotho) under Directory -> Countries. Then open Browse again and check a country list shows up, and that picking one still lets you drill into dioceses and parishes like before.
+- IMPORTANT before adding a second country: go to Super Admin -> Directory -> Provinces and set the "Country" field on each of the 9 existing provinces to South Africa. If a province is left with no country set once a second country exists, it will disappear from BOTH countries' lists until you go back and set it.
