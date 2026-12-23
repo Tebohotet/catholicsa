@@ -1836,3 +1836,71 @@ Still open (same as last round, plus one addition): Association/Product detail's
 change (so they can get a real URL); Search's filter row and Page Management's banner, left
 uncentered on purpose this round; the docs.catholicsa.co.za/developer.catholicsa.co.za custom-domain
 DNS check.
+
+
+## 2026-12-23 - Delete chat fixed (it was the same bug as the permission error), plus devtools and icon fixes
+
+Bad news first: "Delete chat" was silently broken, and that's exactly what caused the
+permission-denied error you saw opening a chat. Both are now fixed with one change.
+
+What was actually wrong: Chat's "Delete chat" button has been there and working in the shared chat
+package the whole time - it tries to mark the chat as cleared on your side. But the security rules
+actually deployed for this app were never updated to allow that specific action, so Firestore
+refused it every time, with exactly the error you saw. Fixed by updating the deployed rules (and
+adding the matching search index, so a deleted chat actually disappears from your list instead of
+quietly staying there).
+
+Also fixed:
+- The dev-tool buttons (bug/page-management/developer icons, bottom right) now have a small arrow to
+  collapse them out of the way - handy on Chat's screen, where they were sitting right on top of the
+  send button on a phone. Tap the small faded circle to bring them back. Note: this resets to
+  showing them again each time you restart the app - it doesn't remember you hid them.
+- The icons on Chat's own header (help, helpdesk, legal, reports, settings) were practically
+  invisible - dark icons on the dark header bar, no colour ever set for them. Now white, matching
+  everything else. This was a bug in the one shared page-header widget every page uses, so it's
+  fixed everywhere a page adds its own header icons, not just Chat.
+
+Please test: open a chat, use the "..." menu, choose "Delete chat" - it should actually disappear
+from your chat list now (it comes back if the other person writes again, by design - nothing is
+truly erased, same as other apps' "delete for me"). On your phone, try collapsing the dev-tool
+buttons with the small arrow before using Chat, and check its header icons are now clearly visible.
+
+Still open: deciding what to do about "even the navs be centered" (see PROJECT_STATUS.md for how
+that's now understood - it's really about every page using the same header, not new centering);
+Parish/Province descriptions and admin-editable banners/logos; the Countries-above-Provinces
+restructuring for Lesotho; and the side-panel/chat/docs navigation idea, which you asked for a
+written plan on before any code - that's coming separately.
+
+
+## 2026-12-23 - Delete chat fixed (it was the same bug as the permission error), plus devtools and icon fixes
+
+Bad news first: "Delete chat" was silently broken, and that's exactly what caused the
+permission-denied error you saw opening a chat. Both are now fixed with one change.
+
+What was actually wrong: Chat's "Delete chat" button has been there and working in the shared chat
+package the whole time - it tries to mark the chat as cleared on your side. But the security rules
+actually deployed for this app were never updated to allow that specific action, so Firestore
+refused it every time, with exactly the error you saw. Fixed by updating the deployed rules (and
+adding the matching search index, so a deleted chat actually disappears from your list instead of
+quietly staying there).
+
+Also fixed:
+- The dev-tool buttons (bug/page-management/developer icons, bottom right) now have a small arrow to
+  collapse them out of the way - handy on Chat's screen, where they were sitting right on top of the
+  send button on a phone. Tap the small faded circle to bring them back. Note: this resets to
+  showing them again each time you restart the app - it doesn't remember you hid them.
+- The icons on Chat's own header (help, helpdesk, legal, reports, settings) were practically
+  invisible - dark icons on the dark header bar, no colour ever set for them. Now white, matching
+  everything else. This was a bug in the one shared page-header widget every page uses, so it's
+  fixed everywhere a page adds its own header icons, not just Chat.
+
+Please test: open a chat, use the "..." menu, choose "Delete chat" - it should actually disappear
+from your chat list now (it comes back if the other person writes again, by design - nothing is
+truly erased, same as other apps' "delete for me"). On your phone, try collapsing the dev-tool
+buttons with the small arrow before using Chat, and check its header icons are now clearly visible.
+
+Still open: deciding what to do about "even the navs be centered" (see PROJECT_STATUS.md for how
+that's now understood - it's really about every page using the same header, not new centering);
+Parish/Province descriptions and admin-editable banners/logos; the Countries-above-Provinces
+restructuring for Lesotho; and the side-panel/chat/docs navigation idea, which you asked for a
+written plan on before any code - that's coming separately.

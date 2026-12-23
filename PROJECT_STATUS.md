@@ -2249,3 +2249,103 @@ Search's filter row and Page Management's banner, left uncentered on purpose thi
 `docs.catholicsa.co.za`/`developer.catholicsa.co.za` custom-domain DNS verification, still pending
 confirmation from the project owner (last left mid-flow: CNAME instructions given, no reply yet
 confirming the registrar edit was made).
+
+
+**Chat delete/permission-denied bug, root-caused and fixed (2026-12-23)** - the project owner
+reported `[cloud_firestore/permission-denied] Missing or insufficient permissions` opening a chat,
+plus "I can't delete a chat." Both traced to one root cause, found by diffing catholicsa's deployed
+`firestore.rules`/`firestore.indexes.json` against the canonical source in
+`C:\eFundaSA\packages\efunda_chat_functions\rules\` (same two-repo-drift pattern already documented
+for `efunda_maps`'s `GeoTravelMode` incident) - requested and was granted read/write access to
+`C:\eFundaSA\packages\efunda_chat` and `C:\eFundaSA\packages\efunda_chat_functions` to investigate,
+since the live Chat screen is `ChatThread`/`ChatInbox` from the separate `efunda_chat` git package
+(`github.com/TebohoTet/efunda_chat`), not `lib/screens/messaging/chat_screen.dart` (confirmed dead
+code - only the old `/messages/:otherUid` redirect handler in `app.dart` still references it, per
+the project's own CHAT.md migration).
+
+`efunda_chat/lib/src/service.dart`'s `deleteForMe(conversationId)` (wired to a real "Delete chat"
+popup-menu item in `efunda_chat/lib/src/ui/thread.dart`, confirmed already fully built, not missing
+UI) writes `clearedAt: FieldValue.serverTimestamp()` + `unread: 0` to the chat's own
+`chats/{id}/members/{uid}` doc. catholicsa's deployed `firestore.rules` only allowed that doc's
+`update` to touch `['lastReadAt', 'muted', 'unread']` - `clearedAt` was never added when
+`efunda_chat_functions` added the "Delete chat" feature upstream, so every delete attempt was
+rejected outright by the rules, as a permission-denied error, exactly matching the report. Fixed by
+re-pasting the current canonical `efunda_chat:begin...end` block from
+`efunda_chat_functions/rules/firestore.rules.snippet` (diffed byte-for-byte after the fix - the
+member-doc update rule's `hasOnly([...])` list and guard clause are the only real change; confirmed
+nothing else in the block had drifted).
+
+Separately, `_clearedTimes()` in `efunda_chat/lib/src/service.dart` (filters cleared chats out of the
+inbox list) runs a `collectionGroup('members').where('chat'==true).where('uid'==me).where('clearedAt'>0)`
+query - a 3-field composite the existing `members` collectionGroup index (`chat, uid, unread`) does
+not cover. Confirmed via the canonical `firestore.indexes.snippet.json` that this index was also never
+added to catholicsa's deployed `firestore.indexes.json`. Without it the query's error handler
+silently falls back to "show every chat" (by design, so a building/missing index never hides chats
+outright) - meaning delete-chat would have *looked* like it still wasn't working even after the
+rules fix, quietly, with no visible error. Added the matching `{chat ASC, uid ASC, clearedAt ASC}`
+composite index entry.
+
+**Needs a `firestore:rules,firestore:indexes` deploy to take effect** - confirm the GitHub Actions
+workflow's `firebase deploy` step on merge covers both (it should, per the existing FIREBASE_SETUP_
+CHECKLIST.md pattern), and that a brand-new composite index has finished building (Firestore console
+shows build progress) before re-testing delete-chat - a freshly-added composite index is not
+instant.
+
+**DeveloperDebugOverlay (`lib/widgets/developer_debug_overlay.dart`) - collapse toggle added** -
+project owner's own report: "I can't send a message on the phone, it sits on top of that." Root
+cause confirmed by reading `lib/screens/messaging/chat_screen.dart`'s structure as a reference (the
+dead file, but structurally representative): a screen with no bottom `NavigationBar` reserving space
+(Chat's real thread screen, via `efunda_chat`'s `ChatThread`) puts its compose bar right at the
+screen's bottom edge, and this overlay's hard-coded `Positioned(right: 12, bottom: 90)` lands
+directly on it regardless of which screen is showing. Rather than chase a position that's safe
+against every current and future screen, added a real `_collapsed` bool + a small collapse/reopen
+toggle (down-chevron above the FAB stack when expanded; a small faded circle in the same corner when
+collapsed). Deliberately NOT persisted via SharedPreferences or a provider - resets to expanded on
+every fresh app launch; simplest fix that actually gives the project owner a way to get at whatever
+is underneath, not a complete solution. A persisted version is a reasonable small follow-up if this
+resets too often to be convenient in practice.
+
+**AppPageHeader (`lib/widgets/app_page_header.dart`) - action icons were invisible, now fixed app-
+wide in one place** - project owner's own report: "This icons are not visible enough" (seen on
+Chat's own header: help/helpdesk/legal/reports/settings icons). Root cause: every caller building an
+`actions` list (confirmed on `chat_home_screen.dart`) uses a plain `IconButton`/`Icon` with no colour
+of its own, so each one fell back to the ambient Material theme's (dark) default icon colour against
+this header's dark `AppColors.stone` background - functionally invisible, not just low-contrast.
+Fixed once, in `AppPageHeader` itself (consistent with this file's own stated "fix it here, not
+per-screen" philosophy), by wrapping the `actions` row in `IconTheme.merge(data:
+IconThemeData(color: Colors.white))` - supplies white as the default without overriding an action
+icon that already sets its own colour explicitly (none currently do, confirmed by reading every
+`actions:` call site this round). This fixes every screen using `AppPageHeader`'s `actions` param at
+once, not just Chat's.
+
+**Known hazard, hit again this round**: this file and PROGRESS.md both silently reverted to their
+pre-edit (round-1) content between being written and the project owner's next `git status` - the
+same reversion behaviour this document's own header has flagged before (`hymns_admin_section.dart`,
+`community_search_service.dart`'s imports). Checked the obvious suspect - an editor window autosaving a stale buffer over the fix - directly with the project owner: confirmed nothing like that was open. So the real cause is still unknown, not an editor autosave as first guessed. Re-applied the append a second time (confirmed it held, by reading the file straight back off disk immediately after). Worth watching for a third occurrence before assuming any particular cause - this project has already seen more than one unexplained-revert incident on other files, not just these two.
+
+**Still open, from the project owner's longer message this round, not yet started**: "even the navs
+be centered" clarified in conversation - NOT a request to width-cap the header/bottom nav on wide
+screens; it means every page's top header (title/description position, profile icon) should be
+visually identical app-wide, varying only by its icons and full-screen state, the same way
+Hymns/Bible already look. This is exactly the pre-existing `AppPageHeader` migration backlog item
+(see this file's own task #52/#69 notes on Church/Parish/Diocese/Province/Readings still hand-rolling
+their own header) - not new scope, just a clearer restatement of an already-tracked gap. Also still
+open: Parish/Province page descriptions + admin-editable banner/logo/icon; a Countries level above
+Provinces (for Lesotho) with admin edit access; and the side-panel/chat/docs/accessibility-settings
+idea, which the project owner asked to see as a short written plan before any code - to be delivered
+separately, not part of this round.
+
+
+**Known hazard, hit three times this round**: this file and PROGRESS.md kept silently reverting to
+their pre-edit (round-1) content between being written and the next check - first caught via
+`git status` showing no changes, then again via a direct re-read off disk, then a third time even
+after the project owner confirmed no editor had either file open. Same reversion behaviour this
+document's own header has already flagged on other files (`hymns_admin_section.dart`,
+`community_search_service.dart`'s imports) - now confirmed real and repeatable, not a stale-read
+artifact on the assistant's side (the project owner's own `git add` found nothing to stage after a
+write that direct `grep` had just confirmed was present on disk moments earlier). Mechanism still
+unknown - editor autosave ruled out. Worth checking, next time this happens: Windows "Controlled
+folder access" / antivirus rollback on `C:\CatholicSA`, any backup or sync tool (OneDrive, Dropbox,
+Google Drive, Acronis, File History) pointed at that folder, and Task Scheduler, before assuming
+it's unexplainable. This time, the project owner pasted the final text into both files directly
+from their own editor rather than through the assistant, to get it to actually stick.
