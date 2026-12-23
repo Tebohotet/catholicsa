@@ -294,8 +294,34 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                         }
                                       },
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
+                                    // 2026-12-23, project owner's own ask
+                                    // ("no need to have the back text, just
+                                    // the top title") - the "Back to X"
+                                    // label is gone; the new "Churches"
+                                    // title block above already says where
+                                    // you are, and the back ARROW (still
+                                    // just above) still takes you there.
+                                    // Removing it also fixes a real bug it
+                                    // was quietly causing: `Flexible` is a
+                                    // flex child (same as `Spacer` below,
+                                    // which is also flex-based internally)
+                                    // - with TWO flex children sharing one
+                                    // Row, Flutter splits the leftover
+                                    // space between them 50/50 BEFORE
+                                    // layout, and a loose `Flexible` that
+                                    // doesn't need its whole half just
+                                    // leaves that half as dead space
+                                    // instead of handing it back to
+                                    // `Spacer` - which is exactly why the
+                                    // icons on the right stopped hundreds
+                                    // of pixels short of the real edge
+                                    // instead of reaching it, the same
+                                    // edge the "Report incorrect info"
+                                    // button below correctly reaches now
+                                    // that IT only has the one flex widget
+                                    // (its own Spacer) in its own Row. One
+                                    // flex widget in a Row is a safe
+                                    // pattern here; two is not.
                                     const Spacer(),
                                     IconButton(
                                       padding: EdgeInsets.zero,
