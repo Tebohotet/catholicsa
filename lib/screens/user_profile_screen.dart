@@ -87,44 +87,64 @@ class UserProfileScreen extends StatelessWidget {
               (user['publicFavouriteChurches'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? [],
             );
 
+            // 2026-12-23 (page-audit: "center all the pages, keep the app
+            // constant on every page") - the header (back arrow, avatar,
+            // name, Message button) used to be the first item INSIDE this
+            // same Column, inside the SingleChildScrollView below, so it
+            // scrolled away with the rest of the profile - same bug as
+            // Church/Parish/Province/Diocese detail before their own
+            // header-pin fix. Pulled out as its own `header` local and
+            // made a sibling of the scrolling Expanded body instead, same
+            // shape as those screens' own fix (no PageHeaderRegistrar here
+            // though - unlike those four, this screen is never a HomeShell
+            // tab root, it's always reached by a plain push/go, so the
+            // simpler Column+Expanded split is all it needs).
+            final header = Row(
+              children: [
+                IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+                const SizedBox(width: 4),
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppColors.paperDark,
+                  backgroundImage: user['photoUrl'] != null ? NetworkImage(user['photoUrl']) : null,
+                  child: user['photoUrl'] == null ? const Icon(Icons.person, size: 26, color: AppColors.stone) : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(user['displayName'] ?? '(no name)', style: const TextStyle(fontFamily: appSerif, fontSize: 20)),
+                      Text(user['email'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
+                  // 2026-12-21: opens the new shared chat (efunda_chat). The old ChatScreen failed
+                  // with permission-denied on a first message (it read a conversation that did not
+                  // exist yet). Who may message whom is checked on the server (functions/chat.js).
+                  onPressed: () => ChatButton.start(context, to: uid, onOpen: (c, id) => c.push('/chat/$id')),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                  label: const Text('Message'),
+                ),
+              ],
+            );
             return CenteredContent(
-              child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-                      const SizedBox(width: 4),
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: AppColors.paperDark,
-                        backgroundImage: user['photoUrl'] != null ? NetworkImage(user['photoUrl']) : null,
-                        child: user['photoUrl'] == null ? const Icon(Icons.person, size: 26, color: AppColors.stone) : null,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(user['displayName'] ?? '(no name)', style: const TextStyle(fontFamily: appSerif, fontSize: 20)),
-                            Text(user['email'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                          ],
-                        ),
-                      ),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-                        // 2026-12-21: opens the new shared chat (efunda_chat). The old ChatScreen failed
-                        // with permission-denied on a first message (it read a conversation that did not
-                        // exist yet). Who may message whom is checked on the server (functions/chat.js).
-                        onPressed: () => ChatButton.start(context, to: uid, onOpen: (c, id) => c.push('/chat/$id')),
-                        icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                        label: const Text('Message'),
-                      ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    child: header,
                   ),
                   const SizedBox(height: 24),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
 
                   if (!publicView) ...[
                   _SectionHeading('Church Attendance'),
@@ -203,8 +223,11 @@ class UserProfileScreen extends StatelessWidget {
                     )),
                   ],
                   const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
-              ),
               ),
             );
           },
