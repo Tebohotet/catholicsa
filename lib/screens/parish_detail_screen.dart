@@ -13,6 +13,7 @@ import '../widgets/church_form_dialogs.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
@@ -61,6 +62,15 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
   // this exists: so an admin looking at their own parish page doesn't
   // have to leave it and go hunting for the separate Admin Panel.
   bool _canManage = false;
+  // Full screen (2026-12-23, project owner's own ask - the same toggle
+  // Map/Readings/Hymns already have: "content not centered, if it is the
+  // case, put full screen here too"). Defaults to false (the normal,
+  // centered-at-a-reasonable-width look) - the earlier version of this
+  // round's fix hardcoded full width unconditionally here, which turned
+  // out to be the wrong default; this brings Parish in line with every
+  // other screen that has this toggle instead. Deliberately un-persisted,
+  // same "always starts normal" rule as the others.
+  bool _fullScreen = false;
 
   @override
   void initState() {
@@ -125,10 +135,21 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
               gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
             ),
             child: CenteredContent(
-              fullScreen: true,
+              fullScreen: _fullScreen,
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Brand kicker, centered across the full header width -
+                    // same widget/placement as AppPageHeader's own and
+                    // Map/Readings/Hymns' own headers (2026-12-23, project
+                    // owner: "please put it on other pages so I can see how
+                    // it looks" - this was the one header still missing it).
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 6),
+                      child: Center(
+                        child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+                      ),
+                    ),
                     Row(
                       children: [
                         // 2026-12-20: guarded with Navigator.canPop,
@@ -183,6 +204,23 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                         // as the original 2026-12-13 fix intended: a Bible
                         // screen pushed from here genuinely needs its own
                         // bottom nav bar too.
+                        FullScreenToggleButton(
+                          isFullScreen: _fullScreen,
+                          onToggle: () => setState(() {
+                            _fullScreen = !_fullScreen;
+                            // Only tags Browse's own tab (1) for HomeShell's
+                            // rails-hiding - see fullScreenRailsHiddenForTab's
+                            // own doc comment. Skipped when this screen is
+                            // genuinely pushed/routed elsewhere
+                            // (showOwnBottomNav: true): there, path-based
+                            // realIndex could be any tab (or none), so tying
+                            // this toggle to tab 1 would risk hiding some
+                            // OTHER tab's rails instead.
+                            if (!widget.showOwnBottomNav) {
+                              fullScreenRailsHiddenForTab.value = _fullScreen ? 1 : null;
+                            }
+                          }),
+                        ),
                         QuickNavIcons(bibleShowsOwnBottomNav: widget.showOwnBottomNav),
                         const ProfileMenuButton(embedded: true),
                       ],
@@ -221,7 +259,7 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                 // Parish is the one active parish).
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
                 CenteredContent(
-                  fullScreen: true,
+                  fullScreen: _fullScreen,
                   child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
