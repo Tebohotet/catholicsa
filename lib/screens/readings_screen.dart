@@ -9,6 +9,8 @@ import '../services/auth_service.dart';
 import '../models/liturgical_day.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../app.dart';
 import '../providers/view_as_role_provider.dart';
 import '../widgets/share_button.dart';
@@ -87,6 +89,11 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
       TestCase('getLiturgicalDay (selected date)', () => FirestoreService().getLiturgicalDay(_selectedDate)),
       TestCase('getFeastForDate (selected date)', () => FirestoreService().getFeastForDate(_selectedDate)),
     ]);
+    // Same reasoning as registerPageDiagnostics right above - covers a
+    // cold start landing straight on this tab (HomeShell's own
+    // _syncHelpMenuForTab only fires on a later tab *change*, not on the
+    // very first build).
+    registerPageHelpMenu('Readings', readingsHelpItems(context));
   }
 
   void _showReadingsTips() {
