@@ -12,6 +12,7 @@ import 'province_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/app_page_header.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
 
@@ -286,24 +287,33 @@ class _CountryListScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StoneHeader(
+            // AppPageHeader - see the matching comment on _ProvinceGate's
+            // own header above for why this replaced _StoneHeader here.
+            AppPageHeader(
               title: 'Browse',
               subtitle: 'Pick a country to see its provinces, dioceses, and parishes.',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.search, color: Colors.white),
-                    onPressed: () => context.push('/search'),
-                  ),
-                  const QuickNavIcons(),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () => context.push('/search'),
+                ),
+                const QuickNavIcons(),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.all(16),
+              // maxWidth: double.infinity (2026-12-23, project owner's own
+              // report, with a screenshot: "I need it here to use this
+              // space" - a wide red box drawn around exactly this gutter).
+              // CenteredContent's own shared default (app_theme.dart) still
+              // caps most screens at 1200 - right for continuous reading
+              // text (Readings' Bible passages), but this is a plain list
+              // of short rows, not paragraphs, so there's no readability
+              // reason to leave a second, narrower gutter INSIDE the one
+              // the side rails already create. Explicit override, scoped
+              // to this screen only - nothing else changes.
               child: CenteredContent(
+                maxWidth: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -385,34 +395,35 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StoneHeader(
+            // AppPageHeader, not the file's own _StoneHeader (2026-12-23,
+            // project owner's own report: "the title and description...
+            // is at the bottom, not where it should be" - _StoneHeader put
+            // the title/subtitle in their own row BELOW a separate icon-
+            // only row; AppPageHeader (what Readings/Hymns/Map all already
+            // match) keeps the title beside the icons in one row instead.
+            // Using the real shared widget here, not just a copy of its
+            // layout, is what "keep that same nav design... the whole
+            // app" actually means.
+            AppPageHeader(
               title: widget.countryName,
               subtitle: 'Every province, diocese, and parish in one place.',
-              // Same uniform-header icon set Readings/Hymns already have,
-              // plus this page's own existing search icon and a real
-              // embedded profile button - this tab root previously relied
-              // on HomeShell's floating profile button instead (fine on
-              // its own, but inconsistent with Readings/Hymns, which both
-              // embed it directly in their header for the same reason:
-              // see home_screen.dart's own index exclusion list, updated
-              // alongside this change).
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    key: _searchKey,
-                    icon: const Icon(Icons.search, color: Colors.white),
-                    // Real URL (2026-12-20, project owner's own ask).
-                    onPressed: () => context.push('/search'),
-                  ),
-                  QuickNavIcons(key: _quickNavKey),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
+              actions: [
+                IconButton(
+                  key: _searchKey,
+                  icon: const Icon(Icons.search),
+                  // Real URL (2026-12-20, project owner's own ask).
+                  onPressed: () => context.push('/search'),
+                ),
+                QuickNavIcons(key: _quickNavKey),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.all(16),
+              // Same maxWidth: double.infinity override as _CountryListScreen
+              // above, same reason - this is the actual "South Africa"/
+              // per-country page the project owner's screenshot pointed at.
               child: CenteredContent(
+              maxWidth: double.infinity,
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: FirestoreService().getProvinces(),
                 builder: (context, snap) {

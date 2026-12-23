@@ -1940,3 +1940,10 @@ which turned out to need a bigger change first (see PROJECT_STATUS.md).
 - The bottom Map/Browse/Readings/Hymns nav bar now lines up with the page content between the two side rails, instead of running full width underneath them.
 - The help/chat side rails were already opening by default - nothing to fix there, just confirming.
 - To test: open on a wide browser window, check the blank gutters are smaller and the nav bar now sits directly under the page content, not stretching under the rails too.
+
+## Browse header fixed, more space used (2026-12-23)
+- Browse's header ("South Africa"/country name) now puts the title next to the icons, same as Readings/Hymns/Map - no longer sitting in its own row below them.
+- The province/country list on Browse now uses the full width between the rails - no more narrow gutter down each side.
+- The empty message in the Help and Chat rails is now centered in the space instead of stuck at the top.
+- Still not fully solved: the Help/Chat rails still have more blank space than content - a real fix means putting more useful content in them (an actual chat list, more drill-down menu detail), which is bigger follow-up work, not done in this round.
+- To test: open Browse on a wide browser window and check the title sits next to the icons, and the province list fills the space. Check Map/Readings/Hymns still look the same as before (no change intended there).
