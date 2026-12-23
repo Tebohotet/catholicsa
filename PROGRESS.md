@@ -1947,3 +1947,9 @@ which turned out to need a bigger change first (see PROJECT_STATUS.md).
 - The empty message in the Help and Chat rails is now centered in the space instead of stuck at the top.
 - Still not fully solved: the Help/Chat rails still have more blank space than content - a real fix means putting more useful content in them (an actual chat list, more drill-down menu detail), which is bigger follow-up work, not done in this round.
 - To test: open Browse on a wide browser window and check the title sits next to the icons, and the province list fills the space. Check Map/Readings/Hymns still look the same as before (no change intended there).
+
+## Real chat list + real jump-to-section help (2026-12-23)
+- The Chat rail now shows your actual conversations, not just a button - tap one to open it, or tap the pencil icon to start a new message.
+- On Readings, the Help rail's "First Reading"/"Responsorial Psalm"/"Second Reading"/"Gospel" links now actually scroll you to that part of the page, instead of just sitting there as a list.
+- Hymns' help rail is unchanged for now - "browse by season" needs a real season field on each hymn first (see PROJECT_STATUS.md for why), which isn't built yet.
+- To test: open the Chat rail and check your conversations show up; on Readings, tap each Help rail item and check it jumps to the right spot on the page, on a day that has all 4 sections and one that doesn't (e.g. a weekday with no Second Reading).
