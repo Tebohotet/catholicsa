@@ -358,6 +358,32 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
+                                          // 2026-12-23, project owner's own
+                                          // follow-up ("Title") after seeing
+                                          // Parish's new header: same
+                                          // pattern here - a generic section
+                                          // title/subtitle above the
+                                          // existing parish-breadcrumb and
+                                          // this church's own name, which
+                                          // are unchanged below. Same
+                                          // title/subtitle styles as
+                                          // Parish's (22/appSerif,
+                                          // 12/75% white).
+                                          const Text(
+                                            'Churches',
+                                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.only(bottom: 6),
+                                            child: Text(
+                                              'See all the details about this church.',
+                                              style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
                                           InkWell(
                                             onTap: () => _openParish(context, parish),
                                             child: Container(
@@ -502,128 +528,94 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             ),
                           ],
                           const SizedBox(height: 4),
-                          // Round 10, project owner's own ask: "it went to
-                          // the left a lot on a pc with a big screen" - a
-                          // plain Row with no mainAxisAlignment stretches
-                          // to fill this whole 960px-capped area, but its
-                          // own children (small icon buttons) still start
-                          // from its left edge by default, leaving a big
-                          // empty gap on the right that's barely visible
-                          // on a phone but very obvious on a wide monitor.
-                          // The Wrap of bigger, labelled buttons just above
-                          // doesn't show the same problem as clearly since
-                          // its buttons fill more of that same width.
-                          //
-                          // Round 11 correction #1 (found after the
-                          // project owner reported it was STILL
-                          // left-aligned after the round-10 "fix" went
-                          // live): adding mainAxisAlignment.center alone
-                          // did nothing, because this same Row also had a
-                          // `const Spacer()` further down (to push "Report
-                          // incorrect info" to the far right) - a Spacer
-                          // always grabs ALL of a Row's leftover space for
-                          // itself first, so mainAxisAlignment never had
-                          // any free space left to work with.
-                          //
-                          // Round 11 correction #2 (found after STILL
-                          // checking the live site and seeing no change
-                          // again): tried replacing that with a 3-way Row
-                          // of Expanded-filler / icons / Expanded-filler,
-                          // which should theoretically split the leftover
-                          // space 50/50 either side of the icons - but
-                          // measured live via the real element positions
-                          // (DOM/semantics tree, not just a screenshot)
-                          // that it actually gave the WHOLE 760px of slack
-                          // to the right-hand filler and 0 to the left
-                          // one, despite both being flex: 1. Rather than
-                          // keep guessing why multi-sibling flex
-                          // distribution misbehaved here, switched to the
-                          // same technique AppBar itself uses to center a
-                          // title while keeping an action pinned to one
-                          // side: a Stack, with the icon row centered via
-                          // `Center` (unambiguous - no flex math shared
-                          // with a sibling) and the report link anchored
-                          // via `Positioned(right: 0, ...)` on top of it.
-                          // `SizedBox(width: double.infinity)` makes sure
-                          // the Stack itself actually spans this section's
-                          // full ~920px width, since Center/Positioned
-                          // still need something to center/anchor within.
-                          SizedBox(
-                            width: double.infinity,
-                            child: Stack(
-                              children: [
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                    FavouriteButton(churchId: church.id, parishId: parishId),
-                                    // The '#' here is not decorative - this app has no
-                                    // usePathUrlStrategy() call in main.dart, so it runs
-                                    // on Flutter Web's default HASH url strategy. Found
-                                    // 2026-12-06 after the project owner reported a
-                                    // shared link "not taking a person to a specific
-                                    // link" - without the '#', a recipient's browser
-                                    // requested a bare path the app's own router (which
-                                    // only ever looks at the URL fragment) never sees,
-                                    // so it silently fell back to the landing page
-                                    // instead of this church. See the same fix just
-                                    // below in _showQrDialog's QR/copy-link url.
-                                    ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
-                                    IconButton(
-                                      tooltip: 'Show QR code',
-                                      icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
-                                      onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
-                                    ),
-                                    NoticesBellButton(parishId: parishId, churchId: church.id),
-                                    IconButton(
-                                      tooltip: 'Song Book — look up by number',
-                                      icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
-                                      onPressed: () => showDialog(
-                                        context: context,
-                                        builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
-                                      ),
-                                    ),
-                                    // round 9, project owner's own ask: "if
-                                    // Parochial notices, Prayers, Courses are
-                                    // null, please don't show the icons to
-                                    // that page" - these two used to always
-                                    // show even for a church with nothing
-                                    // behind them. Now small self-contained
-                                    // widgets below that fetch once and hide
-                                    // themselves when empty, same idea as the
-                                    // NoticesBellButton fix just above and the
-                                    // round 7 hide-when-empty sections.
-                                    _PrayersIconButton(parishId: parishId, churchId: church.id),
-                                    _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
-                                    if (_canManage)
-                                      IconButton(
-                                        tooltip: 'Edit this church',
-                                        icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
-                                        onPressed: () => showChurchFormDialog(
-                                          context,
-                                          parishId: parishId,
-                                          existing: church,
-                                          onSaved: (_) => setState(() {}),
-                                        ),
-                                      ),
-                                    ],
+                          // Round 10/11 history (kept short - the full
+                          // blow-by-blow of what didn't work is in the git
+                          // log, not worth repeating in the file itself):
+                          // a plain Row's icon buttons start from its left
+                          // edge by default, leaving empty space on the
+                          // right on a wide monitor - round 10/11 "fixed"
+                          // that by centering this whole row (a Stack, icons
+                          // in a Center, "Report incorrect info" pinned via
+                          // Positioned(right: 0)) inside what was then a
+                          // ~920-960px-wide block that filled most of the
+                          // screen. 2026-12-23, project owner's own
+                          // follow-up screenshot: "why are the icons not on
+                          // the left like other pages?" - because that old
+                          // fix is now stacked on TOP of this screen's own
+                          // new CenteredContent/_fullScreen wrapper (added
+                          // the same day, see above), which already centers
+                          // the whole content block in the window by
+                          // itself. Centering the icons AGAIN inside that
+                          // already-centered block is what pulled them away
+                          // from the left edge the "Get Directions" row
+                          // above sits flush against - two centering
+                          // mechanisms stacked, not one. Back to a plain
+                          // Row, left-aligned like everything else on this
+                          // page, with a single Spacer to push "Report
+                          // incorrect info" to the right - the double-
+                          // centering reason for avoiding a lone Spacer
+                          // (round 11 correction #1) no longer applies, since
+                          // there's no mainAxisAlignment.center fighting it
+                          // any more.
+                          Row(
+                            children: [
+                              FavouriteButton(churchId: church.id, parishId: parishId),
+                              // The '#' here is not decorative - this app has no
+                              // usePathUrlStrategy() call in main.dart, so it runs
+                              // on Flutter Web's default HASH url strategy. Found
+                              // 2026-12-06 after the project owner reported a
+                              // shared link "not taking a person to a specific
+                              // link" - without the '#', a recipient's browser
+                              // requested a bare path the app's own router (which
+                              // only ever looks at the URL fragment) never sees,
+                              // so it silently fell back to the landing page
+                              // instead of this church. See the same fix just
+                              // below in _showQrDialog's QR/copy-link url.
+                              ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
+                              IconButton(
+                                tooltip: 'Show QR code',
+                                icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
+                                onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
+                              ),
+                              NoticesBellButton(parishId: parishId, churchId: church.id),
+                              IconButton(
+                                tooltip: 'Song Book — look up by number',
+                                icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
+                                onPressed: () => showDialog(
+                                  context: context,
+                                  builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
+                                ),
+                              ),
+                              // round 9, project owner's own ask: "if
+                              // Parochial notices, Prayers, Courses are
+                              // null, please don't show the icons to
+                              // that page" - these two used to always
+                              // show even for a church with nothing
+                              // behind them. Now small self-contained
+                              // widgets below that fetch once and hide
+                              // themselves when empty, same idea as the
+                              // NoticesBellButton fix just above and the
+                              // round 7 hide-when-empty sections.
+                              _PrayersIconButton(parishId: parishId, churchId: church.id),
+                              _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
+                              if (_canManage)
+                                IconButton(
+                                  tooltip: 'Edit this church',
+                                  icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
+                                  onPressed: () => showChurchFormDialog(
+                                    context,
+                                    parishId: parishId,
+                                    existing: church,
+                                    onSaved: (_) => setState(() {}),
                                   ),
                                 ),
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  child: Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton.icon(
-                                      onPressed: () => _showReportDialog(context, parishId, church.id),
-                                      icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
-                                      label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () => _showReportDialog(context, parishId, church.id),
+                                icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
+                                label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 24),
 
