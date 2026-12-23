@@ -72,13 +72,26 @@ void clearPageHeader() => currentPageHeader.value = null;
 /// staying subscribed to activeTabIndex for as long as this tab is
 /// mounted, including while backgrounded/offstage, and registering
 /// [header] the moment [tabIndex] becomes the active one.
+///
+/// [tabIndex] is nullable (2026-12-23, added for ParishDetailScreen - see
+/// that file's own build()): pass null for a screen that's reached by a
+/// genuine Navigator push rather than living as one of HomeShell's own
+/// IndexedStack tab roots. A pushed page doesn't have the backgrounded-
+/// and-revived problem activeTabIndex exists to solve - Navigator disposes
+/// it outright on pop instead of keeping it alive offstage - so null skips
+/// the listening/gating entirely and just registers [header] once, the
+/// first chance after this widget's own first build.
 class PageHeaderRegistrar extends StatelessWidget {
-  final int tabIndex;
+  final int? tabIndex;
   final Widget header;
-  const PageHeaderRegistrar({super.key, required this.tabIndex, required this.header});
+  const PageHeaderRegistrar({super.key, this.tabIndex, required this.header});
 
   @override
   Widget build(BuildContext context) {
+    if (tabIndex == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => registerPageHeader(header));
+      return const SizedBox.shrink();
+    }
     return ValueListenableBuilder<int?>(
       valueListenable: activeTabIndex,
       builder: (context, _, __) {
