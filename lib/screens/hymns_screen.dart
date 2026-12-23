@@ -32,6 +32,12 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
   final _searchCtrl = TextEditingController();
   String _query = '';
   bool _editMode = false;
+  // Full screen (2026-12-23, project owner's own ask: "readings... or
+  // hymns, or just reading a pdf full screen") - deliberately local,
+  // un-persisted state: always starts false (normal) each time this
+  // screen opens, never remembered. See CenteredContent.fullScreen in
+  // app_theme.dart.
+  bool _fullScreen = false;
 
   // First-run coach-mark targets - see first_run_tips.dart. Same pattern
   // as map_screen.dart's own tour, extended here per the project owner's
@@ -198,6 +204,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
               // moves on a phone, and the header now lines up with the
               // same width the content below already uses.
               child: CenteredContent(
+                  fullScreen: _fullScreen,
                   child: Row(
                     children: [
                       Expanded(
@@ -238,6 +245,10 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                       // would be a dead end with no way back. A distinct icon
                       // from "Browse all hymns" below (also menu_book_outlined)
                       // so the two don't look identical in the same header.
+                      FullScreenToggleButton(
+                        isFullScreen: _fullScreen,
+                        onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                      ),
                       IconButton(
                         key: _viewReadingsKey,
                         tooltip: 'View Readings',
@@ -265,6 +276,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
             // row today - bring the content in to match the header,
             // consistent across the app.
             CenteredContent(
+              fullScreen: _fullScreen,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: TextField(
@@ -295,6 +307,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                   // as the search box above - the list itself still scrolls
                   // full height, only its horizontal width is now capped.
                   return CenteredContent(
+                    fullScreen: _fullScreen,
                     child: ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: hymns.length,

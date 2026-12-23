@@ -48,6 +48,7 @@ import 'screens/course_list_screen.dart';
 import 'screens/course_detail_screen.dart';
 import 'providers/design_tokens_provider.dart';
 import 'providers/branding_provider.dart';
+import 'providers/appearance_settings_provider.dart';
 import 'widgets/developer_debug_overlay.dart';
 import 'widgets/super_admin_gate.dart';
 
@@ -517,6 +518,10 @@ class CatholicSAApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokensAsync = ref.watch(designTokensProvider);
     final brandingAsync = ref.watch(brandingProvider);
+    // Accessibility text size (2026-12-23) - unlike the two above, this one
+    // is meant to be felt instantly, not just after a restart; see
+    // appearance_settings_provider.dart.
+    final textScale = ref.watch(textScaleProvider);
     const defaultAccent = Color(0xFFA9822F); // brass
     const defaultStone = Color(0xFF324054);
     const defaultPaper = Color(0xFFE9E2D0);
@@ -546,7 +551,18 @@ class CatholicSAApp extends ConsumerWidget {
       routerConfig: appRouter,
       title: appName,
       debugShowCheckedModeBanner: false,
-      builder: (context, child) => DeveloperDebugOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        // Applies the chosen text size app-wide, overriding the device/
+        // browser's own text-scale setting with the person's in-app
+        // choice (same override approach as before this field existed -
+        // there wasn't one - just now driven by textScaleProvider instead
+        // of always being the system default).
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(textScale)),
+          child: DeveloperDebugOverlay(child: child ?? const SizedBox.shrink()),
+        );
+      },
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: accent,

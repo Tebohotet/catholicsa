@@ -32,6 +32,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   String? _error;
   bool _ready = false;
   Uint8List? _bytes;
+  // Full screen (2026-12-23, project owner's own ask: "just reading a pdf
+  // full screen") - this screen has no CenteredContent to un-cap (it's
+  // already edge-to-edge), so here "full screen" means hiding the header
+  // bar itself for maximum reading space instead. Deliberately local,
+  // un-persisted state - always starts false (normal) each time this
+  // screen opens. A small faded reopen circle (same convention as
+  // DeveloperDebugOverlay's own collapse button) is the only way back
+  // once the header's hidden, since the header is where the toggle
+  // itself normally lives.
+  bool _fullScreen = false;
 
   // Project owner's own ask, 2026-11-28, right after confirming the PDF
   // itself finally renders: "Just not resizable." Pinch-to-zoom already
@@ -127,57 +137,86 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            AppPageHeader(
-              title: widget.title,
-              subtitle: 'Hymn sheet music.',
-              actions: [
-                if (_ready) ...[
-                  IconButton(
-                    tooltip: 'Zoom out',
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.white, size: 20),
-                    onPressed: _zoom <= _minZoom ? null : () => _setZoom(_zoom - _zoomStep),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!_fullScreen)
+                  AppPageHeader(
+                    title: widget.title,
+                    subtitle: 'Hymn sheet music.',
+                    actions: [
+                      if (_ready) ...[
+                        IconButton(
+                          tooltip: 'Zoom out',
+                          icon: const Icon(Icons.remove_circle_outline, color: Colors.white, size: 20),
+                          onPressed: _zoom <= _minZoom ? null : () => _setZoom(_zoom - _zoomStep),
+                        ),
+                        IconButton(
+                          tooltip: 'Zoom in',
+                          icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 20),
+                          onPressed: _zoom >= _maxZoom ? null : () => _setZoom(_zoom + _zoomStep),
+                        ),
+                      ],
+                      IconButton(
+                        tooltip: 'Open externally',
+                        icon: const Icon(Icons.open_in_new, color: Colors.white, size: 20),
+                        onPressed: _openExternally,
+                      ),
+                      FullScreenToggleButton(
+                        isFullScreen: _fullScreen,
+                        onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Zoom in',
-                    icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 20),
-                    onPressed: _zoom >= _maxZoom ? null : () => _setZoom(_zoom + _zoomStep),
-                  ),
-                ],
-                IconButton(
-                  tooltip: 'Open externally',
-                  icon: const Icon(Icons.open_in_new, color: Colors.white, size: 20),
-                  onPressed: _openExternally,
+                Expanded(
+                  child: _error != null
+                      ? _buildError()
+                      : _bytes == null
+                          ? const Center(child: CircularProgressIndicator())
+                          : Stack(
+                              children: [
+                                SfPdfViewer.memory(
+                                  _bytes!,
+                                  controller: _controller,
+                                  maxZoomLevel: _maxZoom,
+                                  onDocumentLoaded: (_) {
+                                    if (mounted) setState(() => _ready = true);
+                                  },
+                                  onDocumentLoadFailed: (details) {
+                                    if (mounted) setState(() => _error = details.description);
+                                  },
+                                  onZoomLevelChanged: (details) {
+                                    if (mounted) setState(() => _zoom = details.newZoomLevel);
+                                  },
+                                ),
+                                if (!_ready) const Center(child: CircularProgressIndicator()),
+                              ],
+                            ),
                 ),
               ],
             ),
-            Expanded(
-              child: _error != null
-                  ? _buildError()
-                  : _bytes == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : Stack(
-                          children: [
-                            SfPdfViewer.memory(
-                              _bytes!,
-                              controller: _controller,
-                              maxZoomLevel: _maxZoom,
-                              onDocumentLoaded: (_) {
-                                if (mounted) setState(() => _ready = true);
-                              },
-                              onDocumentLoadFailed: (details) {
-                                if (mounted) setState(() => _error = details.description);
-                              },
-                              onZoomLevelChanged: (details) {
-                                if (mounted) setState(() => _zoom = details.newZoomLevel);
-                              },
-                            ),
-                            if (!_ready) const Center(child: CircularProgressIndicator()),
-                          ],
-                        ),
-            ),
+            // Only way back once the header (and its own toggle button)
+            // is hidden - same small-faded-circle convention as
+            // DeveloperDebugOverlay's own collapse/reopen button.
+            if (_fullScreen)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => _fullScreen = false),
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.fullscreen_exit, color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
