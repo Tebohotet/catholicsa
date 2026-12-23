@@ -180,7 +180,27 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => context.go('/browse'),
                           ),
-                        const Spacer(),
+                        // 2026-12-23: this used to be a bare Spacer() -
+                        // project owner's own screenshot, with a red box
+                        // drawn around the exact gap it left between the
+                        // back arrow and the icons on the right. The
+                        // parish's name used to sit on its own line below
+                        // this whole row instead (see the removed Text
+                        // further down); it's inline here now, same
+                        // "title lives in the header row, between the
+                        // back button and the icons" layout every other
+                        // screen's header already uses (Map, Readings,
+                        // Hymns, AppPageHeader) - filling that gap instead
+                        // of leaving it empty, and making this screen's
+                        // header consistent with the rest of the app.
+                        Expanded(
+                          child: Text(
+                            parish.name,
+                            style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         IconButton(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -225,8 +245,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                         const ProfileMenuButton(embedded: true),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Text(parish.name, style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
                     // Round 9, project owner's own ask ("The same
                     // as the church, Please keep it uniform"):
                     // the phone/email/Facebook row that used to

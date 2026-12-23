@@ -146,44 +146,19 @@ class BrowseScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 2026-12-23: the single-active-parish shortcut (and the admin check
+    // that gates it) moved to app.dart's own `redirect` on this route -
+    // see that GoRoute's own doc comment for why a widget-level
+    // post-frame `context.go()` here never actually worked (confirmed
+    // from the project owner's own screenshot: the address bar still
+    // read plain "/browse" after a clean restart). By the time this
+    // widget actually builds, the router has already decided: either
+    // someone's genuinely looking at the full hierarchy (an admin, or a
+    // second parish has gone active), or they've already been sent to
+    // "/browse/parish/:id" instead and this build() never runs for them
+    // at all. So this always shows the real hierarchy now - no FutureBuilder,
+    // no shortcut-detection, none of that is this widget's job any more.
     final isAdmin = ref.watch(isRealSuperAdminProvider).maybeWhen(data: (v) => v, orElse: () => false);
-    if (!isAdmin) {
-      return FutureBuilder<List<Map<String, dynamic>>>(
-        future: FirestoreService().getActiveParishes(),
-        builder: (context, activeSnap) {
-          if (!activeSnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          final active = activeSnap.data!;
-          if (active.length == 1) {
-            // 2026-12-23, project owner's own ask ("when I click on browse
-            // the app takes I to st jude parish, the url should be that
-            // parish not browse") - this used to just return
-            // ParishDetailScreen inline, right here, with the address bar
-            // left showing plain "/browse". Now it hands off to the real
-            // "/browse/parish/:id" route instead (a child route of this
-            // same Browse branch - see app.dart's StatefulShellBranch for
-            // index 1), one frame after this build, so the URL becomes the
-            // parish's own while the Browse tab stays highlighted (it's
-            // still this same branch's own Navigator, just one level
-            // deeper) - same "keep Browse highlighted" choice the project
-            // owner picked. Not a plain `context.go` call during build
-            // itself (go_router/Flutter don't allow navigating mid-build);
-            // addPostFrameCallback runs right after this frame instead,
-            // same pattern page_header.dart's own registrar already uses.
-            // Guarded so a rebuild (e.g. a Firestore update elsewhere)
-            // doesn't keep re-issuing the same go() once the URL has
-            // already moved past plain "/browse".
-            final parishId = active.first['id'] as String;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (GoRouterState.of(context).uri.path == '/browse') {
-                context.go('/browse/parish/$parishId');
-              }
-            });
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          }
-          return _BrowseHierarchy(isAdmin: isAdmin);
-        },
-      );
-    }
     return _BrowseHierarchy(isAdmin: isAdmin);
   }
 }
