@@ -18,6 +18,14 @@ class Parish {
   // data entered yet, so it doesn't show to the public - e.g. every
   // seeded/placeholder parish except the one(s) actually being worked on.
   final bool isActive;
+  // 2026-12-23, project owner's own ask ("I want to be able add the
+  // banner for the parish") - same pair, same meaning, as Church's own
+  // photoUrl/photoOverlayOpacity (see that model's own doc comments):
+  // an admin-uploaded header photo for this parish's own page, plus how
+  // much it's darkened so white title text on top of it stays readable.
+  // Nullable/defaulted the same way - most parishes won't have one set.
+  final String? photoUrl;
+  final double photoOverlayOpacity;
 
   Parish({
     required this.id,
@@ -35,6 +43,8 @@ class Parish {
     this.description = '',
     this.socialLinks = const {},
     this.isActive = true,
+    this.photoUrl,
+    this.photoOverlayOpacity = 0.35,
   });
 
   factory Parish.fromFirestore(String id, Map<String, dynamic> data) {
@@ -57,6 +67,8 @@ class Parish {
       description: data['description'] as String? ?? '',
       socialLinks: Map<String, String>.from(data['socialLinks'] ?? {}),
       isActive: data['isActive'] as bool? ?? true,
+      photoUrl: data['photoUrl'] as String?,
+      photoOverlayOpacity: (data['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35,
     );
   }
 
@@ -70,6 +82,8 @@ class Parish {
         'description': description,
         'socialLinks': socialLinks,
         'isActive': isActive,
+        'photoUrl': photoUrl,
+        'photoOverlayOpacity': photoOverlayOpacity,
       };
 }
 

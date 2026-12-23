@@ -60,8 +60,33 @@ class FirestoreService {
     return ref.id;
   }
 
-  Future<void> updateCountry(String countryId, String name) async {
-    await _db.collection('countries').doc(countryId).update({'name': name});
+  // photoOverlayOpacity optional (2026-12-23, project owner's own ask:
+  // "Province, country also have a[n] open to add a banner like a
+  // church") - same leave-alone-unless-passed convention as updateChurch/
+  // updateParish's own optional fields: a plain rename (the only call
+  // site before this round, super_admin_panel_screen.dart's
+  // CountryManagementSection) doesn't touch whatever opacity was already
+  // set.
+  Future<void> updateCountry(String countryId, String name, {double? photoOverlayOpacity}) async {
+    await _db.collection('countries').doc(countryId).update({
+      'name': name,
+      if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
+    });
+  }
+
+  /// Same shape/reasoning as setChurchPhoto/setParishPhoto below, one
+  /// level further up - a country has no detail page of its own (Browse
+  /// just lists countries as rows, see _CountryListScreen in
+  /// browse_screen.dart), so this shows as that row's own thumbnail
+  /// instead of a full header banner.
+  Future<void> setCountryPhoto({required String countryId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'countries/$countryId/photo.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('countries').doc(countryId).update({'photoUrl': url});
   }
 
   /// Same cascade caveat as every level below it, at the very top of the
@@ -77,8 +102,26 @@ class FirestoreService {
     return ref.id;
   }
 
-  Future<void> updateProvince(String provinceId, String name, {String? countryId}) async {
-    await _db.collection('provinces').doc(provinceId).update({'name': name, 'countryId': countryId});
+  // photoOverlayOpacity optional, same leave-alone-unless-passed
+  // convention as updateCountry's own copy just above - see that one's
+  // doc comment.
+  Future<void> updateProvince(String provinceId, String name, {String? countryId, double? photoOverlayOpacity}) async {
+    await _db.collection('provinces').doc(provinceId).update({
+      'name': name,
+      'countryId': countryId,
+      if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
+    });
+  }
+
+  /// Same shape as setChurchPhoto - see that one's own doc comment.
+  Future<void> setProvincePhoto({required String provinceId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'provinces/$provinceId/photo.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('provinces').doc(provinceId).update({'photoUrl': url});
   }
 
   /// Same shape as Parish/Church's own `isActive` - absent means visible
@@ -620,6 +663,12 @@ class FirestoreService {
   // edit screen (parish_detail_screen.dart had no "Edit this parish"
   // button until this round), so Parish's own Facebook/WhatsApp could
   // only ever be set by editing Firestore directly.
+  // photoOverlayOpacity optional (2026-12-23, project owner's own ask:
+  // "I want to be able add the banner for the parish") - same
+  // leave-alone-unless-passed convention as facebookUrl/whatsappUrl/
+  // websiteUrl just above; the photo itself is set separately via
+  // setParishPhoto below, same split as Church's own updateChurch/
+  // setChurchPhoto pair.
   Future<void> updateParish({
     required String parishId,
     required String name,
@@ -629,6 +678,7 @@ class FirestoreService {
     String? facebookUrl,
     String? whatsappUrl,
     String? websiteUrl,
+    double? photoOverlayOpacity,
   }) async {
     await _db.collection('parishes').doc(parishId).update({
       'name': name,
@@ -638,7 +688,19 @@ class FirestoreService {
       if (facebookUrl != null) 'socialLinks.facebook': facebookUrl.trim().isEmpty ? FieldValue.delete() : facebookUrl.trim(),
       if (whatsappUrl != null) 'socialLinks.whatsapp': whatsappUrl.trim().isEmpty ? FieldValue.delete() : whatsappUrl.trim(),
       if (websiteUrl != null) 'socialLinks.website': websiteUrl.trim().isEmpty ? FieldValue.delete() : websiteUrl.trim(),
+      if (photoOverlayOpacity != null) 'photoOverlayOpacity': photoOverlayOpacity,
     });
+  }
+
+  /// Same shape as setChurchPhoto above - see that one's own doc comment.
+  Future<void> setParishPhoto({required String parishId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'parishes/$parishId/photo.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('parishes').doc(parishId).update({'photoUrl': url});
   }
 
   /// Deletes the parish document itself only - same honest limitation as
