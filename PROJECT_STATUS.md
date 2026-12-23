@@ -2392,3 +2392,9 @@ shipping a dead/no-op control.
 - KNOWN GAP, not fixed this round: the national rollup queries (getNationalNotices/getNationalPrayers/getNationalCourses/getNationalApprovedMedia/getNationalProducts) take no country parameter. Once a second country exists, both countries' Browse pages will show the same national notices/prayers/etc. Needs its own follow-up pass.
 - OPERATIONAL NOTE: any province left with countryId==null disappears from Browse under ALL countries the moment a 2nd country is added, unless explicitly tagged via Super Admin -> Directory -> Provinces' edit-province country dropdown. User needs to tag the 9 existing South African provinces before/when adding Lesotho.
 - Branch: feature/browse-countries.
+
+## Wider content + nav bar alignment (2026-12-23)
+- app_theme.dart: CenteredContent's default maxWidth raised from 960 to 1200. No call site overrides maxWidth (checked via grep across lib/), so this is a single-point, app-wide change.
+- home_screen.dart (_HomeShellState.build): the hymn-player bar + NavigationBar (previously built once and handed to Scaffold.bottomNavigationBar, which always spans the FULL Scaffold width) is now built once as `navAndHymnBar` and placed depending on layout: when context.isWideForRails, it's moved OUT of bottomNavigationBar (set to null there) and into the same Expanded middle Column as widget.child, inside the body Row, so it's exactly as wide as the content column between the two rails. On narrow/phone layouts (no rails), it stays in the normal bottomNavigationBar slot, unchanged.
+- Confirmed CollapsibleSideRail's `_collapsed` field already initializes to false (side_rails.dart) - rails already start expanded, this was never actually broken.
+- Branch: feature/wide-layout-nav.

@@ -1934,3 +1934,9 @@ which turned out to need a bigger change first (see PROJECT_STATUS.md).
 - Browse now shows a Country picker first, but only once there are 2 or more countries. Right now there's only South Africa, so nothing looks different yet — it goes straight to the provinces, same as before.
 - To test: as Super Admin, add a second country (e.g. Lesotho) under Directory -> Countries. Then open Browse again and check a country list shows up, and that picking one still lets you drill into dioceses and parishes like before.
 - IMPORTANT before adding a second country: go to Super Admin -> Directory -> Provinces and set the "Country" field on each of the 9 existing provinces to South Africa. If a province is left with no country set once a second country exists, it will disappear from BOTH countries' lists until you go back and set it.
+
+## Wider content + nav bar aligned with page (2026-12-23)
+- Page content now uses up to 1200px wide instead of 960px - less blank space on a wide screen/browser window.
+- The bottom Map/Browse/Readings/Hymns nav bar now lines up with the page content between the two side rails, instead of running full width underneath them.
+- The help/chat side rails were already opening by default - nothing to fix there, just confirming.
+- To test: open on a wide browser window, check the blank gutters are smaller and the nav bar now sits directly under the page content, not stretching under the rails too.
