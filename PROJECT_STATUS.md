@@ -2383,3 +2383,12 @@ touches anything visible (colorScheme/cardTheme only). A real colour-theme toggl
 those static constants into something swappable app-wide first - a separate, larger piece of work,
 not bundled into this "quick, safe" round. Flagged to the project owner directly rather than
 shipping a dead/no-op control.
+
+## Browse: Country level added above Province (2026-12-23)
+- browse_screen.dart: _BrowseHierarchy now calls getCountries() first. 0 or 1 country -> skips straight into that country's provinces (same "skip when there's only one option" rule used elsewhere in this file), with includeUntagged:true so provinces with countryId==null still show. 2+ countries -> shows new _CountryListScreen (a country picker using the same _StoneHeader/_FlatListCard styling as the rest of Browse).
+- New _ProvinceGate widget: scopes getProvinces() to one countryId (+ optional includeUntagged), applies the same single-item-skip rule one level down into ProvinceDetailScreen, else renders _BrowseHierarchyBody.
+- _BrowseHierarchyBody: now takes countryId/countryName/includeUntagged instead of hardcoding the title "South Africa"; its own internal getProvinces() FutureBuilder filters by the same scope before rendering the province list.
+- The backend/admin side of this (getCountries/addCountry/updateCountry/deleteCountry, provinces' optional countryId field, CountryManagementSection/ProvinceManagementSection in super_admin_panel_screen.dart) already existed from an earlier round - this is the first time the public Browse screen actually reads it.
+- KNOWN GAP, not fixed this round: the national rollup queries (getNationalNotices/getNationalPrayers/getNationalCourses/getNationalApprovedMedia/getNationalProducts) take no country parameter. Once a second country exists, both countries' Browse pages will show the same national notices/prayers/etc. Needs its own follow-up pass.
+- OPERATIONAL NOTE: any province left with countryId==null disappears from Browse under ALL countries the moment a 2nd country is added, unless explicitly tagged via Super Admin -> Directory -> Provinces' edit-province country dropdown. User needs to tag the 9 existing South African provinces before/when adding Lesotho.
+- Branch: feature/browse-countries.
