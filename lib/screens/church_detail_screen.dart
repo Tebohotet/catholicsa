@@ -357,6 +357,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                               ),
                                             ),
                                           ),
+                                          // Project owner's own ask ("the title for this page is
+                                          // church page, and it must be the same so every church,
+                                          // with a little description, so as the Parish page") -
+                                          // same field/empty-means-hide convention Parish's own
+                                          // screen already uses for its description, just a single
+                                          // line here since this sits in the header, not the body.
+                                          if (parish.description.isNotEmpty)
+                                            Padding(
+                                              padding: const EdgeInsets.only(bottom: 4),
+                                              child: Text(
+                                                parish.description,
+                                                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
                                           Text(church.name, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                                               maxLines: 2, overflow: TextOverflow.ellipsis),
                                           const SizedBox(height: 4),

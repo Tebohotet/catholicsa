@@ -413,7 +413,34 @@ GoRouter _buildAppRouter() {
             ),
             StatefulShellBranch(
               navigatorKey: homeBranchNavigatorKeys[1],
-              routes: [GoRoute(path: '/browse', builder: (context, state) => const BrowseScreen())],
+              routes: [
+                GoRoute(
+                  path: '/browse',
+                  builder: (context, state) => const BrowseScreen(),
+                  routes: [
+                    // 2026-12-23, project owner's own ask ("when I click on
+                    // browse the app takes I to st jude parish, the url
+                    // should be that parish not browse") - a real, child
+                    // route of this same Browse branch (not the
+                    // standalone top-level '/:parishSlug' route further
+                    // down, which is for a bare bookmarked/shared parish
+                    // link and doesn't keep any tab highlighted). Browse's
+                    // own single-active-parish shortcut (browse_screen.dart,
+                    // BrowseScreen.build) hands off to this once it knows
+                    // there's exactly one active parish, so the address bar
+                    // shows that parish's own URL while the Browse tab
+                    // stays highlighted underneath - still this branch's
+                    // own Navigator, just one route deeper.
+                    GoRoute(
+                      path: 'parish/:parishId',
+                      builder: (context, state) => ParishDetailScreen(
+                        parishId: state.pathParameters['parishId']!,
+                        showOwnBottomNav: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             StatefulShellBranch(
               navigatorKey: homeBranchNavigatorKeys[2],

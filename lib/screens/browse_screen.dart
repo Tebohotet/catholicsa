@@ -154,13 +154,31 @@ class BrowseScreen extends ConsumerWidget {
           if (!activeSnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
           final active = activeSnap.data!;
           if (active.length == 1) {
-            // showOwnBottomNav: false - this embeds ParishDetailScreen
-            // directly as the Browse tab's own content (not a navigation),
-            // so HomeShell's bottom nav is already showing underneath it.
-            // 2026-12-14, project owner's own screenshot: two bottom nav
-            // bars stacked here before this flag existed - see
-            // ParishDetailScreen's own doc comment on showOwnBottomNav.
-            return ParishDetailScreen(parishId: active.first['id'] as String, showOwnBottomNav: false);
+            // 2026-12-23, project owner's own ask ("when I click on browse
+            // the app takes I to st jude parish, the url should be that
+            // parish not browse") - this used to just return
+            // ParishDetailScreen inline, right here, with the address bar
+            // left showing plain "/browse". Now it hands off to the real
+            // "/browse/parish/:id" route instead (a child route of this
+            // same Browse branch - see app.dart's StatefulShellBranch for
+            // index 1), one frame after this build, so the URL becomes the
+            // parish's own while the Browse tab stays highlighted (it's
+            // still this same branch's own Navigator, just one level
+            // deeper) - same "keep Browse highlighted" choice the project
+            // owner picked. Not a plain `context.go` call during build
+            // itself (go_router/Flutter don't allow navigating mid-build);
+            // addPostFrameCallback runs right after this frame instead,
+            // same pattern page_header.dart's own registrar already uses.
+            // Guarded so a rebuild (e.g. a Firestore update elsewhere)
+            // doesn't keep re-issuing the same go() once the URL has
+            // already moved past plain "/browse".
+            final parishId = active.first['id'] as String;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (GoRouterState.of(context).uri.path == '/browse') {
+                context.go('/browse/parish/$parishId');
+              }
+            });
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
           return _BrowseHierarchy(isAdmin: isAdmin);
         },

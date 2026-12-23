@@ -17,6 +17,7 @@ import '../providers/view_as_role_provider.dart';
 import '../widgets/share_button.dart';
 import '../widgets/app_calendar.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/first_run_tips.dart';
 import '../utils/bible_citation_parser.dart';
 import '../utils/psalm_numbering.dart';
@@ -41,6 +42,13 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   // screen opens, never remembered. See CenteredContent.fullScreen in
   // app_theme.dart.
   bool _fullScreen = false;
+  // Project owner's own ask ("Please make the text in full screen a bit
+  // bigger someone will make full screen to see the text better") - every
+  // body-text style below that matters for actually reading (the scripture
+  // passage itself, the reflection, verse for the day, themed box,
+  // petitions) goes through this instead of a bare literal, so it grows a
+  // few points in full screen and stays exactly as it was otherwise.
+  double _scaled(double base) => _fullScreen ? base + 3 : base;
   // Which Mass's readings to show, on a day with several separate
   // Masses (Christmas: Vigil/Night/Dawn/Day - see AlternateMass in
   // models/liturgical_day.dart). Null means "show the default Mass
@@ -306,6 +314,16 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Brand kicker, centered across the full header width - same
+          // widget/placement as AppPageHeader's own (2026-12-23, project
+          // owner: "I like this the app name on top... please put it on
+          // other pages so I can see how it looks").
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+            ),
+          ),
           // CenteredContent (app_theme.dart) - the same wrapper the
                   // reading text further down this screen already uses.
                   // 2026-12-14, project owner's own screenshot (wide
@@ -599,16 +617,16 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                     children: [
                                       Text(mass.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.brass)),
                                       const SizedBox(height: 6),
-                                      if ((mass.firstReading ?? '').isNotEmpty) _ReadingRow(label: 'First Reading', citation: mass.firstReading!),
-                                      if ((mass.psalm ?? '').isNotEmpty) _ReadingRow(label: 'Responsorial Psalm', citation: mass.psalm!),
+                                      if ((mass.firstReading ?? '').isNotEmpty) _ReadingRow(label: 'First Reading', citation: mass.firstReading!, fullScreen: _fullScreen),
+                                      if ((mass.psalm ?? '').isNotEmpty) _ReadingRow(label: 'Responsorial Psalm', citation: mass.psalm!, fullScreen: _fullScreen),
                                       if ((mass.psalmResponse ?? '').isNotEmpty)
                                         Padding(
                                           padding: const EdgeInsets.only(left: 16, bottom: 8),
                                           child: Text('℟. ${mass.psalmResponse}', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.brass)),
                                         ),
-                                      if ((mass.secondReading ?? '').isNotEmpty) _ReadingRow(label: 'Second Reading', citation: mass.secondReading!),
-                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: mass.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(mass.gospelAcclamation!)),
-                                      if ((mass.gospel ?? '').isNotEmpty) _ReadingRow(label: 'Gospel', citation: mass.gospel!),
+                                      if ((mass.secondReading ?? '').isNotEmpty) _ReadingRow(label: 'Second Reading', citation: mass.secondReading!, fullScreen: _fullScreen),
+                                      if ((mass.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: mass.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(mass.gospelAcclamation!), fullScreen: _fullScreen),
+                                      if ((mass.gospel ?? '').isNotEmpty) _ReadingRow(label: 'Gospel', citation: mass.gospel!, fullScreen: _fullScreen),
                                     ],
                                   ),
                                 );
@@ -639,7 +657,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                               value: en.firstReading,
                               isHidden: en.hiddenFields.contains('firstReading'),
                               onSaved: () => setState(_load),
-                              child: _ReadingRow(label: 'First Reading', citation: en.firstReading),
+                              child: _ReadingRow(label: 'First Reading', citation: en.firstReading, fullScreen: _fullScreen),
                             ),
                           ),
                           if (en.psalm != null) ...[
@@ -653,7 +671,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                 value: en.psalm!,
                                 isHidden: en.hiddenFields.contains('psalm'),
                                 onSaved: () => setState(_load),
-                                child: _ReadingRow(label: 'Responsorial Psalm', citation: en.psalm!),
+                                child: _ReadingRow(label: 'Responsorial Psalm', citation: en.psalm!, fullScreen: _fullScreen),
                               ),
                             ),
                             // Was display-only (plain Text, only ever shown once
@@ -690,8 +708,8 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _ReadingRow(label: 'Reading ${i + 1}', citation: item.reading),
-                                    if ((item.psalm ?? '').isNotEmpty) _ReadingRow(label: 'Psalm ${i + 1}', citation: item.psalm!),
+                                    _ReadingRow(label: 'Reading ${i + 1}', citation: item.reading, fullScreen: _fullScreen),
+                                    if ((item.psalm ?? '').isNotEmpty) _ReadingRow(label: 'Psalm ${i + 1}', citation: item.psalm!, fullScreen: _fullScreen),
                                     if ((item.psalmResponse ?? '').isNotEmpty)
                                       Padding(
                                         padding: const EdgeInsets.only(left: 16, bottom: 8),
@@ -763,7 +781,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                 value: en.secondReading!,
                                 isHidden: en.hiddenFields.contains('secondReading'),
                                 onSaved: () => setState(_load),
-                                child: _ReadingRow(label: 'Second Reading', citation: en.secondReading!),
+                                child: _ReadingRow(label: 'Second Reading', citation: en.secondReading!, fullScreen: _fullScreen),
                               ),
                             ),
                           // Was a plain _AntiphonBlock (citation text only, no
@@ -774,7 +792,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                           // reading already uses - see _cleanCitationForLookup
                           // above for why its lookup citation differs from
                           // what's actually shown on screen.
-                          if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(en.gospelAcclamation!)),
+                          if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(en.gospelAcclamation!), fullScreen: _fullScreen),
                           KeyedSubtree(
                             key: _gospelAnchorKey,
                             child: _EditableField(
@@ -785,7 +803,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                               value: en.gospel,
                               isHidden: en.hiddenFields.contains('gospel'),
                               onSaved: () => setState(_load),
-                              child: _ReadingRow(label: 'Gospel', citation: en.gospel),
+                              child: _ReadingRow(label: 'Gospel', citation: en.gospel, fullScreen: _fullScreen),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -810,7 +828,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                 children: [
                                   const Text('Verse for the Day', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brass)),
                                   const SizedBox(height: 4),
-                                  Text('"${en.verseForTheDay}"', style: const TextStyle(fontSize: 15, fontStyle: FontStyle.italic)),
+                                  Text('"${en.verseForTheDay}"', style: TextStyle(fontSize: _scaled(15), fontStyle: FontStyle.italic)),
                                   if ((en.verseForTheDayCitation ?? '').isNotEmpty)
                                     Padding(padding: const EdgeInsets.only(top: 4), child: Text('— ${en.verseForTheDayCitation}', style: const TextStyle(fontSize: 12, color: Colors.black54))),
                                 ],
@@ -831,7 +849,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                               children: [
                                 Text(en.reflectionTitle?.isNotEmpty == true ? en.reflectionTitle! : 'Reflection', style: const TextStyle(fontFamily: appSerif, fontSize: 16)),
                                 const SizedBox(height: 6),
-                                Text(en.reflectionBody ?? '', style: const TextStyle(fontSize: 14, height: 1.5)),
+                                Text(en.reflectionBody ?? '', style: TextStyle(fontSize: _scaled(14), height: 1.5)),
                               ],
                             ),
                           ),
@@ -856,7 +874,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                                       padding: const EdgeInsets.only(bottom: 6),
                                       child: Text(en.themedBoxTitle!, style: const TextStyle(fontFamily: appSerif, fontSize: 14, color: Colors.white)),
                                     ),
-                                  Text(en.themedBoxBody ?? '', style: const TextStyle(fontSize: 13, color: Colors.white, height: 1.5)),
+                                  Text(en.themedBoxBody ?? '', style: TextStyle(fontSize: _scaled(13), color: Colors.white, height: 1.5)),
                                 ],
                               ),
                             ),
@@ -865,16 +883,16 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                             const SizedBox(height: 20),
                             const Text('Prayers of the Faithful', style: TextStyle(fontFamily: appSerif, fontSize: 16)),
                             if ((en.prayersIntro ?? '').isNotEmpty)
-                              Padding(padding: const EdgeInsets.only(top: 6), child: Text(en.prayersIntro!, style: const TextStyle(fontSize: 13, height: 1.5))),
+                              Padding(padding: const EdgeInsets.only(top: 6), child: Text(en.prayersIntro!, style: TextStyle(fontSize: _scaled(13), height: 1.5))),
                             if ((en.prayersResponse ?? '').isNotEmpty)
                               Padding(padding: const EdgeInsets.only(top: 6), child: Text('Response: ${en.prayersResponse}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brass))),
                             const SizedBox(height: 6),
                             ...en.petitions.asMap().entries.map((entry) => Padding(
                               padding: const EdgeInsets.only(bottom: 6),
-                              child: Text('${entry.key + 1}. ${entry.value} ${en.prayersResponse != null ? '℟.' : ''}', style: const TextStyle(fontSize: 13, height: 1.5)),
+                              child: Text('${entry.key + 1}. ${entry.value} ${en.prayersResponse != null ? '℟.' : ''}', style: TextStyle(fontSize: _scaled(13), height: 1.5)),
                             )),
                             if ((en.prayersClosing ?? '').isNotEmpty)
-                              Padding(padding: const EdgeInsets.only(top: 4), child: Text(en.prayersClosing!, style: const TextStyle(fontSize: 13, height: 1.5, fontStyle: FontStyle.italic))),
+                              Padding(padding: const EdgeInsets.only(top: 4), child: Text(en.prayersClosing!, style: TextStyle(fontSize: _scaled(13), height: 1.5, fontStyle: FontStyle.italic))),
                           ],
                           const SizedBox(height: 20),
                           _EditableField(
@@ -920,7 +938,12 @@ class _ReadingRow extends StatelessWidget {
   // those two. Defaults to [citation] itself, so every other existing call
   // site (no trailing note in its stored text) behaves exactly as before.
   final String? lookupCitation;
-  const _ReadingRow({required this.label, required this.citation, this.lookupCitation});
+  // Threaded in from the screen's own _fullScreen (project owner's own ask:
+  // "make the text in full screen a bit bigger") so the inline scripture
+  // text below can grow a few points without this widget owning any state
+  // of its own.
+  final bool fullScreen;
+  const _ReadingRow({required this.label, required this.citation, this.lookupCitation, this.fullScreen = false});
 
   /// Shows the resolved English book name instead of whatever spelling
   /// the stored citation actually used ("Lucam" -> "Luke") - reuses the
@@ -968,7 +991,7 @@ class _ReadingRow extends StatelessWidget {
                 Text(label, style: const TextStyle(fontSize: 11, color: AppColors.brass, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                 Row(
                   children: [
-                    Text(displayText, style: const TextStyle(fontSize: 16, fontFamily: appSerif, decoration: TextDecoration.underline, decorationColor: Colors.black26)),
+                    Text(displayText, style: TextStyle(fontSize: fullScreen ? 19 : 16, fontFamily: appSerif, decoration: TextDecoration.underline, decorationColor: Colors.black26)),
                     const SizedBox(width: 6),
                     const Icon(Icons.menu_book_outlined, size: 14, color: Colors.black38),
                   ],
@@ -976,7 +999,7 @@ class _ReadingRow extends StatelessWidget {
               ],
             ),
           ),
-          _InlineScripture(citation: effectiveCitation),
+          _InlineScripture(citation: effectiveCitation, fullScreen: fullScreen),
         ],
       ),
     );
@@ -1018,7 +1041,8 @@ String _cleanCitationForLookup(String citation) {
 /// duplicated inline.
 class _InlineScripture extends StatelessWidget {
   final String citation;
-  const _InlineScripture({required this.citation});
+  final bool fullScreen;
+  const _InlineScripture({required this.citation, this.fullScreen = false});
 
   /// Lectionary psalm citations use the modern Hebrew/NABRE numbering;
   /// the synced Douay-Rheims uses the older Vulgate numbering. The
@@ -1250,7 +1274,7 @@ class _InlineScripture extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: AppColors.paperDark, borderRadius: BorderRadius.circular(4)),
-            child: Text(buffer.toString(), style: const TextStyle(fontSize: 13, height: 1.5)),
+            child: Text(buffer.toString(), style: TextStyle(fontSize: fullScreen ? 17 : 13, height: 1.5)),
           ),
         );
       },

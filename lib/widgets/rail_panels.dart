@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:efunda_chat/efunda_chat.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_help_menu.dart';
@@ -65,27 +66,66 @@ class HelpRailContent extends StatelessWidget {
   }
 }
 
-/// Content shown inside the chat rail (right) - 2026-12-23 update: a real
-/// embedded conversation list now, not just a shortcut button. Turns out
-/// this file's own earlier doc comment ("reaching into that package to
-/// expose a smaller reusable piece is its own follow-up") had already
-/// been done by efunda_chat itself - ChatHomeScreen (chat_home_screen.dart)
-/// doesn't build its own inbox list at all, it just drops in efunda_chat's
-/// own `ChatInbox` widget (same `onOpen` callback used here). So this rail
-/// uses exactly that, the same real widget the full Chat page does - not
-/// a copy of it - same "the real shared thing, not a lookalike" reasoning
-/// as swapping Browse's own header for AppPageHeader earlier today.
-/// "New message" still opens the full /chat page - that's where the
-/// person-search sheet to start a new conversation lives
-/// (chat_home_screen.dart's own _NewChatSheet, private to that file), and
-/// a full page is a better place for a text-search field than a 280px
-/// rail; bringing that search into the rail too is a smaller possible
-/// follow-up, not done here.
-class ChatRailContent extends StatelessWidget {
+/// Content shown inside the chat rail (right) - 2026-12-23 update: the
+/// conversation list AND an open conversation both stay right here now,
+/// never navigating away to a separate page. Project owner's own ask and
+/// chosen option ("Keep chat inline in the rail"): "Chat on the left opens
+/// a new chat screen, I want it to be there on the left unless the user
+/// clicks full screen" - confirmed from a real screenshot that tapping
+/// into chat used to push the full /chat page on TOP of this rail, which
+/// stayed open underneath, so the conversation list showed twice at once.
+/// Tapping a conversation (or starting a new one) now just swaps this
+/// rail's own body from the list to the thread, in place - no push, so
+/// nothing is ever shown twice, and there's nothing to leave behind when
+/// full screen hides this rail (see HomeShell's fullScreenRailsHiddenForTab).
+/// ChatThread (efunda_chat) is a full Scaffold with its own AppBar - that
+/// doesn't stop it working embedded in a column instead of a page, so
+/// nothing in the package itself needed changing for this; the one
+/// trade-off is that AppBar (conversation name + its own mute/block/leave
+/// menu) sits right under this rail's own small "back to conversations"
+/// row, which is a little busy for 280px but keeps every bit of thread
+/// functionality (replies, photos, voice notes, moderation) intact rather
+/// than reimplementing any of it. The full /chat page itself (reached from
+/// elsewhere, e.g. a chat notification) is untouched - this only changes
+/// how the rail on this screen behaves.
+class ChatRailContent extends StatefulWidget {
   const ChatRailContent({super.key});
 
   @override
+  State<ChatRailContent> createState() => _ChatRailContentState();
+}
+
+class _ChatRailContentState extends State<ChatRailContent> {
+  String? _openId;
+
+  @override
   Widget build(BuildContext context) {
+    if (_openId != null) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back to conversations',
+                  icon: const Icon(Icons.arrow_back, size: 18, color: AppColors.stone),
+                  onPressed: () => setState(() => _openId = null),
+                ),
+                const Expanded(
+                  child: Text('Your conversations', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                ),
+              ],
+            ),
+          ),
+          // key: forces a clean rebuild of ChatThread (and its own message
+          // stream) when switching straight from one open conversation to
+          // another, rather than Flutter reusing the same State for a
+          // different conversationId.
+          Expanded(child: ChatThread(key: ValueKey(_openId), conversationId: _openId!)),
+        ],
+      );
+    }
     return Column(
       children: [
         Padding(
@@ -98,7 +138,11 @@ class ChatRailContent extends StatelessWidget {
               IconButton(
                 tooltip: 'New message',
                 icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.stone),
-                onPressed: () => context.push('/chat'),
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => _RailNewChatSheet(onOpened: (id) => setState(() => _openId = id)),
+                ),
               ),
             ],
           ),
@@ -107,8 +151,108 @@ class ChatRailContent extends StatelessWidget {
         // same reasoning ChatHomeScreen's own body already relies on (it
         // renders this unconditionally too, only the header/FAB actions
         // around it are gated on signedIn).
-        Expanded(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id'))),
+        Expanded(child: ChatInbox(onOpen: (c, id) => setState(() => _openId = id))),
       ],
+    );
+  }
+}
+
+/// A smaller copy of chat_home_screen.dart's own _NewChatSheet (private to
+/// that file, so not reusable directly from here) - same "find a person by
+/// name, start a plain one-to-one chat" behaviour, just opening the result
+/// inline in this rail (via [onOpened]) instead of pushing '/chat/$id'.
+class _RailNewChatSheet extends StatefulWidget {
+  final void Function(String conversationId) onOpened;
+  const _RailNewChatSheet({required this.onOpened});
+
+  @override
+  State<_RailNewChatSheet> createState() => _RailNewChatSheetState();
+}
+
+class _RailNewChatSheetState extends State<_RailNewChatSheet> {
+  final _search = TextEditingController();
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _results = const [];
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _find(String text) async {
+    final q = text.trim();
+    if (q.length < 2) {
+      setState(() => _results = const []);
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final v = q.toLowerCase();
+      final found = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+      final snap = await FirebaseFirestore.instance
+          .collection('publicProfiles')
+          .orderBy('searchName')
+          .startAt([v])
+          .endAt(['$v\uf8ff'])
+          .limit(20)
+          .get();
+      for (final d in snap.docs) {
+        found[d.id] = d;
+      }
+      final me = FirebaseAuth.instance.currentUser?.uid;
+      found.remove(me);
+      if (mounted) setState(() => _results = found.values.toList());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.6,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                controller: _search,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Search people by name',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _loading
+                      ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2))
+                      : null,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: _find,
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: _results.length,
+                itemBuilder: (context, i) {
+                  final d = _results[i];
+                  final name = (d.data()['displayName'] as String?)?.trim();
+                  return ListTile(
+                    leading: CircleAvatar(child: Text((name?.isNotEmpty ?? false) ? name![0].toUpperCase() : '?')),
+                    title: Text(name?.isNotEmpty == true ? name! : 'Someone'),
+                    onTap: () async {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      await ChatButton.start(navigator.context, to: d.id, onOpen: (c, id) => widget.onOpened(id));
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

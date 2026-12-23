@@ -124,10 +124,9 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
             decoration: const BoxDecoration(
               gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Column(
+            child: CenteredContent(
+              fullScreen: true,
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -203,7 +202,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                   ],
                 ),
               ),
-            ),
           );
 
           return SingleChildScrollView(
@@ -222,10 +220,9 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                 // root content (today's real production case - St Jude
                 // Parish is the one active parish).
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Padding(
+                CenteredContent(
+                  fullScreen: true,
+                  child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,7 +494,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );
