@@ -1904,3 +1904,28 @@ that's now understood - it's really about every page using the same header, not 
 Parish/Province descriptions and admin-editable banners/logos; the Countries-above-Provinces
 restructuring for Lesotho; and the side-panel/chat/docs navigation idea, which you asked for a
 written plan on before any code - that's coming separately.
+
+## 2026-12-23 - Text size setting, and a "full screen" button on Hymns, Readings and PDFs
+
+Two of the small side-panel-plan items are in: a text size setting in Settings, and a
+full-screen button on a few screens.
+
+Settings now has an Accessibility section with four text sizes (Small, Default, Large, Extra
+Large) - picking one changes the whole app's text size immediately, and it's remembered as your
+default next time you sign in anywhere.
+
+Hymns, Readings, and the PDF viewer (hymn sheet music) now have a full-screen button in their
+header (the new square icon next to the others). On Hymns and Readings it un-caps the page so it
+fills the whole width instead of staying centered on a wide screen/browser window; on the PDF
+viewer it hides the header bar entirely for more reading space - tap the small faded circle in the
+top corner to bring the header back. None of these remember your choice - every screen always
+starts normal when you open it, same as you asked.
+
+Please test: Settings -> Accessibility -> try each text size and check it actually changes text
+everywhere, not just on that screen. Then open Hymns/Readings on a wide browser window and try the
+full-screen button; open a hymn's PDF and try its full-screen button too.
+
+Still open: same remaining items as before (Parish/Province descriptions and banners, the
+Countries-above-Provinces restructuring for Lesotho) - plus the bigger pieces of the side-panel
+idea (the help/drill-down rail and the chat-shortcut rail), and an actual "app colour" setting,
+which turned out to need a bigger change first (see PROJECT_STATUS.md).

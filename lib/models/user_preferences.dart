@@ -7,12 +7,21 @@ class UserPreferences {
   // actual OS-level location permission (that's handled by geolocator,
   // not stored here - this just controls whether Home tries automatically)
   final PrivacySettings privacy;
+  // Accessibility (2026-12-23, project owner's own ask): text size, kept
+  // as a plain scale factor (1.0 = default) rather than named sizes, so
+  // it maps straight onto Flutter's own TextScaler with no lookup table.
+  // Applied app-wide immediately on change (see appearance_settings_provider.dart) -
+  // unlike language/notifications/privacy above, which only take effect
+  // through their own screens, this one needs to be felt everywhere the
+  // moment it's picked, for the person it's actually meant to help.
+  final double textScale;
 
   UserPreferences({
     this.language = 'en',
     NotificationSettings? notifications,
     this.autoDetectNearestChurch = true,
     PrivacySettings? privacy,
+    this.textScale = 1.0,
   })  : notifications = notifications ?? NotificationSettings(),
         privacy = privacy ?? PrivacySettings();
 
@@ -24,6 +33,7 @@ class UserPreferences {
       autoDetectNearestChurch: data['autoDetectNearestChurch'] as bool? ?? true,
       privacy: PrivacySettings.fromMap(
           Map<String, dynamic>.from(data['privacy'] ?? {})),
+      textScale: (data['textScale'] as num?)?.toDouble() ?? 1.0,
     );
   }
 
@@ -32,6 +42,7 @@ class UserPreferences {
         'notifications': notifications.toMap(),
         'autoDetectNearestChurch': autoDetectNearestChurch,
         'privacy': privacy.toMap(),
+        'textScale': textScale,
       };
 }
 

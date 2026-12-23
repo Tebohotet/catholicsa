@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
@@ -7,16 +8,17 @@ import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
 import '../models/user_preferences.dart';
 import '../theme/app_theme.dart';
+import '../providers/appearance_settings_provider.dart';
 import 'privacy_policy_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   UserPreferences? _prefs;
   bool _saving = false;
 
@@ -27,6 +29,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (uid != null) {
       FirestoreService().getUserPreferences(uid).then((p) {
         if (mounted) setState(() => _prefs = p);
+        // Keeps the app-wide live provider in step with what this screen
+        // just loaded - normally already the same value (both read the
+        // same Firestore doc), but harmless and correct either way.
+        ref.read(textScaleProvider.notifier).set(p.textScale);
       });
     }
   }
@@ -111,6 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onChanged: (lang) => _save(UserPreferences(
                             language: lang, notifications: _prefs!.notifications,
                             autoDetectNearestChurch: _prefs!.autoDetectNearestChurch, privacy: _prefs!.privacy,
+                            textScale: _prefs!.textScale,
                           )),
                         ),
                         const SizedBox(height: 28),
@@ -131,6 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onChanged: (v) => _save(UserPreferences(
                             language: _prefs!.language, notifications: _prefs!.notifications,
                             autoDetectNearestChurch: v, privacy: _prefs!.privacy,
+                            textScale: _prefs!.textScale,
                           )),
                         ),
                         const SizedBox(height: 28),
@@ -200,7 +208,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 28),
 
-                        const SectionLabel(numeral: 'VI', title: 'Danger Zone'),
+                        const SectionLabel(numeral: 'VI', title: 'Accessibility'),
+                        const Text('Text size - applies everywhere in the app, right away.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                        const SizedBox(height: 6),
+                        _TextSizePicker(
+                          value: _prefs!.textScale,
+                          onChanged: (scale) {
+                            // Immediate, app-wide - see appearance_settings_provider.dart.
+                            // Saving to Firestore (via _save, same as every
+                            // other preference on this screen) is what makes
+                            // it stick as the person's default next time.
+                            ref.read(textScaleProvider.notifier).set(scale);
+                            _save(UserPreferences(
+                              language: _prefs!.language, notifications: _prefs!.notifications,
+                              autoDetectNearestChurch: _prefs!.autoDetectNearestChurch, privacy: _prefs!.privacy,
+                              textScale: scale,
+                            ));
+                          },
+                        ),
+                        const SizedBox(height: 28),
+
+                        const SectionLabel(numeral: 'VII', title: 'Danger Zone'),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent)),
                           onPressed: _confirmDelete,
@@ -224,6 +252,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       notifications: update(_prefs!.notifications),
       autoDetectNearestChurch: _prefs!.autoDetectNearestChurch,
       privacy: _prefs!.privacy,
+      textScale: _prefs!.textScale,
     );
   }
 
@@ -231,8 +260,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return UserPreferences(
       language: _prefs!.language,
       notifications: _prefs!.notifications,
+      textScale: _prefs!.textScale,
       autoDetectNearestChurch: _prefs!.autoDetectNearestChurch,
       privacy: update(_prefs!.privacy),
+    );
+  }
+}
+
+/// Named sizes map onto plain scale factors - see UserPreferences.textScale.
+class _TextSizePicker extends StatelessWidget {
+  final double value;
+  final ValueChanged<double> onChanged;
+  const _TextSizePicker({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    const options = {'Small': 0.85, 'Default': 1.0, 'Large': 1.15, 'Extra Large': 1.3};
+    return Wrap(
+      spacing: 8,
+      children: options.entries.map((e) => ChoiceChip(
+        label: Text(e.key),
+        // A reasonable tolerance rather than exact equality - avoids a
+        // stored value that's ever so slightly off (e.g. from a future
+        // change to these presets) leaving no chip selected at all.
+        selected: (value - e.value).abs() < 0.01,
+        selectedColor: AppColors.brass,
+        labelStyle: TextStyle(color: (value - e.value).abs() < 0.01 ? Colors.white : AppColors.ink, fontSize: 13),
+        onSelected: (_) => onChanged(e.value),
+      )).toList(),
     );
   }
 }

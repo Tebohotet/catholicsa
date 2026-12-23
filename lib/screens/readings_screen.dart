@@ -32,6 +32,12 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   DateTime _selectedDate = DateTime.now();
   late Future<LiturgicalDay?> _future;
   bool _editMode = false;
+  // Full screen (2026-12-23, project owner's own ask: "readings... or
+  // hymns, or just reading a pdf full screen") - deliberately local,
+  // un-persisted state: always starts false (normal) each time this
+  // screen opens, never remembered. See CenteredContent.fullScreen in
+  // app_theme.dart.
+  bool _fullScreen = false;
   // Which Mass's readings to show, on a day with several separate
   // Masses (Christmas: Vigil/Night/Dawn/Day - see AlternateMass in
   // models/liturgical_day.dart). Null means "show the default Mass
@@ -256,6 +262,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   // in the first place, so this only changes anything on
                   // a wide window - nothing moves on a phone.
                   CenteredContent(
+                    fullScreen: _fullScreen,
                     child: Row(
                       children: [
                         Expanded(
@@ -311,6 +318,10 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                           // from Account.
                           onPressed: () => context.push('/bible'),
                         ),
+                        FullScreenToggleButton(
+                          isFullScreen: _fullScreen,
+                          onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                        ),
                         // Embedded, not floating - this tab root already
                         // has its own icons right here in this Row
                         // (edit/Hymns/Bible above). HomeScreen's own
@@ -335,6 +346,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   // the project owner's explicit correction: every page
                   // should stay centered/capped, this row was the outlier.
                   CenteredContent(
+                    fullScreen: _fullScreen,
                     child: Row(
                     children: [
                       // 2026-12-20, project owner's own ask (item 3): "put
@@ -407,6 +419,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: CenteredContent(
+                  fullScreen: _fullScreen,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

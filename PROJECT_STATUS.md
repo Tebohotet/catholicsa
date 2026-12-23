@@ -2349,3 +2349,37 @@ folder access" / antivirus rollback on `C:\CatholicSA`, any backup or sync tool 
 Google Drive, Acronis, File History) pointed at that folder, and Task Scheduler, before assuming
 it's unexplainable. This time, the project owner pasted the final text into both files directly
 from their own editor rather than through the assistant, to get it to actually stick.
+
+**Accessibility text size + full-screen toggle (2026-12-23)** - first two steps of the
+side-panel/accessibility plan discussed this round (the help/chat rails are still future work).
+
+Text size: added `UserPreferences.textScale` (double, default 1.0) alongside the existing
+language/notifications/autoDetectNearestChurch/privacy fields - round-trips through the same
+`users/{uid}.preferences` map via `getUserPreferences`/`saveUserPreferences` (both actually live in
+`community_search_service.dart`'s `extension ... on FirestoreService`, NOT in firestore_service.dart's
+own class body - not obvious from the file name, cost real time to track down this round, worth
+remembering next time something there needs touching). New
+`lib/providers/appearance_settings_provider.dart` (`textScaleProvider`) is the one LIVE (not
+one-shot-at-startup, unlike designTokensProvider/brandingProvider) provider in the app so far - it
+listens to `authStateProvider` and reloads whenever the signed-in user changes, and SettingsScreen
+calls its `.set()` directly for an instant app-wide update, on top of the normal Firestore save.
+`CatholicSAApp` (app.dart) applies it via a `MediaQuery(textScaler: ...)` wrap inside its existing
+`builder:` (the same builder that wraps DeveloperDebugOverlay). SettingsScreen is now a
+ConsumerStatefulWidget; the new "Accessibility" section is numeral VI, Danger Zone bumped from VI to VII.
+
+Full screen: `CenteredContent` (app_theme.dart) gained a `fullScreen` bool (default false, every
+existing call site unaffected) that skips its max-width wrap entirely when true, plus a new
+`FullScreenToggleButton` header-icon widget. Wired up on Hymns and Readings (3 CenteredContent call
+sites each, all sharing one local `bool _fullScreen` per screen - un-persisted, always starts
+false) and on the PDF viewer, which has no CenteredContent at all (it's already edge-to-edge) -
+there, "full screen" instead hides AppPageHeader entirely, with a small faded reopen circle (same
+visual convention as DeveloperDebugOverlay's own collapse button) as the only way back, since the
+header is where the toggle itself normally lives.
+
+Deliberately NOT done this round: an actual "app colour" setting. The real palette
+(AppColors.stone/paper/brass/etc. in app_theme.dart) is referenced as static consts directly by
+dozens of screens/widgets, not through Flutter's ThemeData - CatholicSAApp's own ThemeData barely
+touches anything visible (colorScheme/cardTheme only). A real colour-theme toggle means converting
+those static constants into something swappable app-wide first - a separate, larger piece of work,
+not bundled into this "quick, safe" round. Flagged to the project owner directly rather than
+shipping a dead/no-op control.

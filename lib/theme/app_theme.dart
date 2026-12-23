@@ -17,18 +17,50 @@ const appSerif = 'Times New Roman';
 
 /// The same centered, max-width content wrapper used on the church detail
 /// page - one definition, reused on every screen.
+///
+/// [fullScreen] (2026-12-23, project owner's own ask) lets an individual
+/// screen drop this wrapping on demand - the content then fills the whole
+/// width instead of being capped/centered. Defaults to false everywhere,
+/// so every existing call site is completely unaffected; a screen that
+/// wants the toggle holds its own local `bool _fullScreen` (see
+/// FullScreenToggleButton below) and passes it through here. Deliberately
+/// NOT persisted/remembered - the project owner's own call: every screen
+/// always starts normal (not full screen) when you open it again.
 class CenteredContent extends StatelessWidget {
   final Widget child;
   final double maxWidth;
-  const CenteredContent({super.key, required this.child, this.maxWidth = 960});
+  final bool fullScreen;
+  const CenteredContent({super.key, required this.child, this.maxWidth = 960, this.fullScreen = false});
 
   @override
   Widget build(BuildContext context) {
+    if (fullScreen) return child;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: child,
       ),
+    );
+  }
+}
+
+/// Header icon pairing with [CenteredContent.fullScreen] - a screen drops
+/// this into its own header actions (see hymns_screen.dart/
+/// readings_screen.dart) next to its existing icons, alongside a local
+/// `bool _fullScreen` field it flips and passes to every CenteredContent
+/// on that page.
+class FullScreenToggleButton extends StatelessWidget {
+  final bool isFullScreen;
+  final VoidCallback onToggle;
+  final Color color;
+  const FullScreenToggleButton({super.key, required this.isFullScreen, required this.onToggle, this.color = Colors.white});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: isFullScreen ? 'Exit full screen' : 'Full screen',
+      icon: Icon(isFullScreen ? Icons.fullscreen_exit : Icons.fullscreen, color: color),
+      onPressed: onToggle,
     );
   }
 }
