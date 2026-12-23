@@ -241,54 +241,72 @@ final List<PageRegistryEntry> appPages = [
           'separate list-view mode (a scrollable list of nearby churches shown alongside/below the map, not '
           'part of it) was a genuine gap - that list is now wrapped in CenteredContent, matching every other '
           'list in the app.',
-      accessRoles: 'Public - no sign-in needed.'),
+      accessRoles: 'Public - no sign-in needed.',
+      menuFixed: 'Yes - confirmed 2026-12-23: uses PageHeaderRegistrar (tabIndex 0), header sits outside '
+          'the scrolling body.'),
   const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics,
       navBasics: "Hand-rolled header (_StoneHeader, matches AppPageHeader's look) - body content "
           'centered via CenteredContent.',
       accessRoles: 'Public - no sign-in needed. Admin controls (add church, manage parish) only show for an '
           'account that is this parish\'s own admin, or Super Admin/Developer.',
       hasDescription: 'Yes - "Every province, diocese, and parish in one place." subtitle under the title '
-          '(confirmed live, 2026-12-20).'),
+          '(confirmed live, 2026-12-20).',
+      menuFixed: 'Mixed - confirmed 2026-12-23. The top-level country list (_CountryListScreen) uses the '
+          'real AppPageHeader via PageHeaderRegistrar and is pinned. Two deeper, separately-pushed screens '
+          'further down this same hierarchy - DioceseListScreen (province picked, >1 diocese) and '
+          'ParishListScreen (diocese picked, >1 parish) - still put their own _StoneHeader inside their own '
+          'SingleChildScrollView each, so those two are NOT pinned yet. Not folded into this one Browse row '
+          'as separate registry entries since neither has its own real route (both are Navigator.push-only '
+          'steps inside Browse\'s hierarchy, same as Province/Diocese/Parish detail\'s own single-item skip).'),
   const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'both the title row and the date-nav row below it are now centered to match (previously the '
           'date-nav row reached the true window edges, a confirmed bug).',
       accessRoles: 'Public - no sign-in needed. The pencil "edit this page" icon only shows for a real '
           'Super Admin (isRealSuperAdminProvider).',
-      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
-          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
-          'not done yet.'),
+      menuFixed: 'Yes - ** FIXED, confirmed 2026-12-23 ** now uses PageHeaderRegistrar (tabIndex 2), header '
+          'sits outside the scrolling body.'),
   const PageRegistryEntry(name: 'Hymns', route: '/hymns', sourceFile: 'screens/hymns_screen.dart', diagnostics: hymnsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'the header was already centered, but the search box and hymn list below it were not (confirmed '
           'from the project owner\'s own screenshot) - fixed this round to match.',
       accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.',
       hasDescription: 'Yes - "Lyrics, sheet music, and audio for every hymn." subtitle under the title '
-          '(confirmed live, 2026-12-20).'),
+          '(confirmed live, 2026-12-20).',
+      menuFixed: 'Yes - confirmed 2026-12-23: uses PageHeaderRegistrar (tabIndex 3), header sits outside '
+          'the scrolling body.'),
   const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart',
       navBasics: '2026-12-22 (centering audit): deliberately left full-bleed, same reasoning as Map\'s own '
           'exception - this is a full-page document viewer that already auto-fits the PDF to the screen, so '
           'capping its width would just shrink the useful viewing area with no real benefit, not an oversight.'),
   const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960) (reverted back to this in '
-          'round 8, after round 7 briefly removed it by mistake). Round 10: the heart/share/QR/edit icon '
-          'row below the contact buttons was centered too - it used to hug the left edge of its own '
-          '960px-capped area, barely visible on a phone but a big, obvious gap on a wide monitor '
-          '(confirmed from the project owner\'s own screenshot).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title", '
+          'and separately "no need to have the back text, just the top title") - this was the last of the '
+          'originally-flagged 5 hand-rolled-header screens (Church/Parish/Diocese/Province/Readings) still '
+          'putting its header inside the shared body scroll view; migrated onto PageHeaderRegistrar '
+          '(tabIndex null - this screen has no tab-embedding case, unlike Parish/Province/Diocese), same as '
+          'the other 4. "Churches" / "See all the details about this church." title+subtitle replaces the '
+          'old bare back-arrow-plus-breadcrumb row. Still centered via CenteredContent underneath (unchanged '
+          "from round 8/10's own Center+ConstrainedBox(960) fix, just re-homed).",
       accessRoles: 'Public - no sign-in needed. "Manage this church" button only shows for this parish\'s '
           'own admin, or Super Admin/Developer.',
-      hasDescription: 'No - just the church name and address, no one-line explanation of what this page is.',
-      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
-          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
-          'not done yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this church." subtitle '
+          'under the title.',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar, header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(name: 'Parish detail', route: '/:parishSlug', sourceFile: 'screens/parish_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Round 10: contact buttons '
-          '(phone/email/Facebook) moved out of the dark banner into their own row below it, matching '
-          "Church's own styling, with WhatsApp added.",
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title") - '
+          'rebuilt onto the same PageHeaderRegistrar mechanism Map/Browse/Readings/Hymns use (header moved '
+          'outside the scrolling body, instead of the old hand-rolled Center+ConstrainedBox(960) copy), with '
+          'a generic "Parishes" / "See all the details about this parish." title+subtitle and this parish\'s '
+          'own name underneath - same pattern now shared by Province/Diocese below. A banner photo + darken '
+          'overlay (optional, admin-set) was also added to this header, same as Church\'s own banner.',
       accessRoles: 'Public - no sign-in needed. "Manage this parish" button/admin controls only show for '
           "this parish's own admin, or Super Admin/Developer.",
-      hasDescription: 'No - just the parish name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church detail above (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this parish." subtitle under '
+          'the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-parish skip), header sits outside the scrolling body.'),
   const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
       navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
           'undocumented until now.',
@@ -323,15 +341,33 @@ final List<PageRegistryEntry> appPages = [
           'in CenteredContent. The signed-out state (a compact centered message) needed no change.'),
   const PageRegistryEntry(name: 'Chat thread (old link, opens real Chat)', route: '/messages/:otherUid', sourceFile: 'screens/messaging/open_chat_screen.dart'),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title") - '
+          'same rebuild as Parish detail above: PageHeaderRegistrar (replacing the old hand-rolled '
+          'Center+ConstrainedBox(960) copy), "Provinces" / "See all the details about this province." title+'
+          'subtitle with this province\'s own name underneath, and the same optional banner photo + darken '
+          'overlay. An "Edit this province" button (name + banner, reachable right from this page) was added '
+          'next to the existing "Manage shared content" one - country reassignment deliberately stays '
+          'Super Admin -> Directory\'s own job, not duplicated here.',
       accessRoles: 'Public - no sign-in needed.',
-      hasDescription: 'No - just the province name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this province." subtitle '
+          'under the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-province skip), header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title", '
+          'and separately "Diocese, provinces, Banner please") - same rebuild as Province detail above: '
+          'PageHeaderRegistrar, "Dioceses" / "See all the details about this diocese." title+subtitle, this '
+          "diocese's own Archdiocese/Diocese type badge and name kept underneath (real information, not just "
+          'decoration), and the same optional banner photo + darken overlay. An "Edit this diocese" button '
+          '(name + banner) was added next to the existing "Manage shared content" one - dioceseType/'
+          "metropolitanSeeId/province reassignment deliberately stay Super Admin -> Directory's own job.",
       accessRoles: 'Public - no sign-in needed.',
-      hasDescription: 'No - just the diocese name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this diocese." subtitle '
+          'under the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-diocese skip), header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(
     name: 'Association detail',
     sourceFile: 'screens/association_detail_screen.dart',

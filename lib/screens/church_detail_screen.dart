@@ -8,6 +8,7 @@ import '../services/firestore_service.dart';
 import '../models/church.dart';
 import '../models/parish.dart';
 
+import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/share_button.dart';
 import '../widgets/async_section.dart';
@@ -198,11 +199,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
           final facebook = church.socialLinks['facebook'] ?? parish.socialLinks['facebook'];
           final whatsapp = church.socialLinks['whatsapp'] ?? parish.socialLinks['whatsapp'];
 
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SafeArea(
+          // 2026-12-23 (project owner's own ask: "Center all the pages...
+          // keep the app constant on every page") - pulled out of the
+          // scrolling body and registered through PageHeaderRegistrar
+          // instead, same move as Parish/Province/Diocese's own headers
+          // this same round (see page_header.dart) - this was the last of
+          // the originally-flagged 5 hand-rolled-header screens
+          // (Church/Parish/Diocese/Province/Readings) still putting its
+          // header inside the one shared SingleChildScrollView, so it
+          // scrolled away with everything else instead of staying pinned.
+          // tabIndex: null, unconditionally - unlike Parish/Province/
+          // Diocese, ChurchDetailScreen has no single-item-skip/
+          // showOwnBottomNav case: it's only ever reached through
+          // ChurchDetailScreen.open() (a real context.go(), confirmed by
+          // the back-arrow comment above), never embedded directly as one
+          // of HomeShell's own tab roots.
+          final header = SafeArea(
                   bottom: false,
                   child: Container(
                     width: double.infinity,
@@ -485,7 +497,16 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                       ],
                     ),
                   ),
-                ),
+                );
+
+          return Column(
+            children: [
+              PageHeaderRegistrar(tabIndex: null, header: header),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 const SizedBox(height: 20),
 
                 // 2026-12-23: same CenteredContent swap as the header
@@ -819,7 +840,10 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                 ), // closes Padding/CenteredContent
               ],
             ),
-          );
+                  ), // closes SingleChildScrollView (body)
+              ), // closes Expanded
+            ],
+          ); // closes return Column(header + body)
         },
       ),
     );
