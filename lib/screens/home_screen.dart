@@ -131,10 +131,28 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _lastRealTabIndex = 0; // Map, same sensible default as before.
-  // Sentinel start value distinct from both a real tab index (0-3) and
-  // null (a non-tab page) - see _syncHeaderForTab below for why this is
-  // tracked separately from _lastRealTabIndex above.
-  int? _lastHeaderRealIndex = -2;
+  // 2026-12-23 (project owner's own screenshot: the OLD Church detail
+  // header - banner photo and all - still showing above Chat's own real
+  // "Chat" header after navigating there). Used to be tracked as
+  // `int? _lastHeaderRealIndex`, keyed off realIndex alone - that caught
+  // every transition involving a real tab (0-3) fine, but missed the
+  // specific case this bug needs: leaving ONE non-tab page (Church
+  // detail, realIndex null) for ANOTHER non-tab page that doesn't
+  // register its own header (Chat, also realIndex null). realIndex
+  // itself never changes in that case (null -> null), so the old
+  // `realIndex != _lastHeaderRealIndex` check never fired and
+  // currentPageHeader just kept whatever Church detail's own
+  // PageHeaderRegistrar had registered, forever - HomeShell's external
+  // header slot had no reason to know Chat wasn't going to overwrite it.
+  // Tracking the full path instead of just the tab index catches this
+  // too: ANY real navigation now clears the slot first, and whichever
+  // new page DOES use PageHeaderRegistrar (Map/Browse/Readings/Hymns/
+  // Church/Parish/Province/Diocese) simply re-registers its own header a
+  // moment later via its own postFrameCallback, same as before - a page
+  // that doesn't use it (Chat and the rest) now correctly shows nothing
+  // in this external slot instead of a stale leftover from wherever the
+  // person was before.
+  String? _lastHeaderPath;
   String? _lastTrackedPath;
   Timer? _presenceHeartbeat;
 
@@ -312,8 +330,8 @@ class _HomeShellState extends State<HomeShell> {
         }
       });
     }
-    if (realIndex != _lastHeaderRealIndex) {
-      _lastHeaderRealIndex = realIndex;
+    if (path != _lastHeaderPath) {
+      _lastHeaderPath = path;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncHeaderForTab(realIndex);
       });

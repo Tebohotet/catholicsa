@@ -317,6 +317,13 @@ class _SignedInView extends ConsumerWidget {
                 radius: 28,
                 backgroundColor: AppColors.paperDark,
                 backgroundImage: user.photoURL != null ? NetworkImage(user.photoURL!) : null,
+                // 2026-12-23: same Google avatar CDN rate-limit (HTTP 429)
+                // fix as super_admin_users_screen.dart and
+                // user_profile_screen.dart - swallowing the error here
+                // rather than also swapping the fallback initial back in,
+                // since this is a ConsumerWidget with no local state and
+                // only ever shows the signed-in person's own one avatar.
+                onBackgroundImageError: user.photoURL != null ? (exception, stackTrace) {} : null,
                 child: user.photoURL == null
                     ? Text((user.displayName ?? '?').substring(0, 1).toUpperCase(), style: const TextStyle(fontFamily: appSerif, fontSize: 20, color: AppColors.stone))
                     : null,

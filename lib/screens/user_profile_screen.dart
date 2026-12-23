@@ -107,6 +107,18 @@ class UserProfileScreen extends StatelessWidget {
                   radius: 28,
                   backgroundColor: AppColors.paperDark,
                   backgroundImage: user['photoUrl'] != null ? NetworkImage(user['photoUrl']) : null,
+                  // 2026-12-23: Google's own avatar CDN rate-limits (HTTP
+                  // 429) under load, which then throws a loud console
+                  // exception trying to decode the error page as an image
+                  // - same root cause as super_admin_users_screen.dart's
+                  // own fix, see that file's comment for the full story.
+                  // This screen is a StatelessWidget with no state to flip
+                  // the icon back on, so just swallowing the error (rather
+                  // than also swapping to the person icon) is the honest,
+                  // non-overengineered fix here - it only ever shows one
+                  // avatar at a time anyway, so it's far less likely to
+                  // hit the rate limit in the first place.
+                  onBackgroundImageError: user['photoUrl'] != null ? (exception, stackTrace) {} : null,
                   child: user['photoUrl'] == null ? const Icon(Icons.person, size: 26, color: AppColors.stone) : null,
                 ),
                 const SizedBox(width: 14),
