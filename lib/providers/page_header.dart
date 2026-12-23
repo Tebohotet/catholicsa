@@ -31,6 +31,24 @@ import 'package:flutter/material.dart';
 /// whenever that's the case.
 final currentPageHeader = ValueNotifier<Widget?>(null);
 
+/// 2026-12-23 fix, found via the project owner's own screenshot: all 4
+/// main tabs stay mounted in the background (StatefulShellRoute keeps
+/// every branch alive, same reason _syncHelpMenuForTab/_syncDiagnosticsForTab
+/// in home_screen.dart already have to account for), and it turns out ALL
+/// of them re-run their build() - and so their registerPageHeader call -
+/// on every single frame, not just the one actually on screen. Without a
+/// guard, whichever tab happens to register LAST each frame silently wins,
+/// regardless of which page is really visible - this is exactly how the
+/// Readings page ended up showing the Hymns header (Hymns, being last in
+/// tab order, was winning the race every time).
+///
+/// HomeShell sets this to the real current tab index (0-3) on every
+/// build - see _HomeShellState.build()'s own displayIndex. Each of the 4
+/// screens checks it before actually calling registerPageHeader, so a
+/// backgrounded tab's own stale re-registration is simply skipped instead
+/// of winning the race.
+final activeTabIndex = ValueNotifier<int?>(null);
+
 void registerPageHeader(Widget header) {
   currentPageHeader.value = header;
 }

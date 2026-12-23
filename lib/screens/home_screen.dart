@@ -286,6 +286,12 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
     final realIndex = _realTabIndexForPath(path);
+    // Set synchronously, every build (not deferred) - see activeTabIndex's
+    // own doc comment in page_header.dart for why this exists: each of the
+    // 4 tabs' build() can fire even while backgrounded, so they each check
+    // this value before actually registering their header, to make sure
+    // only the genuinely visible one wins.
+    activeTabIndex.value = realIndex;
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {

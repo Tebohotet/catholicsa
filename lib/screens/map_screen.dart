@@ -659,7 +659,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) registerPageHeader(header);
+      // Guards against the backgrounded-tab race - see activeTabIndex's
+      // own doc comment in page_header.dart. Map is tab index 0.
+      if (mounted && activeTabIndex.value == 0) registerPageHeader(header);
     });
 
     return Scaffold(

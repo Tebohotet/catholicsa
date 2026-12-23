@@ -472,7 +472,9 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
               ),
             );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) registerPageHeader(header);
+      // Guards against the backgrounded-tab race - see activeTabIndex's
+      // own doc comment in page_header.dart. Readings is tab index 2.
+      if (mounted && activeTabIndex.value == 2) registerPageHeader(header);
     });
 
     return Scaffold(

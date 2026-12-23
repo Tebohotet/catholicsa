@@ -302,7 +302,9 @@ class _CountryListScreen extends StatelessWidget {
       ],
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) registerPageHeader(header);
+      // Guards against the backgrounded-tab race - see activeTabIndex's
+      // own doc comment in page_header.dart. Browse is tab index 1.
+      if (context.mounted && activeTabIndex.value == 1) registerPageHeader(header);
     });
 
     return Scaffold(
@@ -426,7 +428,9 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
       ],
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) registerPageHeader(header);
+      // Guards against the backgrounded-tab race - see activeTabIndex's
+      // own doc comment in page_header.dart. Browse is tab index 1.
+      if (mounted && activeTabIndex.value == 1) registerPageHeader(header);
     });
 
     return Scaffold(

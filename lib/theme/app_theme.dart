@@ -87,7 +87,21 @@ class SectionLabel extends StatelessWidget {
         children: [
           Text(numeral, style: const TextStyle(color: AppColors.brass, fontStyle: FontStyle.italic, fontFamily: appSerif, fontSize: 14)),
           const SizedBox(width: 12),
-          Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark)),
+          // 2026-12-23: a long title (e.g. "Christmas & New Year's Mass
+          // Times") at a narrow window width threw a RenderFlex overflow
+          // error (the yellow/black hazard stripe) instead of truncating,
+          // since this Text had no Flexible wrapper or overflow handling
+          // at all - found via the project owner's own screenshot while
+          // testing the rails layout at a smaller window size, unrelated
+          // to that change. Ellipsizes instead of overflowing now.
+          Flexible(
+            child: Text(
+              title,
+              style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(child: Container(height: 1, color: AppColors.ink.withValues(alpha: 0.13))),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],
