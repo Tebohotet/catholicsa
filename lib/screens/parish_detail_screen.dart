@@ -180,25 +180,48 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => context.go('/browse'),
                           ),
-                        // 2026-12-23: this used to be a bare Spacer() -
-                        // project owner's own screenshot, with a red box
-                        // drawn around the exact gap it left between the
-                        // back arrow and the icons on the right. The
-                        // parish's name used to sit on its own line below
-                        // this whole row instead (see the removed Text
-                        // further down); it's inline here now, same
-                        // "title lives in the header row, between the
-                        // back button and the icons" layout every other
-                        // screen's header already uses (Map, Readings,
-                        // Hymns, AppPageHeader) - filling that gap instead
-                        // of leaving it empty, and making this screen's
-                        // header consistent with the rest of the app.
+                        // 2026-12-23: this used to be a bare Spacer(), then
+                        // (same day, first pass) just parish.name inline at
+                        // title size - project owner's follow-up screenshot
+                        // asked for the same title/subtitle shape every
+                        // other page's header uses (AppPageHeader, Map,
+                        // Readings, Hymns: a generic section title + a
+                        // one-line description), with the specific parish's
+                        // own name kept as a third, smaller line underneath
+                        // rather than being the only title. "The title of
+                        // the page is Parishes, See all the details about
+                        // this parish... then the name of the parish in
+                        // the bottom" - this is that, reusing the exact
+                        // title (22/appSerif) and subtitle (12/75% white)
+                        // styles AppPageHeader itself uses so this still
+                        // reads as the same pattern, not a one-off.
                         Expanded(
-                          child: Text(
-                            parish.name,
-                            style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Parishes',
+                                style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'See all the details about this parish.',
+                                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  parish.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(

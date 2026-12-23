@@ -105,6 +105,20 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
   // instead of a trip to the separate Admin Panel.
   bool _canManage = false;
 
+  // Full screen (2026-12-23, project owner's own follow-up: "Center this
+  // page please" - the 2026-12-23 fullScreen:true swap above dropped the
+  // 960 cap unconditionally to fix a real gap/left-alignment bug, but that
+  // made the page wide ALL the time with no way back, which isn't what was
+  // wanted either. Same toggle Parish/Map/Readings/Hymns already have:
+  // defaults to false (centered, the normal look), with an explicit button
+  // to go wide. Deliberately un-persisted, same "always starts normal"
+  // rule as the others. No tie into fullScreenRailsHiddenForTab here - this
+  // screen is a plain top-level route (not one of HomeShell's 4 tabs, see
+  // this screen's own open() comment above), so there's no tab index for
+  // that flag to key off; same known gap ParishDetailScreen has when it's
+  // genuinely pushed rather than embedded in Browse.
+  bool _fullScreen = false;
+
   // Placeholder images purely to preview layout - real churches show clean
   // gradient/icon placeholders by default until an admin uploads real photos.
   static const _sampleBanner = 'https://picsum.photos/seed/catholicsa-banner/800/400';
@@ -233,23 +247,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         // it); now it only insets this foreground content,
                         // so the photo/gradient layers above reach every
                         // edge of the banner.
-                        // 2026-12-23, project owner's own report (two more
-                        // this round: icons sitting centered instead of
-                        // left-aligned, and too big a gap to the Help/Chat
-                        // rails): superseded the 2026-12-20 decision above
-                        // to stay centered/capped at 960 - that's exactly
-                        // what was causing both. CenteredContent(fullScreen:
-                        // true) drops the cap entirely (same wrapper Map/
-                        // Readings/Hymns/Parish now use, just hardcoded on
-                        // rather than behind a toggle - project owner's own
-                        // call: just the width/alignment fix here, no
-                        // FullScreenToggleButton on this screen). A plain
-                        // Row's children default to the start of whatever
-                        // width it's actually given, so the back button
-                        // lands at the band's true left edge once nothing
-                        // upstream is narrowing/centering that width first.
+                        // 2026-12-23, project owner's own report (icons
+                        // sitting centered instead of left-aligned, and too
+                        // big a gap to the Help/Chat rails): superseded the
+                        // 2026-12-20 decision to stay centered/capped at
+                        // 960 - that's exactly what was causing both. A
+                        // plain Row's children default to the start of
+                        // whatever width it's actually given, so the back
+                        // button lands at the band's true left edge once
+                        // nothing upstream is narrowing/centering that
+                        // width first. Same day, follow-up ("Center this
+                        // page please"): this was hardcoded fullScreen:
+                        // true at first, same as Parish's own first pass -
+                        // now behind the same _fullScreen toggle instead,
+                        // defaulting back to centered.
                         CenteredContent(
-                          fullScreen: true,
+                          fullScreen: _fullScreen,
                           child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                               child: Column(
@@ -306,6 +319,10 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     // comment: plain top-level route, no HomeShell
                                     // underneath, so a Bible screen pushed from here
                                     // needs its own bar. 2026-12-13.
+                                    FullScreenToggleButton(
+                                      isFullScreen: _fullScreen,
+                                      onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                                    ),
                                     const QuickNavIcons(bibleShowsOwnBottomNav: true),
                                     const ProfileMenuButton(embedded: true),
                                   ],
@@ -405,15 +422,17 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // 2026-12-23: same CenteredContent(fullScreen: true) swap
-                // as the header banner above - this was the second,
-                // separate 960px cap on this screen (everything below the
-                // banner: quick-action buttons, Horarium, Confessions,
-                // Mass Intentions, Clergy, and the rest), so dropping only
-                // the header's cap would have left this part still capped
-                // and still leaving the same oversized gap to the rails.
+                // 2026-12-23: same CenteredContent swap as the header
+                // banner above - this was the second, separate 960px cap on
+                // this screen (everything below the banner: quick-action
+                // buttons, Horarium, Confessions, Mass Intentions, Clergy,
+                // and the rest), so dropping only the header's cap would
+                // have left this part still capped and still leaving the
+                // same oversized gap to the rails. Same _fullScreen toggle
+                // as the header's own copy above, not a separate flag -
+                // this is one page, one "go wide" decision.
                 CenteredContent(
-                  fullScreen: true,
+                  fullScreen: _fullScreen,
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
