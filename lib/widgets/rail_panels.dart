@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:efunda_chat/efunda_chat.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_help_menu.dart';
 
@@ -64,38 +65,50 @@ class HelpRailContent extends StatelessWidget {
   }
 }
 
-/// Content shown inside the chat-shortcut rail (right). Deliberately a
-/// simple shortcut for this first version, not a full embedded inbox -
-/// the real chat screens (efunda_chat's ChatHomeScreen/ChatThread) are
-/// built as whole pages with their own header, not as something meant to
-/// be dropped into a narrow side panel, and reaching into that package to
-/// expose a smaller reusable piece is its own follow-up, not this one.
-/// "Open Chat" pushes the same real /chat route every other chat icon in
-/// the app already uses.
+/// Content shown inside the chat rail (right) - 2026-12-23 update: a real
+/// embedded conversation list now, not just a shortcut button. Turns out
+/// this file's own earlier doc comment ("reaching into that package to
+/// expose a smaller reusable piece is its own follow-up") had already
+/// been done by efunda_chat itself - ChatHomeScreen (chat_home_screen.dart)
+/// doesn't build its own inbox list at all, it just drops in efunda_chat's
+/// own `ChatInbox` widget (same `onOpen` callback used here). So this rail
+/// uses exactly that, the same real widget the full Chat page does - not
+/// a copy of it - same "the real shared thing, not a lookalike" reasoning
+/// as swapping Browse's own header for AppPageHeader earlier today.
+/// "New message" still opens the full /chat page - that's where the
+/// person-search sheet to start a new conversation lives
+/// (chat_home_screen.dart's own _NewChatSheet, private to that file), and
+/// a full page is a better place for a text-search field than a 280px
+/// rail; bringing that search into the rail too is a smaller possible
+/// follow-up, not done here.
 class ChatRailContent extends StatelessWidget {
   const ChatRailContent({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "Message someone without leaving this page.",
-            style: TextStyle(fontSize: 12, color: Colors.black54),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text('Your conversations', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              ),
+              IconButton(
+                tooltip: 'New message',
+                icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.stone),
+                onPressed: () => context.push('/chat'),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.brass),
-            onPressed: () => context.push('/chat'),
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
-            label: const Text('Open Chat'),
-          ),
-        ],
-      ),
+        ),
+        // ChatInbox handles its own signed-out/empty states internally -
+        // same reasoning ChatHomeScreen's own body already relies on (it
+        // renders this unconditionally too, only the header/FAB actions
+        // around it are gated on signedIn).
+        Expanded(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id'))),
+      ],
     );
   }
 }

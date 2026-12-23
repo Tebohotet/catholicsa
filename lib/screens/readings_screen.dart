@@ -55,6 +55,28 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   final _calendarKey = GlobalKey();
   final _viewHymnsKey = GlobalKey();
 
+  // Jump-to-section anchors for the Help rail (2026-12-23, the project
+  // owner's own original ask: "1st readings, second readings... just a
+  // menu to drill down to the page if you need something"). One stable
+  // GlobalKey per section, reused across rebuilds (not recreated each
+  // build) so Scrollable.ensureVisible below always finds the same
+  // widget. Only wraps the four MAIN reading fields, not the separate
+  // read-only block under the alternate-Masses picker (Christmas Vigil/
+  // Night/Dawn/Day) further up - that's a real, smaller gap, not an
+  // oversight: those extra Masses are a secondary, optional view already
+  // tucked behind its own picker, not the thing someone drilling in from
+  // the help rail is almost always after.
+  final _firstReadingAnchorKey = GlobalKey();
+  final _psalmAnchorKey = GlobalKey();
+  final _secondReadingAnchorKey = GlobalKey();
+  final _gospelAnchorKey = GlobalKey();
+
+  void _scrollToAnchor(GlobalKey key) {
+    final anchorContext = key.currentContext;
+    if (anchorContext == null) return;
+    Scrollable.ensureVisible(anchorContext, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut, alignment: 0.05);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -121,8 +143,29 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   }
 
   void _load() {
+    final requestedDateKey = _dateKey;
     _future = FirestoreService().getLiturgicalDay(_selectedDate);
     _selectedMassKey = null;
+    // Enriches the Help rail with real jump-to-section links once this
+    // day's own readings are in (2026-12-23) - see readingsHelpItems'
+    // own doc comment (page_help_content.dart) for why this is a SECOND,
+    // later registration on top of the plain one HomeShell/initState
+    // already did. Guarded against a stale response landing after the
+    // person has already changed date again.
+    _future.then((day) {
+      if (!mounted || requestedDateKey != _dateKey) return;
+      final en = day?.readingsByLanguage['en'];
+      registerPageHelpMenu(
+        'Readings',
+        readingsHelpItems(
+          context,
+          jumpToFirstReading: en != null ? () => _scrollToAnchor(_firstReadingAnchorKey) : null,
+          jumpToPsalm: en?.psalm != null ? () => _scrollToAnchor(_psalmAnchorKey) : null,
+          jumpToSecondReading: en?.secondReading != null ? () => _scrollToAnchor(_secondReadingAnchorKey) : null,
+          jumpToGospel: en != null ? () => _scrollToAnchor(_gospelAnchorKey) : null,
+        ),
+      );
+    });
   }
 
   /// index is null when adding a new item, or the position of an
@@ -559,26 +602,32 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                             onSaved: () => setState(_load),
                             child: _AntiphonBlock(label: 'Entrance Antiphon', text: en.entranceAntiphon ?? ''),
                           ),
-                          _EditableField(
-                            editMode: _editMode,
-                            dateKey: _dateKey,
-                            fieldKey: 'firstReading',
-                            label: 'First Reading',
-                            value: en.firstReading,
-                            isHidden: en.hiddenFields.contains('firstReading'),
-                            onSaved: () => setState(_load),
-                            child: _ReadingRow(label: 'First Reading', citation: en.firstReading),
-                          ),
-                          if (en.psalm != null) ...[
-                            _EditableField(
+                          KeyedSubtree(
+                            key: _firstReadingAnchorKey,
+                            child: _EditableField(
                               editMode: _editMode,
                               dateKey: _dateKey,
-                              fieldKey: 'psalm',
-                              label: 'Responsorial Psalm',
-                              value: en.psalm!,
-                              isHidden: en.hiddenFields.contains('psalm'),
+                              fieldKey: 'firstReading',
+                              label: 'First Reading',
+                              value: en.firstReading,
+                              isHidden: en.hiddenFields.contains('firstReading'),
                               onSaved: () => setState(_load),
-                              child: _ReadingRow(label: 'Responsorial Psalm', citation: en.psalm!),
+                              child: _ReadingRow(label: 'First Reading', citation: en.firstReading),
+                            ),
+                          ),
+                          if (en.psalm != null) ...[
+                            KeyedSubtree(
+                              key: _psalmAnchorKey,
+                              child: _EditableField(
+                                editMode: _editMode,
+                                dateKey: _dateKey,
+                                fieldKey: 'psalm',
+                                label: 'Responsorial Psalm',
+                                value: en.psalm!,
+                                isHidden: en.hiddenFields.contains('psalm'),
+                                onSaved: () => setState(_load),
+                                child: _ReadingRow(label: 'Responsorial Psalm', citation: en.psalm!),
+                              ),
                             ),
                             // Was display-only (plain Text, only ever shown once
                             // already filled in) - project owner's own screenshot
@@ -677,15 +726,18 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                             const SizedBox(height: 8),
                           ],
                           if (en.secondReading != null)
-                            _EditableField(
-                              editMode: _editMode,
-                              dateKey: _dateKey,
-                              fieldKey: 'secondReading',
-                              label: 'Second Reading',
-                              value: en.secondReading!,
-                              isHidden: en.hiddenFields.contains('secondReading'),
-                              onSaved: () => setState(_load),
-                              child: _ReadingRow(label: 'Second Reading', citation: en.secondReading!),
+                            KeyedSubtree(
+                              key: _secondReadingAnchorKey,
+                              child: _EditableField(
+                                editMode: _editMode,
+                                dateKey: _dateKey,
+                                fieldKey: 'secondReading',
+                                label: 'Second Reading',
+                                value: en.secondReading!,
+                                isHidden: en.hiddenFields.contains('secondReading'),
+                                onSaved: () => setState(_load),
+                                child: _ReadingRow(label: 'Second Reading', citation: en.secondReading!),
+                              ),
                             ),
                           // Was a plain _AntiphonBlock (citation text only, no
                           // fetch, no tap-through) - project owner's own
@@ -696,15 +748,18 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                           // above for why its lookup citation differs from
                           // what's actually shown on screen.
                           if ((en.gospelAcclamation ?? '').isNotEmpty) _ReadingRow(label: 'Gospel Acclamation', citation: en.gospelAcclamation!, lookupCitation: _cleanCitationForLookup(en.gospelAcclamation!)),
-                          _EditableField(
-                            editMode: _editMode,
-                            dateKey: _dateKey,
-                            fieldKey: 'gospel',
-                            label: 'Gospel',
-                            value: en.gospel,
-                            isHidden: en.hiddenFields.contains('gospel'),
-                            onSaved: () => setState(_load),
-                            child: _ReadingRow(label: 'Gospel', citation: en.gospel),
+                          KeyedSubtree(
+                            key: _gospelAnchorKey,
+                            child: _EditableField(
+                              editMode: _editMode,
+                              dateKey: _dateKey,
+                              fieldKey: 'gospel',
+                              label: 'Gospel',
+                              value: en.gospel,
+                              isHidden: en.hiddenFields.contains('gospel'),
+                              onSaved: () => setState(_load),
+                              child: _ReadingRow(label: 'Gospel', citation: en.gospel),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           const Text(
