@@ -297,32 +297,45 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     // 2026-12-23, project owner's own ask
                                     // ("no need to have the back text, just
                                     // the top title") - the "Back to X"
-                                    // label is gone; the new "Churches"
-                                    // title block above already says where
-                                    // you are, and the back ARROW (still
-                                    // just above) still takes you there.
-                                    // Removing it also fixes a real bug it
-                                    // was quietly causing: `Flexible` is a
-                                    // flex child (same as `Spacer` below,
-                                    // which is also flex-based internally)
-                                    // - with TWO flex children sharing one
-                                    // Row, Flutter splits the leftover
-                                    // space between them 50/50 BEFORE
-                                    // layout, and a loose `Flexible` that
-                                    // doesn't need its whole half just
-                                    // leaves that half as dead space
-                                    // instead of handing it back to
-                                    // `Spacer` - which is exactly why the
-                                    // icons on the right stopped hundreds
-                                    // of pixels short of the real edge
-                                    // instead of reaching it, the same
-                                    // edge the "Report incorrect info"
-                                    // button below correctly reaches now
-                                    // that IT only has the one flex widget
-                                    // (its own Spacer) in its own Row. One
-                                    // flex widget in a Row is a safe
-                                    // pattern here; two is not.
-                                    const Spacer(),
+                                    // label is gone. First pass just left
+                                    // this a bare Spacer(), which fixed the
+                                    // header icons (see the history that
+                                    // used to be on this line - removing
+                                    // the competing flex `Flexible` text
+                                    // widget fixed a real dead-space bug,
+                                    // not just the cosmetic ask) but left
+                                    // an empty band above the "Churches"
+                                    // title sitting on its own line below -
+                                    // project owner's own follow-up
+                                    // screenshot, red box around that empty
+                                    // band with an arrow down to the title.
+                                    // Same fix as Parish's own header: the
+                                    // title/subtitle move INTO this row,
+                                    // inline with the back arrow and icons
+                                    // (one row, not two) - the breadcrumb
+                                    // chip and this church's own name stay
+                                    // exactly where they are, in the
+                                    // second row below with the photo.
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Churches',
+                                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            'See all the details about this church.',
+                                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                     IconButton(
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -384,32 +397,6 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          // 2026-12-23, project owner's own
-                                          // follow-up ("Title") after seeing
-                                          // Parish's new header: same
-                                          // pattern here - a generic section
-                                          // title/subtitle above the
-                                          // existing parish-breadcrumb and
-                                          // this church's own name, which
-                                          // are unchanged below. Same
-                                          // title/subtitle styles as
-                                          // Parish's (22/appSerif,
-                                          // 12/75% white).
-                                          const Text(
-                                            'Churches',
-                                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.only(bottom: 6),
-                                            child: Text(
-                                              'See all the details about this church.',
-                                              style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
                                           InkWell(
                                             onTap: () => _openParish(context, parish),
                                             child: Container(
