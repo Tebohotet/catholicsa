@@ -625,15 +625,19 @@ class FirestoreService {
     required String name,
     String contactPhone = '',
     String contactEmail = '',
+    String description = '',
     String? facebookUrl,
     String? whatsappUrl,
+    String? websiteUrl,
   }) async {
     await _db.collection('parishes').doc(parishId).update({
       'name': name,
       'contactPhone': contactPhone,
       'contactEmail': contactEmail,
+      'description': description,
       if (facebookUrl != null) 'socialLinks.facebook': facebookUrl.trim().isEmpty ? FieldValue.delete() : facebookUrl.trim(),
       if (whatsappUrl != null) 'socialLinks.whatsapp': whatsappUrl.trim().isEmpty ? FieldValue.delete() : whatsappUrl.trim(),
+      if (websiteUrl != null) 'socialLinks.website': websiteUrl.trim().isEmpty ? FieldValue.delete() : websiteUrl.trim(),
     });
   }
 

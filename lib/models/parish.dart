@@ -10,7 +10,8 @@ class Parish {
   final Map<String, bool> featureFlags; // finances, shop, comments, associations
   final String contactPhone; // parish-wide fallback if a church has none of its own
   final String contactEmail;
-  final Map<String, String> socialLinks; // e.g. {"facebook": "...", "whatsapp": "https://wa.me/27..."}
+  final String description; // free-text "about this parish" blurb, shown on its detail screen
+  final Map<String, String> socialLinks; // e.g. {"facebook": "...", "whatsapp": "...", "website": "https://..."}
   // Defaults to true so nothing already public vanishes just from this
   // field being added - same reasoning as Church.isActive. Turned off by
   // hand (Super Admin's parish list) for a parish that doesn't have real
@@ -31,6 +32,7 @@ class Parish {
     },
     this.contactPhone = '',
     this.contactEmail = '',
+    this.description = '',
     this.socialLinks = const {},
     this.isActive = true,
   });
@@ -52,6 +54,7 @@ class Parish {
       ),
       contactPhone: data['contactPhone'] as String? ?? '',
       contactEmail: data['contactEmail'] as String? ?? '',
+      description: data['description'] as String? ?? '',
       socialLinks: Map<String, String>.from(data['socialLinks'] ?? {}),
       isActive: data['isActive'] as bool? ?? true,
     );
@@ -64,6 +67,7 @@ class Parish {
         'featureFlags': featureFlags,
         'contactPhone': contactPhone,
         'contactEmail': contactEmail,
+        'description': description,
         'socialLinks': socialLinks,
         'isActive': isActive,
       };
