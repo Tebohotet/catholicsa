@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+
+/// 2026-12-23, project owner's own ask ("I want the top nav like the
+/// bottom nav, content inside. help, screen, and chat, on that space" -
+/// meaning: the per-page header bar should span the FULL window width,
+/// same as the bottom nav bar, with the Help/Chat rails running only in
+/// the band between the header and the footer, not the full window
+/// height). Until this round every page built its own header inline, as
+/// just the first child of its own body - which meant it sat INSIDE
+/// HomeShell's rails Row along with everything else, so on a wide screen
+/// it got squeezed into the same narrow middle column as the rest of the
+/// page's content, same as the bug this whole feature is fixing for the
+/// nav bar.
+///
+/// Same plain global ValueNotifier pattern as currentPageHelpMenu
+/// (page_help_menu.dart) and currentPageDiagnostics, for the same reason -
+/// most screens here are plain State classes, not Riverpod, so this needs
+/// to work without forcing a conversion. A page registers whatever header
+/// widget it would otherwise have rendered inline; HomeShell renders that
+/// widget itself, full width, above the rails/content row, and the page's
+/// own body no longer includes the header as its first child.
+///
+/// Scope (2026-12-23): only the 4 main tabs (Map, Browse, Readings, Hymns)
+/// register through this so far - see those screens' own build() methods.
+/// Every other screen (Parish/Church/Diocese/Province detail, Account,
+/// Settings, and the rest) still renders its own header inline, inside
+/// the rails row, same as before this round - a deliberately scoped first
+/// pass, not an oversight. currentPageHeader is simply null while one of
+/// those is on screen, and HomeShell falls back to its own old layout
+/// (header rendered as part of the page's own narrower content column)
+/// whenever that's the case.
+final currentPageHeader = ValueNotifier<Widget?>(null);
+
+/// 2026-12-23 fix, found via the project owner's own screenshot (the
+/// header was stuck on "Hymns" everywhere, even on Map right after a
+/// fresh launch). The real cause, confirmed after a first wrong guess
+/// (an earlier version of this comment blamed a build()-every-frame
+/// race - that was wrong): StatefulShellRoute's IndexedStack builds all
+/// 4 tab roots ONCE, up front, and keeps them alive offstage from then
+/// on - simply tapping a different tab in the bottom nav bar does NOT
+/// make that tab's build() run again (no new Route is pushed, nothing
+/// about its own widget config changed, so Flutter has no reason to
+/// rebuild it). That means a tab that register its header directly from
+/// build() only ever gets ONE chance to do so - whichever tab happened
+/// to be active at that single moment (in practice, whichever tab the
+/// app happens to land on first) wins forever, and every other tab's one
+/// attempt silently failed its "am I active" check with no way to retry.
+///
+/// Fixed properly with PageHeaderRegistrar below: a tiny widget that
+/// LISTENS to this value (via ValueListenableBuilder) instead of reading
+/// it once. Flutter keeps a widget's listeners subscribed for as long as
+/// it stays mounted, even while offstage in an IndexedStack - so this
+/// fires every time the active tab actually changes, giving a
+/// backgrounded tab a fresh chance to register the moment it becomes
+/// active, not just at its own one-time build.
+///
+/// HomeShell sets this to the real current tab index (0-3, or null for a
+/// non-tab page) on every build - see _HomeShellState.build()'s own
+/// displayIndex/realIndex.
+final activeTabIndex = ValueNotifier<int?>(null);
+
+/// 2026-12-23, project owner's own ask ("when the use click full screen
+/// hide the side and stretch the top nav, example on hymns"): which tab
+/// (if any) currently wants HomeShell's Help/Chat rails hidden entirely -
+/// set by that tab's own FullScreenToggleButton alongside its existing
+/// local `_fullScreen` field (see readings_screen.dart/hymns_screen.dart),
+/// not a plain bool, for the same reason activeTabIndex itself is an
+/// index and not a bool: HomeShell only hides the rails while THIS tab is
+/// also the one actually on screen (`fsTab == realIndex` in
+/// _HomeShellState.build() below) - switching to any other tab stops
+/// matching immediately, so the rails come back on their own the moment
+/// you leave, with nothing to remember to reset. A plain global bool
+/// would leak across tabs the instant you navigated away with it still
+/// on - the exact "full screen then move to another page" bug report.
+final fullScreenRailsHiddenForTab = ValueNotifier<int?>(null);
+
+void registerPageHeader(Widget header) {
+  currentPageHeader.value = header;
+}
+
+void clearPageHeader() => currentPageHeader.value = null;
+
+/// Drop this anywhere in one of the 4 main tabs' own widget tree instead
+/// of calling registerPageHeader directly from build() - see
+/// activeTabIndex's own doc comment above for why a plain one-shot call
+/// doesn't work here. Paints nothing (SizedBox.shrink()); its only job is
+/// staying subscribed to activeTabIndex for as long as this tab is
+/// mounted, including while backgrounded/offstage, and registering
+/// [header] the moment [tabIndex] becomes the active one.
+///
+/// [tabIndex] is nullable (2026-12-23, added for ParishDetailScreen - see
+/// that file's own build()): pass null for a screen that's reached by a
+/// genuine Navigator push rather than living as one of HomeShell's own
+/// IndexedStack tab roots. A pushed page doesn't have the backgrounded-
+/// and-revived problem activeTabIndex exists to solve - Navigator disposes
+/// it outright on pop instead of keeping it alive offstage - so null skips
+/// the listening/gating entirely and just registers [header] once, the
+/// first chance after this widget's own first build.
+class PageHeaderRegistrar extends StatelessWidget {
+  final int? tabIndex;
+  final Widget header;
+  const PageHeaderRegistrar({super.key, this.tabIndex, required this.header});
+
+  @override
+  Widget build(BuildContext context) {
+    if (tabIndex == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => registerPageHeader(header));
+      return const SizedBox.shrink();
+    }
+    return ValueListenableBuilder<int?>(
+      valueListenable: activeTabIndex,
+      builder: (context, _, __) {
+        // Deferred, not called inline here - activeTabIndex can change
+        // synchronously during HomeShell's own build() (see
+        // _HomeShellState.build()), which would mean calling
+        // registerPageHeader (and so notifying currentPageHeader's own
+        // listeners) WHILE an ancestor is still mid-build - the classic
+        // "setState()/markNeedsBuild() called during build" trap. Re-reads
+        // activeTabIndex.value fresh here (rather than trusting the value
+        // this builder was called with) in case it changed again before
+        // this callback actually runs.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (activeTabIndex.value == tabIndex) registerPageHeader(header);
+        });
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}

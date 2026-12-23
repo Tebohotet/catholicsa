@@ -27,6 +27,15 @@ class CollapsibleSideRail extends StatefulWidget {
   final bool onRight; // false = sits on the left edge, true = right edge
   final Widget child;
   final double width;
+  // 2026-12-23, project owner's own ask ("hide it, when the user clicks on
+  // it prompt them to sign in") - for the Chat rail when signed out: stays
+  // permanently in its collapsed, tab-only form (never expands into the
+  // full conversation list a signed-out visitor can't use anyway), and
+  // tapping it runs [onLockedTap] (HomeShell wires this to open Account's
+  // own sign-in form) instead of the normal expand/collapse toggle. Plain
+  // false everywhere else - every existing call site is unaffected.
+  final bool locked;
+  final VoidCallback? onLockedTap;
   const CollapsibleSideRail({
     super.key,
     required this.title,
@@ -34,6 +43,8 @@ class CollapsibleSideRail extends StatefulWidget {
     required this.child,
     this.onRight = false,
     this.width = 280,
+    this.locked = false,
+    this.onLockedTap,
   });
 
   @override
@@ -45,22 +56,38 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
 
   @override
   Widget build(BuildContext context) {
-    final tabIcon = _collapsed ? widget.icon : (widget.onRight ? Icons.chevron_right : Icons.chevron_left);
+    final collapsed = widget.locked || _collapsed;
+    final tabIcon = collapsed ? widget.icon : (widget.onRight ? Icons.chevron_right : Icons.chevron_left);
     final tab = Tooltip(
-      message: _collapsed ? 'Show ${widget.title}' : 'Hide ${widget.title}',
+      message: widget.locked ? 'Sign in to use ${widget.title}' : (collapsed ? 'Show ${widget.title}' : 'Hide ${widget.title}'),
       child: InkWell(
-        onTap: () => setState(() => _collapsed = !_collapsed),
+        onTap: widget.locked ? widget.onLockedTap : () => setState(() => _collapsed = !_collapsed),
         child: Container(
           width: 28,
-          color: AppColors.stoneDark,
+          // 2026-12-23, project owner's own ask ("I don't like the black
+          // hide line... make it blend, use the same colour as the
+          // screen"): was a solid AppColors.stoneDark fill (the same dark
+          // navy as the header bar) - against the cream page background
+          // below the header, that read as a stray black bar cutting the
+          // page in two rather than part of the rail. paperDark (the same
+          // tone the rail's own expanded panel already uses) plus a thin
+          // brass inner-edge border blends it into the rail it's actually
+          // part of instead.
+          decoration: BoxDecoration(
+            color: AppColors.paperDark,
+            border: Border(
+              left: widget.onRight ? BorderSide(color: AppColors.brass.withValues(alpha: 0.35)) : BorderSide.none,
+              right: widget.onRight ? BorderSide.none : BorderSide(color: AppColors.brass.withValues(alpha: 0.35)),
+            ),
+          ),
           alignment: Alignment.topCenter,
           padding: const EdgeInsets.only(top: 16),
-          child: Icon(tabIcon, color: Colors.white70, size: 18),
+          child: Icon(tabIcon, color: AppColors.stone, size: 18),
         ),
       ),
     );
 
-    if (_collapsed) return tab;
+    if (collapsed) return tab;
 
     final panel = Container(
       width: widget.width,
@@ -103,7 +130,24 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
 class RailQuickButtons extends StatelessWidget {
   final Widget helpContent;
   final Widget chatContent;
-  const RailQuickButtons({super.key, required this.helpContent, required this.chatContent});
+  // Same two conditions as the wide-screen rails (see HomeShell) applied
+  // to these small corner buttons instead: [showHelp] false removes the
+  // Help button entirely (nothing registered for this page - project
+  // owner's own ask: "no need to show empty tile"); [chatSignedIn] false
+  // swaps the Chat button's tap for [onChatSignInTap] (prompts sign-in)
+  // instead of opening the conversations sheet a signed-out visitor
+  // couldn't use anyway.
+  final bool showHelp;
+  final bool chatSignedIn;
+  final VoidCallback? onChatSignInTap;
+  const RailQuickButtons({
+    super.key,
+    required this.helpContent,
+    required this.chatContent,
+    this.showHelp = true,
+    this.chatSignedIn = true,
+    this.onChatSignInTap,
+  });
 
   void _open(BuildContext context, String title, Widget content) {
     showModalBottomSheet(
@@ -142,9 +186,15 @@ class RailQuickButtons extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _QuickButton(icon: Icons.help_outline, tooltip: 'Help', onTap: () => _open(context, 'Help', helpContent)),
-          const SizedBox(height: 10),
-          _QuickButton(icon: Icons.chat_bubble_outline, tooltip: 'Chat', onTap: () => _open(context, 'Chat', chatContent)),
+          if (showHelp) ...[
+            _QuickButton(icon: Icons.help_outline, tooltip: 'Help', onTap: () => _open(context, 'Help', helpContent)),
+            const SizedBox(height: 10),
+          ],
+          _QuickButton(
+            icon: Icons.chat_bubble_outline,
+            tooltip: chatSignedIn ? 'Chat' : 'Sign in to chat',
+            onTap: chatSignedIn ? () => _open(context, 'Chat', chatContent) : (onChatSignInTap ?? () {}),
+          ),
         ],
       ),
     );

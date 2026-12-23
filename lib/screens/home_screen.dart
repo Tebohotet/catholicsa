@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
 import '../services/presence_service.dart';
@@ -9,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../providers/page_help_menu.dart';
+import '../providers/page_header.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/side_rails.dart';
 import '../widgets/rail_panels.dart';
@@ -127,6 +130,10 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _lastRealTabIndex = 0; // Map, same sensible default as before.
+  // Sentinel start value distinct from both a real tab index (0-3) and
+  // null (a non-tab page) - see _syncHeaderForTab below for why this is
+  // tracked separately from _lastRealTabIndex above.
+  int? _lastHeaderRealIndex = -2;
   String? _lastTrackedPath;
   Timer? _presenceHeartbeat;
 
@@ -238,6 +245,26 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  // Full-width page header (2026-12-23, project owner's own ask: "I want
+  // the top nav like the bottom nav, content inside. help, screen, and
+  // chat, on that space"). Unlike _syncDiagnosticsForTab/_syncHelpMenuForTab
+  // above, there's no single static function this can call per tab -
+  // Map's header alone reads live fields off _MapScreenState (location
+  // permission, whether the map is currently shown) and calls its own
+  // instance methods, so only that screen itself can build it. Each of
+  // the 4 main tabs registers its OWN header directly from its own
+  // build() instead (see page_header.dart's own doc comment on scope).
+  // All this does is CLEAR the slot the moment we leave a tab page for
+  // anything else (a different tab, or a non-tab screen like Account/
+  // Parish that still has its own inline header) - without this, the
+  // outgoing tab's full-width header would keep showing, stacked on top
+  // of whatever the next screen renders itself, until something else
+  // happened to overwrite it. The incoming tab (if it's one of the 4)
+  // re-registers its own real header the moment its build() runs.
+  void _syncHeaderForTab(int? index) {
+    if (index == null) clearPageHeader();
+  }
+
   // Tapping a destination that's already the real current tab resets that
   // tab's own history back to its root (go_router's documented way to do
   // this - the StatefulShellRoute equivalent of popUntil((r) => r.isFirst)),
@@ -261,6 +288,12 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
     final realIndex = _realTabIndexForPath(path);
+    // Set synchronously, every build (not deferred) - see activeTabIndex's
+    // own doc comment in page_header.dart for why this exists: each of the
+    // 4 tabs' build() can fire even while backgrounded, so they each check
+    // this value before actually registering their header, to make sure
+    // only the genuinely visible one wins.
+    activeTabIndex.value = realIndex;
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -268,6 +301,12 @@ class _HomeShellState extends State<HomeShell> {
           _syncDiagnosticsForTab(realIndex);
           _syncHelpMenuForTab(realIndex, context);
         }
+      });
+    }
+    if (realIndex != _lastHeaderRealIndex) {
+      _lastHeaderRealIndex = realIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncHeaderForTab(realIndex);
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;
@@ -316,62 +355,139 @@ class _HomeShellState extends State<HomeShell> {
     );
 
     return Scaffold(
-      // Side rails (2026-12-23, project owner's own plan: help/drill-down
-      // on the left, chat shortcut on the right, both collapsible, "so
-      // the screen looks clean"). HomeShell wraps every page in the app,
-      // so this is the one place to add them once for everything, rather
-      // than touching each screen individually. Wide screens get the
-      // persistent rails; narrower ones (most phones) get the same
-      // content through two small on-demand buttons instead - see
-      // side_rails.dart for why a permanent rail doesn't work there.
+      // Rails-only-in-the-middle-band layout (2026-12-23, project owner's
+      // own ask, 3rd pass on this exact area: "look at the nav bars they
+      // are cutting, I need them full... full window width... I want the
+      // top nav like the bottom nav, content inside. help, screen, and
+      // chat, on that space"). Confirmed via AskUserQuestion: the header
+      // bar and the bottom nav bar should BOTH span the full window width,
+      // edge to edge, with the Help/Chat rails running only in the band
+      // between them - not the full window height like the previous two
+      // rounds had it.
       //
-      // Nav bar alignment (2026-12-23, project owner's own report: "the
-      // nav is not centered"). Scaffold's own bottomNavigationBar slot
-      // always spans the FULL window width, ignoring the rails - so on a
-      // wide screen it used to run edge-to-edge underneath the rails too,
-      // visibly disconnected from the content column between them. Fixed
-      // by moving the nav bar (and hymn-player bar) OUT of that slot and
-      // into the same middle column as the page content whenever the
-      // rails are showing, so it lines up with that column exactly -
-      // same idea as every page's own header, which is a full-width bar
-      // with its title/icons kept inside the content column, not the
-      // other way round. On narrow/phone layouts there are no rails to
-      // misalign with, so the nav bar keeps using the normal
-      // full-width bottomNavigationBar slot, same as any ordinary app.
-      body: context.isWideForRails
-          ? Row(
-              children: [
-                CollapsibleSideRail(
-                  title: 'Help',
-                  icon: Icons.help_outline,
-                  child: const HelpRailContent(),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Expanded(child: widget.child),
-                      navAndHymnBar,
-                    ],
-                  ),
-                ),
-                CollapsibleSideRail(
-                  title: 'Chat',
-                  icon: Icons.chat_bubble_outline,
-                  onRight: true,
-                  child: const ChatRailContent(),
-                ),
-              ],
-            )
-          : Stack(
-              children: [
-                widget.child,
-                RailQuickButtons(
-                  helpContent: const HelpRailContent(),
-                  chatContent: const ChatRailContent(),
-                ),
-              ],
+      // The real obstacle: a page's own header was always built INLINE,
+      // as the first child of that page's own body - there was no way for
+      // HomeShell to pull it out on its own. Fixed by having each of the
+      // 4 main tabs (Map/Browse/Readings/Hymns - see page_header.dart's
+      // own doc comment on why only these 4 so far, and why it's each
+      // screen's own job to register, not a single function HomeShell can
+      // call per tab the way _syncDiagnosticsForTab/_syncHelpMenuForTab
+      // do) register its own header widget instead of rendering it
+      // in-place; HomeShell renders whatever's registered here, full
+      // width, ABOVE the rails row, and the bottom nav bar goes back in
+      // Scaffold's own bottomNavigationBar slot (which is always full
+      // width by definition - no manual alignment trick needed for it any
+      // more). Every other screen not yet migrated (Parish/Church/Diocese/
+      // Province detail, Account, Settings, etc.) has nothing registered,
+      // so this slot renders nothing and that screen's own inline header
+      // still shows inside the narrower rails row, same as before this
+      // round - see page_header.dart for the honest scope note.
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: ValueListenableBuilder<Widget?>(
+              valueListenable: currentPageHeader,
+              builder: (context, header, _) => header ?? const SizedBox.shrink(),
             ),
-      bottomNavigationBar: context.isWideForRails ? null : navAndHymnBar,
+          ),
+          Expanded(
+            // Side rails (2026-12-23, project owner's own plan: help/
+            // drill-down on the left, chat shortcut on the right, both
+            // collapsible, "so the screen looks clean"). Wide screens get
+            // the persistent rails, now confined to this middle band only;
+            // narrower ones (most phones) get the same content through two
+            // small on-demand buttons instead - see side_rails.dart for why
+            // a permanent rail doesn't work there.
+            // fullScreenRailsHiddenForTab (page_header.dart) - whichever
+            // tab last toggled its own FullScreenToggleButton on, ONLY
+            // while that same tab is still the one actually showing
+            // (fsTab == realIndex): switch to any other tab and this stops
+            // matching on its own, so the rails come straight back with
+            // nothing to explicitly reset - see that field's own doc
+            // comment for the "move to another page" bug this avoids.
+            child: ValueListenableBuilder<int?>(
+              valueListenable: fullScreenRailsHiddenForTab,
+              builder: (context, fsTab, _) {
+                if (fsTab != null && fsTab == realIndex) return widget.child;
+                return context.isWideForRails
+                ? Row(
+                    children: [
+                      // 2026-12-23, project owner's own ask ("no need to
+                      // show empty tile"): Map/Browse have nothing
+                      // registered here (see _syncHelpMenuForTab's own
+                      // default case) - rather than show the rail with its
+                      // "Nothing to drill into on this page yet." empty
+                      // state, skip rendering it at all on those pages and
+                      // give that width back to the content.
+                      ValueListenableBuilder<PageHelpMenu?>(
+                        valueListenable: currentPageHelpMenu,
+                        builder: (context, menu, _) {
+                          if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
+                          return CollapsibleSideRail(
+                            title: 'Help',
+                            icon: Icons.help_outline,
+                            child: const HelpRailContent(),
+                          );
+                        },
+                      ),
+                      Expanded(child: widget.child),
+                      // Same ask, the sign-in half of it ("hide it, when
+                      // the user clicks on it prompt them to sign in"): a
+                      // signed-out visitor can't use the conversation list
+                      // anyway, so this rail stays in its collapsed,
+                      // tab-only form for them - tapping it opens Account's
+                      // own sign-in form (same destination every other
+                      // "Sign in" in the app already uses) instead of
+                      // expanding into content they'd just see a
+                      // "sign in to see your messages" placeholder in.
+                      StreamBuilder<User?>(
+                        stream: AuthService().authStateChanges,
+                        initialData: AuthService().currentUser,
+                        builder: (context, snap) {
+                          final signedIn = snap.data != null;
+                          return CollapsibleSideRail(
+                            title: 'Chat',
+                            icon: Icons.chat_bubble_outline,
+                            onRight: true,
+                            locked: !signedIn,
+                            onLockedTap: signedIn ? null : () => context.push('/account'),
+                            child: const ChatRailContent(),
+                          );
+                        },
+                      ),
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      widget.child,
+                      ValueListenableBuilder<PageHelpMenu?>(
+                        valueListenable: currentPageHelpMenu,
+                        builder: (context, menu, _) => StreamBuilder<User?>(
+                          stream: AuthService().authStateChanges,
+                          initialData: AuthService().currentUser,
+                          builder: (context, snap) {
+                            final signedIn = snap.data != null;
+                            return RailQuickButtons(
+                              helpContent: const HelpRailContent(),
+                              chatContent: const ChatRailContent(),
+                              showHelp: menu != null && menu.items.isNotEmpty,
+                              chatSignedIn: signedIn,
+                              onChatSignInTap: signedIn ? null : () => context.push('/account'),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+              },
+            ),
+          ),
+        ],
+      ),
+      // Always Scaffold's own slot now, wide or narrow - it's full width by
+      // definition, which is exactly what's wanted on both layouts now.
+      bottomNavigationBar: navAndHymnBar,
     );
   }
 }

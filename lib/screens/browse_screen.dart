@@ -13,6 +13,7 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_header.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
 
@@ -274,25 +275,43 @@ class _CountryListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 2026-12-23, project owner's own ask ("I want the top nav like the
+    // bottom nav, content inside... full window width") - registered with
+    // HomeShell instead of rendered as this body's own first child, same
+    // reasoning as the other 3 main tabs' headers (see page_header.dart's
+    // own doc comment). This widget is Stateless and only ever built fresh
+    // (reached directly from _BrowseHierarchy's FutureBuilder today, with
+    // just one country live; it's reached via a genuine Navigator.push
+    // only once a second country exists - see this class's own doc
+    // comment above), so a plain build()-time registration is enough for
+    // now: no live state here that changes without a fresh build. Known
+    // gap once a second country exists: popping back to this screen after
+    // visiting a province doesn't re-run build() on its own, so the
+    // header could briefly show the page you came from until something
+    // else here rebuilds - worth a RouteAware-based re-registration if
+    // that's ever visibly wrong in practice.
+    final header = AppPageHeader(
+      title: 'Browse',
+      subtitle: 'Pick a country to see its provinces, dioceses, and parishes.',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.search),
+          onPressed: () => context.push('/search'),
+        ),
+        const QuickNavIcons(),
+      ],
+    );
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // AppPageHeader - see the matching comment on _ProvinceGate's
-            // own header above for why this replaced _StoneHeader here.
-            AppPageHeader(
-              title: 'Browse',
-              subtitle: 'Pick a country to see its provinces, dioceses, and parishes.',
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: () => context.push('/search'),
-                ),
-                const QuickNavIcons(),
-              ],
-            ),
+            // Registers `header` with HomeShell only while Browse (tab
+            // index 1) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // maxWidth: double.infinity (2026-12-23, project owner's own
@@ -382,34 +401,42 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = widget.isAdmin;
+    // 2026-12-23, project owner's own ask ("I want the top nav like the
+    // bottom nav, content inside... full window width") - registered with
+    // HomeShell instead of rendered as this body's own first child, same
+    // reasoning as the other 3 main tabs' headers (see page_header.dart's
+    // own doc comment). AppPageHeader, not the file's own _StoneHeader
+    // (2026-12-23, project owner's own report: "the title and
+    // description... is at the bottom, not where it should be" -
+    // _StoneHeader put the title/subtitle in their own row BELOW a
+    // separate icon-only row; AppPageHeader, what Readings/Hymns/Map all
+    // already match, keeps the title beside the icons in one row
+    // instead). Re-registers every build since widget.countryName can
+    // change if this widget is rebuilt with a different country.
+    final header = AppPageHeader(
+      title: widget.countryName,
+      subtitle: 'Every province, diocese, and parish in one place.',
+      actions: [
+        IconButton(
+          key: _searchKey,
+          icon: const Icon(Icons.search),
+          // Real URL (2026-12-20, project owner's own ask).
+          onPressed: () => context.push('/search'),
+        ),
+        QuickNavIcons(key: _quickNavKey),
+      ],
+    );
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // AppPageHeader, not the file's own _StoneHeader (2026-12-23,
-            // project owner's own report: "the title and description...
-            // is at the bottom, not where it should be" - _StoneHeader put
-            // the title/subtitle in their own row BELOW a separate icon-
-            // only row; AppPageHeader (what Readings/Hymns/Map all already
-            // match) keeps the title beside the icons in one row instead.
-            // Using the real shared widget here, not just a copy of its
-            // layout, is what "keep that same nav design... the whole
-            // app" actually means.
-            AppPageHeader(
-              title: widget.countryName,
-              subtitle: 'Every province, diocese, and parish in one place.',
-              actions: [
-                IconButton(
-                  key: _searchKey,
-                  icon: const Icon(Icons.search),
-                  // Real URL (2026-12-20, project owner's own ask).
-                  onPressed: () => context.push('/search'),
-                ),
-                QuickNavIcons(key: _quickNavKey),
-              ],
-            ),
+            // Registers `header` with HomeShell only while Browse (tab
+            // index 1) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // Same maxWidth: double.infinity override as _CountryListScreen

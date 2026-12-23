@@ -10,6 +10,7 @@ import '../models/liturgical_day.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../providers/page_help_menu.dart';
+import '../providers/page_header.dart';
 import '../widgets/page_help_content.dart';
 import '../app.dart';
 import '../providers/view_as_role_provider.dart';
@@ -287,20 +288,25 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   @override
   Widget build(BuildContext context) {
     final isToday = DateUtils.isSameDay(_selectedDate, DateTime.now());
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // CenteredContent (app_theme.dart) - the same wrapper the
+    // 2026-12-23, project owner's own ask ("I want the top nav like the
+    // bottom nav, content inside... full window width") - registered with
+    // HomeShell instead of rendered as this body's own first child, same
+    // reasoning as map_screen.dart's/hymns_screen.dart's own headers. This
+    // one bundles BOTH the title row AND the date-nav row (previous/next/
+    // calendar) in one banner, same as it always has - nothing about that
+    // layout changes, only where it's rendered. Re-registers every build,
+    // since isToday/_selectedDate/_editMode/_fullScreen all change via
+    // setState on this same screen (see _changeDay, the calendar picker's
+    // onDateSelected, and the edit-mode toggle below) - see
+    // page_header.dart's own doc comment for the full reasoning.
+    final header = Container(
+      width: double.infinity,
+      color: AppColors.stone,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // CenteredContent (app_theme.dart) - the same wrapper the
                   // reading text further down this screen already uses.
                   // 2026-12-14, project owner's own screenshot (wide
                   // desktop browser window): this title Row, alone among
@@ -370,7 +376,17 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                         ),
                         FullScreenToggleButton(
                           isFullScreen: _fullScreen,
-                          onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                          // Also drives fullScreenRailsHiddenForTab
+                          // (page_header.dart) - see that field's own doc
+                          // comment: tags this tab (2 = Readings) as the
+                          // one wanting HomeShell's Help/Chat rails hidden,
+                          // or clears it, alongside this screen's own
+                          // `_fullScreen` (which still only widens the
+                          // content itself, via CenteredContent above).
+                          onToggle: () => setState(() {
+                            _fullScreen = !_fullScreen;
+                            fullScreenRailsHiddenForTab.value = _fullScreen ? 2 : null;
+                          }),
                         ),
                         // Embedded, not floating - this tab root already
                         // has its own icons right here in this Row
@@ -464,7 +480,18 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                   ), // closes CenteredContent
                 ],
               ),
-            ),
+            );
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Registers `header` with HomeShell only while Readings (tab
+            // index 2) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 2, header: header),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
