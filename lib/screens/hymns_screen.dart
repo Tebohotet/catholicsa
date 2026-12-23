@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/first_run_tips.dart';
 import '../services/hymn_player_service.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// "Preview" here opens the PDF in the built-in PdfViewerScreen, so a
 /// visitor stays inside the app instead of being handed off to the
@@ -53,6 +55,10 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showHymnsTips();
     });
+    // Covers a cold start landing straight on this tab - HomeShell's own
+    // _syncHelpMenuForTab only fires on a later tab *change*, not on the
+    // very first build (same reasoning as Readings' own registration).
+    registerPageHelpMenu('Hymns', hymnsHelpItems(context));
   }
 
   void _showHymnsTips() {

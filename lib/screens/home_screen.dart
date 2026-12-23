@@ -8,7 +8,11 @@ import '../services/security_log_service.dart';
 import '../theme/app_theme.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../providers/page_help_menu.dart';
 import '../diagnostics/page_registry.dart';
+import '../widgets/side_rails.dart';
+import '../widgets/rail_panels.dart';
+import '../widgets/page_help_content.dart';
 import '../app.dart';
 
 /// One real Navigator per bottom-nav tab - built and owned by go_router's
@@ -212,6 +216,28 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  // Help/drill-down rail content (2026-12-23) - same "HomeShell decides,
+  // driven by the current tab" pattern as _syncDiagnosticsForTab right
+  // above, for the same reason: the 4 tabs stay alive in the background
+  // once built (StatefulShellRoute doesn't dispose a tab just because
+  // you switched away), so a one-time registration from each screen's own
+  // initState would go stale the moment a different tab overwrote the
+  // same shared notifier. Map and Browse don't have anything registered
+  // for them yet, so switching to either clears the rail back to its
+  // empty state rather than showing a leftover Readings/Hymns menu.
+  void _syncHelpMenuForTab(int index, BuildContext context) {
+    switch (index) {
+      case 2:
+        registerPageHelpMenu('Readings', readingsHelpItems(context));
+        break;
+      case 3:
+        registerPageHelpMenu('Hymns', hymnsHelpItems(context));
+        break;
+      default:
+        clearPageHelpMenu();
+    }
+  }
+
   // Tapping a destination that's already the real current tab resets that
   // tab's own history back to its root (go_router's documented way to do
   // this - the StatefulShellRoute equivalent of popUntil((r) => r.isFirst)),
@@ -238,7 +264,10 @@ class _HomeShellState extends State<HomeShell> {
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncDiagnosticsForTab(realIndex);
+        if (mounted) {
+          _syncDiagnosticsForTab(realIndex);
+          _syncHelpMenuForTab(realIndex, context);
+        }
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;
@@ -261,7 +290,40 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     return Scaffold(
-      body: widget.child,
+      // Side rails (2026-12-23, project owner's own plan: help/drill-down
+      // on the left, chat shortcut on the right, both collapsible, "so
+      // the screen looks clean"). HomeShell wraps every page in the app,
+      // so this is the one place to add them once for everything, rather
+      // than touching each screen individually. Wide screens get the
+      // persistent rails; narrower ones (most phones) get the same
+      // content through two small on-demand buttons instead - see
+      // side_rails.dart for why a permanent rail doesn't work there.
+      body: context.isWideForRails
+          ? Row(
+              children: [
+                CollapsibleSideRail(
+                  title: 'Help',
+                  icon: Icons.help_outline,
+                  child: const HelpRailContent(),
+                ),
+                Expanded(child: widget.child),
+                CollapsibleSideRail(
+                  title: 'Chat',
+                  icon: Icons.chat_bubble_outline,
+                  onRight: true,
+                  child: const ChatRailContent(),
+                ),
+              ],
+            )
+          : Stack(
+              children: [
+                widget.child,
+                RailQuickButtons(
+                  helpContent: const HelpRailContent(),
+                  chatContent: const ChatRailContent(),
+                ),
+              ],
+            ),
       // A Column, not just the NavigationBar directly - the mini
       // hymn-player bar sits directly above the nav bar whenever a hymn
       // is loaded, and disappears entirely the instant nothing's playing
