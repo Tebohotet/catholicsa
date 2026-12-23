@@ -289,6 +289,32 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) => SecurityLogService.recordPageView(path));
     }
 
+    // A Column, not just the NavigationBar directly - the mini
+    // hymn-player bar sits directly above the nav bar whenever a hymn is
+    // loaded, and disappears entirely the instant nothing's playing
+    // (AnimatedBuilder listens to HymnPlayerService.instance, a
+    // ChangeNotifier, so this rebuilds on its own the moment
+    // play/pause/stop happens anywhere in the app).
+    final navAndHymnBar = AnimatedBuilder(
+      animation: HymnPlayerService.instance,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (HymnPlayerService.instance.hasTrack) const _MiniHymnPlayerBar(),
+          NavigationBar(
+            selectedIndex: displayIndex,
+            onDestinationSelected: _onDestinationSelected,
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+              NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+              NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+              NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+            ],
+          ),
+        ],
+      ),
+    );
+
     return Scaffold(
       // Side rails (2026-12-23, project owner's own plan: help/drill-down
       // on the left, chat shortcut on the right, both collapsible, "so
@@ -298,6 +324,20 @@ class _HomeShellState extends State<HomeShell> {
       // persistent rails; narrower ones (most phones) get the same
       // content through two small on-demand buttons instead - see
       // side_rails.dart for why a permanent rail doesn't work there.
+      //
+      // Nav bar alignment (2026-12-23, project owner's own report: "the
+      // nav is not centered"). Scaffold's own bottomNavigationBar slot
+      // always spans the FULL window width, ignoring the rails - so on a
+      // wide screen it used to run edge-to-edge underneath the rails too,
+      // visibly disconnected from the content column between them. Fixed
+      // by moving the nav bar (and hymn-player bar) OUT of that slot and
+      // into the same middle column as the page content whenever the
+      // rails are showing, so it lines up with that column exactly -
+      // same idea as every page's own header, which is a full-width bar
+      // with its title/icons kept inside the content column, not the
+      // other way round. On narrow/phone layouts there are no rails to
+      // misalign with, so the nav bar keeps using the normal
+      // full-width bottomNavigationBar slot, same as any ordinary app.
       body: context.isWideForRails
           ? Row(
               children: [
@@ -306,7 +346,14 @@ class _HomeShellState extends State<HomeShell> {
                   icon: Icons.help_outline,
                   child: const HelpRailContent(),
                 ),
-                Expanded(child: widget.child),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(child: widget.child),
+                      navAndHymnBar,
+                    ],
+                  ),
+                ),
                 CollapsibleSideRail(
                   title: 'Chat',
                   icon: Icons.chat_bubble_outline,
@@ -324,33 +371,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ],
             ),
-      // A Column, not just the NavigationBar directly - the mini
-      // hymn-player bar sits directly above the nav bar whenever a hymn
-      // is loaded, and disappears entirely the instant nothing's playing
-      // (AnimatedBuilder listens to HymnPlayerService.instance, a
-      // ChangeNotifier, so this rebuilds on its own the moment
-      // play/pause/stop happens anywhere in the app). This sits in
-      // HomeShell's own Scaffold, which now stays on screen under every
-      // single page in the app, tab or not.
-      bottomNavigationBar: AnimatedBuilder(
-        animation: HymnPlayerService.instance,
-        builder: (context, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (HymnPlayerService.instance.hasTrack) const _MiniHymnPlayerBar(),
-            NavigationBar(
-              selectedIndex: displayIndex,
-              onDestinationSelected: _onDestinationSelected,
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-              ],
-            ),
-          ],
-        ),
-      ),
+      bottomNavigationBar: context.isWideForRails ? null : navAndHymnBar,
     );
   }
 }

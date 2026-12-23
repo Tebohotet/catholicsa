@@ -225,6 +225,21 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           // pinned location, and a parish can cover
                           // several churches, so there's no one place to
                           // send either of them from this page.
+                          // Round 10, project owner's own ask ("Description
+                          // and url for parish screen") - a free-text
+                          // "about this parish" blurb, shown only when an
+                          // admin has actually written one (same
+                          // empty-means-hide convention as every contact
+                          // field on this page already uses). Sits above
+                          // the contact-buttons row so a visitor reads
+                          // about the parish before jumping to contact it.
+                          if (parish.description.isNotEmpty) ...[
+                            Text(
+                              parish.description,
+                              style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           Wrap(
                             spacing: 10, runSpacing: 10,
                             children: [
@@ -255,6 +270,20 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
                                   icon: const Icon(Icons.facebook, size: 17),
                                   label: const Text('Facebook'),
+                                ),
+                              // Round 10, project owner's own ask ("Description
+                              // and url for parish screen") - reuses the
+                              // existing socialLinks map (same storage as
+                              // Facebook/WhatsApp above) under a new
+                              // 'website' key, rather than a separate
+                              // top-level field, since it's just another
+                              // external link in the same shape.
+                              if (parish.socialLinks['website'] != null)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse(parish.socialLinks['website']!), mode: LaunchMode.externalApplication),
+                                  icon: const Icon(Icons.language, size: 17),
+                                  label: const Text('Website'),
                                 ),
                             ],
                           ),

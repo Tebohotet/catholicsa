@@ -25,6 +25,8 @@ Future<void> showParishFormDialog(
   final nameCtrl = TextEditingController(text: parish.name);
   final phoneCtrl = TextEditingController(text: parish.contactPhone);
   final emailCtrl = TextEditingController(text: parish.contactEmail);
+  final descriptionCtrl = TextEditingController(text: parish.description);
+  final websiteCtrl = TextEditingController(text: parish.socialLinks['website'] ?? '');
   final facebookCtrl = TextEditingController(text: parish.socialLinks['facebook'] ?? '');
   final whatsappCtrl = TextEditingController(text: parish.socialLinks['whatsapp'] ?? '');
   bool saving = false;
@@ -43,6 +45,12 @@ Future<void> showParishFormDialog(
               TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Parish name')),
               TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Contact phone (optional)')),
               TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email (optional)')),
+              TextField(
+                controller: descriptionCtrl,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Description (optional)', hintText: 'A short "about this parish" blurb shown on its page'),
+              ),
+              TextField(controller: websiteCtrl, decoration: const InputDecoration(labelText: 'Website link (optional)', hintText: 'https://...')),
               TextField(controller: facebookCtrl, decoration: const InputDecoration(labelText: 'Facebook page link (optional)', hintText: 'https://facebook.com/...')),
               TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp link (optional)', hintText: 'https://wa.me/27...')),
               const Padding(
@@ -68,8 +76,10 @@ Future<void> showParishFormDialog(
                   name: nameCtrl.text.trim(),
                   contactPhone: phoneCtrl.text.trim(),
                   contactEmail: emailCtrl.text.trim(),
+                  description: descriptionCtrl.text.trim(),
                   facebookUrl: facebookCtrl.text.trim(),
                   whatsappUrl: whatsappCtrl.text.trim(),
+                  websiteUrl: websiteCtrl.text.trim(),
                 );
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 onSaved();
