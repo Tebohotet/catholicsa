@@ -18,11 +18,26 @@ class HelpRailContent extends StatelessWidget {
       valueListenable: currentPageHelpMenu,
       builder: (context, menu, _) {
         if (menu == null || menu.items.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              "Nothing to drill into on this page yet.",
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+          // Centered, not top-aligned (2026-12-23, project owner's own
+          // report, twice now, with a screenshot each time: a big red box
+          // drawn around the rest of this rail's own height, "I need it
+          // here to use this space"). This one short line was sitting
+          // pinned to the top of a rail that otherwise runs the full
+          // height of the screen, leaving everything below it looking
+          // like dead, unused space rather than a deliberate empty state.
+          // Centering it in the space that's actually there reads as "on
+          // purpose" instead - the real bigger fix (richer per-page help
+          // content so there's less empty state to begin with) is still
+          // the known, larger follow-up flagged when this rail first
+          // shipped, not something this quick pass claims to solve.
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                "Nothing to drill into on this page yet.",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
             ),
           );
         }
