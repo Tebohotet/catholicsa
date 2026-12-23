@@ -33,16 +33,14 @@ IconData _buildingIcon(String type) {
 /// Not pinned/collapsing, just scrolls with the page like the prototype.
 class _StoneHeader extends StatelessWidget {
   final String title;
-  // 2026-12-20, project owner's own ask ("Use the same format as the one
-  // in Map, the font and the size, on every page" / "Page Name...
-  // description... every Page must have such"). Only passed at this
-  // hierarchy's own root ('South Africa') below - a drilled-into
-  // province/diocese already names itself in the title, the same reason
-  // Church/Parish detail pages don't get a generic subtitle either.
-  final String? subtitle;
   final List<String> breadcrumb;
   final Widget? trailing;
-  const _StoneHeader({required this.title, this.subtitle, this.breadcrumb = const [], this.trailing});
+  // subtitle removed (2026-12-23) - CI's own flutter analyze caught it as
+  // an unused_element_parameter the moment both of this class's live
+  // callers (the 'South Africa'/country-name root screens) moved to
+  // AppPageHeader instead; only the dead DioceseListScreen/ParishListScreen
+  // below still use _StoneHeader at all, and neither ever passed one.
+  const _StoneHeader({required this.title, this.breadcrumb = const [], this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -86,11 +84,6 @@ class _StoneHeader extends StatelessWidget {
             // reasoning as hymns_screen.dart/readings_screen.dart's own
             // matching change.
             Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-            if (subtitle != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(subtitle!, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
-              ),
           ],
         ),
       ),
