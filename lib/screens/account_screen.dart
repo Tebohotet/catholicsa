@@ -524,7 +524,12 @@ class _SignedInView extends ConsumerWidget {
                 leading: const Icon(Icons.favorite, color: Colors.redAccent, size: 20),
                 title: Text(c.name),
                 subtitle: Text(c.address, maxLines: 1, overflow: TextOverflow.ellipsis),
-                onTap: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
+                // backTo/backLabel (2026-12-23, project owner's own "Back
+                // button only takes me to map" report) - this list IS
+                // Account's own favourites, so Back from here should return
+                // to Account, not fall through to the church's own parish
+                // (ChurchDetailScreen's own default) or Map.
+                onTap: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Account', backTo: '/account'),
               )).toList(),
             ),
           ),

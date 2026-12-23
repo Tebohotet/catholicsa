@@ -232,11 +232,21 @@ GoRouter _buildAppRouter() {
           builder: (context, state) => ChurchDetailScreen(
             parishId: state.pathParameters['parishId']!,
             churchId: state.pathParameters['churchId']!,
-            // Optional, cosmetic only (the small "Back to X" caption near the
-            // top of the page) - see ChurchDetailScreen.open, now used by
-            // every in-app entry point to this screen so a refresh always
-            // keeps you on the exact church you were viewing.
+            // backLabel: no longer displayed (2026-12-23, project owner's
+            // own ask removed the "Back to X" caption), kept/read anyway -
+            // harmless, and still used by ChurchDetailScreen.open's own
+            // callers. backTo: 2026-12-23, project owner's own report
+            // ("Back button only takes me to map, please check") - the
+            // back arrow used to fall back to a hardcoded '/map' whenever
+            // there was nothing to pop to (context.go() replaces the stack,
+            // so that's the common case, not a rare edge case), regardless
+            // of whether this church was ever reached from Map at all.
+            // Real entry points (Browse, Account's favourites, an Event,
+            // Map itself) now pass their own path here so the fallback
+            // actually returns you to where you came from - see
+            // ChurchDetailScreen.open's own doc comment.
             backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
+            backTo: state.uri.queryParameters['backTo'],
           ),
         ),
         // A specific parish's Admin Panel, e.g.

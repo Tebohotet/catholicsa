@@ -54,7 +54,14 @@ class ChurchDetailScreen extends StatefulWidget {
   final String churchId;
   final String? parishName;
   final String backLabel;
-  const ChurchDetailScreen({super.key, required this.parishId, required this.churchId, this.parishName, this.backLabel = 'Home'});
+  // 2026-12-23, project owner's own report ("Back button only takes me to
+  // map, please check") - see this screen's own back-arrow onPressed and
+  // open()'s own doc comment below for the full story. The real path to
+  // go back to, if the caller knows one; falls back to this church's own
+  // parish (always a sensible "back" destination, and always known, unlike
+  // "wherever you actually tapped from") when a caller doesn't pass one.
+  final String? backTo;
+  const ChurchDetailScreen({super.key, required this.parishId, required this.churchId, this.parishName, this.backLabel = 'Home', this.backTo});
 
   // Navigates to this church through the real go_router route
   // (/church/:parishId/:churchId, registered in app.dart) instead of a
@@ -67,10 +74,15 @@ class ChurchDetailScreen extends StatefulWidget {
   // cold-start deep link until now. Every place that used to push
   // ChurchDetailScreen directly now calls this instead, so the URL (and
   // therefore a refresh) is correct no matter which screen you came
-  // from. `backLabel` travels as a query parameter, the same pattern
-  // already used by the Hymns PDF viewer route for its own url/title.
-  static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
-    final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
+  // from. `backLabel`/`backTo` travel as query parameters, the same
+  // pattern already used by the Hymns PDF viewer route for its own
+  // url/title.
+  static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel, String? backTo}) {
+    final params = {
+      if (backLabel != null) 'backLabel': backLabel,
+      if (backTo != null) 'backTo': backTo,
+    };
+    final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: params.isEmpty ? null : params);
     // context.go(), 4th fix attempt for the same crash - this time based
     // on directly testing the live site by hand, not just reading the
     // code. Removing `parentNavigatorKey` (3rd attempt) was real progress
@@ -87,7 +99,11 @@ class ChurchDetailScreen extends StatefulWidget {
     // "back" from a church page opened this way now returns to whichever
     // tab currently shows under it, not necessarily the exact screen you
     // tapped it from (same trade-off noted the first time go() was tried,
-    // 2nd attempt) - a small price for a page that actually opens.
+    // 2nd attempt) - go() REPLACES the stack rather than pushing onto it,
+    // so context.canPop() is false essentially every time this screen
+    // opens, not just in some rare edge case. That's exactly why its own
+    // back arrow used to fall back to a bare, hardcoded '/map' regardless
+    // of where you actually came from - this `backTo` is what fixes it.
     context.go(uri.toString());
   }
 
@@ -284,13 +300,24 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       // just this one page, so there is nothing left underneath for a
                                       // plain Navigator.pop() to reveal. go_router's own context.pop()
                                       // knows to fall back sensibly instead of popping into nothing;
-                                      // the extra check covers the (now rare) case where even that has
-                                      // nowhere to go, same as a bookmarked/shared link opened directly.
+                                      // the extra check used to cover that fallback with a bare,
+                                      // hardcoded '/map' - 2026-12-23, project owner's own report
+                                      // ("Back button only takes me to map, please check"): that
+                                      // "rare case" is actually the NORMAL case here, since go()
+                                      // replacing the stack means context.canPop() is false almost
+                                      // every time this screen opens, not just for a bookmarked/shared
+                                      // link - so the fallback was firing constantly, always to Map,
+                                      // regardless of whether you'd actually come from Browse, Account,
+                                      // an Event, or Map itself. Now goes to widget.backTo (the real
+                                      // path the caller came from, when it passes one - see open()'s
+                                      // own doc comment) or, failing that, this church's own parish -
+                                      // always a real, known, sensible place to land, never just Map
+                                      // by default.
                                       onPressed: () {
                                         if (context.canPop()) {
                                           context.pop();
                                         } else {
-                                          context.go('/map');
+                                          context.go(widget.backTo ?? '/$parishId');
                                         }
                                       },
                                     ),

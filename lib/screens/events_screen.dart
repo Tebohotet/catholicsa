@@ -48,7 +48,10 @@ class EventsScreen extends StatelessWidget {
                         color: AppColors.paperDark,
                         elevation: 0,
                         child: ListTile(
-                          onTap: () => ChurchDetailScreen.open(context, parishId: e['parishId'], churchId: e['churchId']),
+                          // backTo/backLabel (2026-12-23, "Back button only
+                          // takes me to map" report) - reached from Events,
+                          // so Back should return here, not Map.
+                          onTap: () => ChurchDetailScreen.open(context, parishId: e['parishId'], churchId: e['churchId'], backLabel: 'Events', backTo: '/events'),
                           title: Text(e['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(
                             '${DateFormat('EEEE, d MMM').format(date)}${e['time'] != null ? ' · ${e['time']}' : ''}${e['category'] != null ? ' · ${e['category']}' : ''}\n${e['churchName'] ?? ''}',

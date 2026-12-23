@@ -1117,7 +1117,12 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                   Expanded(
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(backgroundColor: _stone),
-                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
+                                      // backTo (2026-12-23, "Back button only
+                                      // takes me to map" report) - this one
+                                      // really is reached from Map, so Map
+                                      // is the correct fallback here; now
+                                      // explicit rather than incidental.
+                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
                                       child: const Text('More Info'),
                                     ),
                                   ),

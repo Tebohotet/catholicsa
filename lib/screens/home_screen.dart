@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import 'package:efunda_chat/efunda_chat.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
@@ -254,16 +255,24 @@ class _HomeShellState extends State<HomeShell> {
   // instance methods, so only that screen itself can build it. Each of
   // the 4 main tabs registers its OWN header directly from its own
   // build() instead (see page_header.dart's own doc comment on scope).
-  // All this does is CLEAR the slot the moment we leave a tab page for
-  // anything else (a different tab, or a non-tab screen like Account/
-  // Parish that still has its own inline header) - without this, the
-  // outgoing tab's full-width header would keep showing, stacked on top
-  // of whatever the next screen renders itself, until something else
-  // happened to overwrite it. The incoming tab (if it's one of the 4)
-  // re-registers its own real header the moment its build() runs.
-  void _syncHeaderForTab(int? index) {
-    if (index == null) clearPageHeader();
-  }
+  //
+  // 2026-12-23, project owner's own repro: tap from Map over to Browse
+  // (the single-active-parish case, where Browse's own tab root is really
+  // ParishDetailScreen reached through app.dart's '/browse' redirect) and
+  // Map's own header ("Find a Church"/"Use my location") stays stuck on
+  // screen, with Browse's real content underneath it. This used to only
+  // clear the slot when leaving to a NON-tab page (index == null), on the
+  // assumption that switching to any of the 4 real tabs always re-registers
+  // its own header fast enough to simply overwrite the old one - true for
+  // the plain hierarchy view, but ParishDetailScreen's own header sits
+  // behind a FutureBuilder (it waits on its own Firestore fetch before
+  // anything, registrar included, is even in the tree), so there's a real
+  // window where the OLD tab's header is still the last thing registered.
+  // Clearing unconditionally on every real tab change closes that window
+  // instead of relying on a race: worst case a one-frame blank gap while
+  // the new tab's own PageHeaderRegistrar catches up, never a stuck wrong
+  // header.
+  void _syncHeaderForTab(int? index) => clearPageHeader();
 
   // Tapping a destination that's already the real current tab resets that
   // tab's own history back to its root (go_router's documented way to do
@@ -416,38 +425,58 @@ class _HomeShellState extends State<HomeShell> {
             // Stack's first child) in every single state this slot can be
             // in - fullscreen only ever swaps a SIBLING for
             // SizedBox.shrink(), which Flutter can resize around safely.
+            // 2026-12-23, project owner's own ask, verbatim: "I don't like
+            // this moving when the chat is open, can't we use hide and
+            // show, than to move staff around, it is hurting my brain." -
+            // this wide-mode slot used to be a Row with the rails as real
+            // flex siblings of the content, so opening/closing either one
+            // physically reflowed and resized widget.child out from under
+            // whatever the person was reading. Changed to a Stack instead:
+            // widget.child now always gets the FULL width of this slot,
+            // every time, rail state or no - the rails just paint on top of
+            // it, flush to their own edge, the same "floats over, doesn't
+            // push" behaviour the narrow/phone layout below already had via
+            // RailQuickButtons. A rail that's actually expanded will visibly
+            // sit over the outer edge of the content while it's open (by
+            // design - that's what "hide and show" means here, as opposed
+            // to "resize"), but nothing underneath ever shifts position.
             child: context.isWideForRails
-                ? Row(
+                ? Stack(
                     children: [
+                      Positioned.fill(child: widget.child),
                       // 2026-12-23, project owner's own ask ("no need to
                       // show empty tile"): Map/Browse have nothing
                       // registered here (see _syncHelpMenuForTab's own
                       // default case) - rather than show the rail with its
                       // "Nothing to drill into on this page yet." empty
-                      // state, skip rendering it at all on those pages and
-                      // give that width back to the content. Also hidden
-                      // while this tab wants fullscreen (see this Expanded's
-                      // own doc comment above) - same "no going back" fix,
-                      // same reasoning: swap for SizedBox.shrink(), never
-                      // touch widget.child's own position below.
-                      ValueListenableBuilder<int?>(
-                        valueListenable: fullScreenRailsHiddenForTab,
-                        builder: (context, fsTab, _) {
-                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                          return ValueListenableBuilder<PageHelpMenu?>(
-                            valueListenable: currentPageHelpMenu,
-                            builder: (context, menu, _) {
-                              if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
-                              return CollapsibleSideRail(
-                                title: 'Help',
-                                icon: Icons.help_outline,
-                                child: const HelpRailContent(),
-                              );
-                            },
-                          );
-                        },
+                      // state, skip rendering it at all on those pages.
+                      // Also hidden while this tab wants fullscreen (see
+                      // this Expanded's own doc comment above) - same "no
+                      // going back" fix, same reasoning: swap for
+                      // SizedBox.shrink(), never touch widget.child's own
+                      // position above.
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: fullScreenRailsHiddenForTab,
+                          builder: (context, fsTab, _) {
+                            if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            return ValueListenableBuilder<PageHelpMenu?>(
+                              valueListenable: currentPageHelpMenu,
+                              builder: (context, menu, _) {
+                                if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
+                                return CollapsibleSideRail(
+                                  title: 'Help',
+                                  icon: Icons.help_outline,
+                                  child: const HelpRailContent(),
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
-                      Expanded(child: widget.child),
                       // Same ask, the sign-in half of it ("hide it, when
                       // the user clicks on it prompt them to sign in"): a
                       // signed-out visitor can't use the conversation list
@@ -458,26 +487,52 @@ class _HomeShellState extends State<HomeShell> {
                       // expanding into content they'd just see a
                       // "sign in to see your messages" placeholder in. Also
                       // hidden during fullscreen, same reasoning as Help.
-                      ValueListenableBuilder<int?>(
-                        valueListenable: fullScreenRailsHiddenForTab,
-                        builder: (context, fsTab, _) {
-                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                          return StreamBuilder<User?>(
-                            stream: AuthService().authStateChanges,
-                            initialData: AuthService().currentUser,
-                            builder: (context, snap) {
-                              final signedIn = snap.data != null;
-                              return CollapsibleSideRail(
-                                title: 'Chat',
-                                icon: Icons.chat_bubble_outline,
-                                onRight: true,
-                                locked: !signedIn,
-                                onLockedTap: signedIn ? null : () => context.push('/account'),
-                                child: const ChatRailContent(),
-                              );
-                            },
-                          );
-                        },
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: fullScreenRailsHiddenForTab,
+                          builder: (context, fsTab, _) {
+                            if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            return StreamBuilder<User?>(
+                              stream: AuthService().authStateChanges,
+                              initialData: AuthService().currentUser,
+                              builder: (context, snap) {
+                                final signedIn = snap.data != null;
+                                // 2026-12-23, project owner's own ask ("hide
+                                // the chat on map unless there is a message")
+                                // - this rail used to always start expanded
+                                // for anyone signed in, regardless of whether
+                                // there was anything new to actually look at,
+                                // which is exactly what ate width on every
+                                // page (Map included) for no reason. Starts
+                                // collapsed now unless efunda_chat's own
+                                // unread count says otherwise - see
+                                // CollapsibleSideRail's own initiallyCollapsed
+                                // field for how a later message (arriving
+                                // while this is already mounted) still opens
+                                // it, same as a fresh mount would.
+                                return StreamBuilder<int>(
+                                  stream: signedIn ? EfundaChat.service.unreadTotal() : Stream.value(0),
+                                  initialData: 0,
+                                  builder: (context, unreadSnap) {
+                                    final hasUnread = (unreadSnap.data ?? 0) > 0;
+                                    return CollapsibleSideRail(
+                                      title: 'Chat',
+                                      icon: Icons.chat_bubble_outline,
+                                      onRight: true,
+                                      locked: !signedIn,
+                                      onLockedTap: signedIn ? null : () => context.push('/account'),
+                                      initiallyCollapsed: !hasUnread,
+                                      child: const ChatRailContent(),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
                     ],
                   )
