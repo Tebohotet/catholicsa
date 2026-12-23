@@ -399,18 +399,24 @@ class _HomeShellState extends State<HomeShell> {
             // narrower ones (most phones) get the same content through two
             // small on-demand buttons instead - see side_rails.dart for why
             // a permanent rail doesn't work there.
-            // fullScreenRailsHiddenForTab (page_header.dart) - whichever
-            // tab last toggled its own FullScreenToggleButton on, ONLY
-            // while that same tab is still the one actually showing
-            // (fsTab == realIndex): switch to any other tab and this stops
-            // matching on its own, so the rails come straight back with
-            // nothing to explicitly reset - see that field's own doc
-            // comment for the "move to another page" bug this avoids.
-            child: ValueListenableBuilder<int?>(
-              valueListenable: fullScreenRailsHiddenForTab,
-              builder: (context, fsTab, _) {
-                if (fsTab != null && fsTab == realIndex) return widget.child;
-                return context.isWideForRails
+            // 2026-12-23 fix, project owner's own repro ("full screen then
+            // no going back, nav bar now is faulty" - a fresh screenshot
+            // showed a stale header, a missing bottom nav bar, the works):
+            // the very first version of this fullscreen fix swapped this
+            // whole slot between `Row(...Expanded(child: widget.child)...)`
+            // and plain `widget.child` depending on
+            // fullScreenRailsHiddenForTab. That moves widget.child to a
+            // different depth/parent chain the instant fullscreen toggles -
+            // Flutter can't match that up with the previous frame, so it
+            // tears down and rebuilds the ENTIRE tab/navigation subtree
+            // underneath (every tab's own State, go_router's own
+            // StatefulNavigationShell bookkeeping, all of it) rather than
+            // just resizing a sibling. Fixed by never moving widget.child
+            // at all: it stays the Row's middle Expanded child (or the
+            // Stack's first child) in every single state this slot can be
+            // in - fullscreen only ever swaps a SIBLING for
+            // SizedBox.shrink(), which Flutter can resize around safely.
+            child: context.isWideForRails
                 ? Row(
                     children: [
                       // 2026-12-23, project owner's own ask ("no need to
@@ -419,15 +425,25 @@ class _HomeShellState extends State<HomeShell> {
                       // default case) - rather than show the rail with its
                       // "Nothing to drill into on this page yet." empty
                       // state, skip rendering it at all on those pages and
-                      // give that width back to the content.
-                      ValueListenableBuilder<PageHelpMenu?>(
-                        valueListenable: currentPageHelpMenu,
-                        builder: (context, menu, _) {
-                          if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
-                          return CollapsibleSideRail(
-                            title: 'Help',
-                            icon: Icons.help_outline,
-                            child: const HelpRailContent(),
+                      // give that width back to the content. Also hidden
+                      // while this tab wants fullscreen (see this Expanded's
+                      // own doc comment above) - same "no going back" fix,
+                      // same reasoning: swap for SizedBox.shrink(), never
+                      // touch widget.child's own position below.
+                      ValueListenableBuilder<int?>(
+                        valueListenable: fullScreenRailsHiddenForTab,
+                        builder: (context, fsTab, _) {
+                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                          return ValueListenableBuilder<PageHelpMenu?>(
+                            valueListenable: currentPageHelpMenu,
+                            builder: (context, menu, _) {
+                              if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
+                              return CollapsibleSideRail(
+                                title: 'Help',
+                                icon: Icons.help_outline,
+                                child: const HelpRailContent(),
+                              );
+                            },
                           );
                         },
                       ),
@@ -440,19 +456,26 @@ class _HomeShellState extends State<HomeShell> {
                       // own sign-in form (same destination every other
                       // "Sign in" in the app already uses) instead of
                       // expanding into content they'd just see a
-                      // "sign in to see your messages" placeholder in.
-                      StreamBuilder<User?>(
-                        stream: AuthService().authStateChanges,
-                        initialData: AuthService().currentUser,
-                        builder: (context, snap) {
-                          final signedIn = snap.data != null;
-                          return CollapsibleSideRail(
-                            title: 'Chat',
-                            icon: Icons.chat_bubble_outline,
-                            onRight: true,
-                            locked: !signedIn,
-                            onLockedTap: signedIn ? null : () => context.push('/account'),
-                            child: const ChatRailContent(),
+                      // "sign in to see your messages" placeholder in. Also
+                      // hidden during fullscreen, same reasoning as Help.
+                      ValueListenableBuilder<int?>(
+                        valueListenable: fullScreenRailsHiddenForTab,
+                        builder: (context, fsTab, _) {
+                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                          return StreamBuilder<User?>(
+                            stream: AuthService().authStateChanges,
+                            initialData: AuthService().currentUser,
+                            builder: (context, snap) {
+                              final signedIn = snap.data != null;
+                              return CollapsibleSideRail(
+                                title: 'Chat',
+                                icon: Icons.chat_bubble_outline,
+                                onRight: true,
+                                locked: !signedIn,
+                                onLockedTap: signedIn ? null : () => context.push('/account'),
+                                child: const ChatRailContent(),
+                              );
+                            },
                           );
                         },
                       ),
@@ -461,27 +484,31 @@ class _HomeShellState extends State<HomeShell> {
                 : Stack(
                     children: [
                       widget.child,
-                      ValueListenableBuilder<PageHelpMenu?>(
-                        valueListenable: currentPageHelpMenu,
-                        builder: (context, menu, _) => StreamBuilder<User?>(
-                          stream: AuthService().authStateChanges,
-                          initialData: AuthService().currentUser,
-                          builder: (context, snap) {
-                            final signedIn = snap.data != null;
-                            return RailQuickButtons(
-                              helpContent: const HelpRailContent(),
-                              chatContent: const ChatRailContent(),
-                              showHelp: menu != null && menu.items.isNotEmpty,
-                              chatSignedIn: signedIn,
-                              onChatSignInTap: signedIn ? null : () => context.push('/account'),
-                            );
-                          },
-                        ),
+                      ValueListenableBuilder<int?>(
+                        valueListenable: fullScreenRailsHiddenForTab,
+                        builder: (context, fsTab, _) {
+                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                          return ValueListenableBuilder<PageHelpMenu?>(
+                            valueListenable: currentPageHelpMenu,
+                            builder: (context, menu, _) => StreamBuilder<User?>(
+                              stream: AuthService().authStateChanges,
+                              initialData: AuthService().currentUser,
+                              builder: (context, snap) {
+                                final signedIn = snap.data != null;
+                                return RailQuickButtons(
+                                  helpContent: const HelpRailContent(),
+                                  chatContent: const ChatRailContent(),
+                                  showHelp: menu != null && menu.items.isNotEmpty,
+                                  chatSignedIn: signedIn,
+                                  onChatSignInTap: signedIn ? null : () => context.push('/account'),
+                                );
+                              },
+                            ),
+                          );
+                        },
                       ),
                     ],
-                  );
-              },
-            ),
+                  ),
           ),
         ],
       ),
