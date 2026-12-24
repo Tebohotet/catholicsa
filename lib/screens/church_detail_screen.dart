@@ -491,7 +491,15 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       // make it not clickable") - it should stay
                                       // visible (it still tells a visitor which
                                       // parish this church belongs to), just inert.
-                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish), enabled: _canManage),
+                                      // 2026-12-24, second correction - this was
+                                      // _canManage-gated (admin-only); project
+                                      // owner's own words when first asked about
+                                      // this ("keep it there without a link if a
+                                      // user is not logged in") say ANY signed-in
+                                      // visitor, not just an admin, should be able
+                                      // to use it - only a signed-OUT visitor gets
+                                      // the inert version.
+                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish), enabled: AuthService().currentUser != null),
                                     ],
                                   ),
                                 ),

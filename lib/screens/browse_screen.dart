@@ -13,6 +13,7 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/app_page_header.dart';
+import '../widgets/round_entity_icon.dart';
 import '../providers/page_header.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
@@ -448,15 +449,30 @@ class _CountryListScreenState extends State<_CountryListScreen> {
                       // comment) so its photo shows as this row's own
                       // thumbnail instead of a full header banner.
                       final photoUrl = c['photoUrl'] as String?;
+                      // 2026-12-24, project owner's own ask ("Add a Image
+                      // round for the parish to country like the church to
+                      // make it look the same... make it clickable fo
+                      // users to see and admin to change, if different to
+                      // the banner") - same RoundEntityIcon used on
+                      // Parish/Diocese/Province's own headers. A country
+                      // has no detail page of its own, so this row IS its
+                      // "page" - unconditional now (used to be a plain
+                      // ClipRRect thumbnail, shown only when a banner photo
+                      // existed) so every country gets the same look even
+                      // with neither a banner nor an icon set yet.
                       return _FlatListCard(
                         title: c['name'] ?? '',
-                        leading: photoUrl != null
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.network(photoUrl, width: 40, height: 40, fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const SizedBox(width: 40, height: 40)),
-                              )
-                            : null,
+                        leading: RoundEntityIcon(
+                          size: 40,
+                          iconUrl: c['iconUrl'] as String?,
+                          bannerUrl: photoUrl,
+                          fallbackIcon: Icons.public,
+                          canManage: widget.isAdmin,
+                          onPicked: (file) async {
+                            await FirestoreService().setCountryIcon(countryId: c['id'] as String, file: file);
+                            await _reload();
+                          },
+                        ),
                         trailing: widget.isAdmin
                             ? Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -652,9 +668,28 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                       ),
                       ...provinces.map((p) => _FlatListCard(
                             title: p['name'],
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ProvinceDetailScreen(provinceId: p['id']),
-                            )),
+                            // 2026-12-24 fix - project owner's own report:
+                            // "when on province going to country the app
+                            // dies... I think it is the urls, the pages do
+                            // not have them" - exactly right. This raw
+                            // Navigator.push (same bug class as Church/
+                            // Parish/Diocese/Province's own breadcrumbs,
+                            // fixed earlier today) left go_router not
+                            // knowing this Province page existed. When the
+                            // province's own "SOUTH AFRICA" badge then
+                            // called context.go('/browse'), go_router
+                            // rebuilt its OWN page list for '/browse' while
+                            // this raw-pushed page sat on the Navigator
+                            // outside that list entirely - an orphaned,
+                            // half-disposed page whose RenderBox then had
+                            // no size, crashing on the very next tap
+                            // ("Cannot hit test a render box with no
+                            // size"). Fixed by reusing ProvinceDetailScreen's
+                            // own real route (already used safely by every
+                            // other breadcrumb/row that opens a province)
+                            // instead of pushing a second, untracked copy
+                            // of the same screen outside go_router.
+                            onTap: () => context.push('/province/${p['id']}'),
                           )),
 
                       const SizedBox(height: 28),

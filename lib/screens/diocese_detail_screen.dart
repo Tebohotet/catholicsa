@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/round_entity_icon.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
@@ -179,6 +180,26 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                           ? context.go('/province/${diocese['provinceId']}')
                           : context.go('/browse'),
                     ),
+                    // 2026-12-24, project owner's own ask ("Add a Image
+                    // round for the parish to country like the church to
+                    // make it look the same... make it clickable fo users
+                    // to see and admin to change, if different to the
+                    // banner") - same RoundEntityIcon used on Parish/
+                    // Province/Country's own headers and Browse's own
+                    // Country row.
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: RoundEntityIcon(
+                        iconUrl: diocese['iconUrl'] as String?,
+                        bannerUrl: photoUrl,
+                        fallbackIcon: Icons.location_city,
+                        canManage: isAdmin,
+                        onPicked: (file) async {
+                          await FirestoreService().setDioceseIcon(dioceseId: widget.dioceseId, file: file);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
                     // 2026-12-23, same move as Parish/Province's own
                     // header: a generic section title/subtitle (matching
                     // AppPageHeader/Map/Readings/Hymns/Parish/Church/
@@ -257,6 +278,13 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                           // clickable") - it should stay visible (it still
                           // tells a visitor which province this diocese
                           // belongs to), just inert.
+                          // 2026-12-24, second correction - this was
+                          // isAdmin-gated; project owner's own words when
+                          // first asked about this ("keep it there without
+                          // a link if a user is not logged in") say ANY
+                          // signed-in visitor, not just an admin, should be
+                          // able to use it - only a signed-OUT visitor
+                          // gets the inert version.
                           if (diocese['provinceId'] != null)
                             FutureBuilder<Map<String, dynamic>>(
                               future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
@@ -268,7 +296,7 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                                   onTap: () => widget.showOwnBottomNav
                                       ? context.push('/province/${diocese['provinceId']}')
                                       : context.go('/province/${diocese['provinceId']}'),
-                                  enabled: isAdmin,
+                                  enabled: AuthService().currentUser != null,
                                 );
                               },
                             ),

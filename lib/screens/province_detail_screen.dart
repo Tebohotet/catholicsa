@@ -11,6 +11,7 @@ import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/round_entity_icon.dart';
 import '../widgets/province_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
@@ -157,6 +158,26 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                         icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                         onPressed: () => context.go('/browse'),
                       ),
+                    // 2026-12-24, project owner's own ask ("Add a Image
+                    // round for the parish to country like the church to
+                    // make it look the same... make it clickable fo users
+                    // to see and admin to change, if different to the
+                    // banner") - same RoundEntityIcon used on Parish/
+                    // Diocese/Country's own headers and Browse's own
+                    // Country row.
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: RoundEntityIcon(
+                        iconUrl: province['iconUrl'] as String?,
+                        bannerUrl: photoUrl,
+                        fallbackIcon: Icons.account_balance,
+                        canManage: isAdmin,
+                        onPicked: (file) async {
+                          await FirestoreService().setProvinceIcon(provinceId: widget.provinceId, file: file);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
                     // 2026-12-23, same move as Parish's own header: the
                     // bare "PROVINCE" type badge + name used to be the
                     // whole of this title; now a generic section
@@ -219,6 +240,13 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                           // it not clickable") - it should stay visible (it
                           // still tells a visitor which country this
                           // province belongs to), just inert.
+                          // 2026-12-24, second correction - this was
+                          // isAdmin-gated; project owner's own words when
+                          // first asked about this ("keep it there without
+                          // a link if a user is not logged in") say ANY
+                          // signed-in visitor, not just an admin, should be
+                          // able to use it - only a signed-OUT visitor
+                          // gets the inert version.
                           if (province['countryId'] != null)
                             FutureBuilder<List<Map<String, dynamic>>>(
                               future: FirestoreService().getCountries(),
@@ -230,7 +258,7 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                                 return ParentBreadcrumbBadge(
                                   label: countryName,
                                   onTap: () => context.go('/browse'),
-                                  enabled: isAdmin,
+                                  enabled: AuthService().currentUser != null,
                                 );
                               },
                             ),

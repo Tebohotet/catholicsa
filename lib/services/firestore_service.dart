@@ -89,6 +89,23 @@ class FirestoreService {
     await _db.collection('countries').doc(countryId).update({'photoUrl': url});
   }
 
+  // 2026-12-24, project owner's own ask ("Add a Image round for the
+  // parish to country like the church to make it look the same... if
+  // different to the banner") - a separate round icon, distinct from the
+  // banner photo above (`photoUrl`): a country can have one without
+  // needing a banner photo set, and vice versa. Same upload shape as
+  // setCountryPhoto just above, own storage path/field so the two never
+  // collide.
+  Future<void> setCountryIcon({required String countryId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'countries/$countryId/icon.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('countries').doc(countryId).update({'iconUrl': url});
+  }
+
   /// Same cascade caveat as every level below it, at the very top of the
   /// tree now - every province (and everything under every province)
   /// that pointed to this country keeps its countryId pointing at
@@ -122,6 +139,18 @@ class FirestoreService {
     await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
     final url = await ref.getDownloadURL();
     await _db.collection('provinces').doc(provinceId).update({'photoUrl': url});
+  }
+
+  // 2026-12-24 - same separate-round-icon ask as setCountryIcon's own doc
+  // comment above, one level down.
+  Future<void> setProvinceIcon({required String provinceId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'provinces/$provinceId/icon.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('provinces').doc(provinceId).update({'iconUrl': url});
   }
 
   /// Same shape as Parish/Church's own `isActive` - absent means visible
@@ -703,6 +732,18 @@ class FirestoreService {
     await _db.collection('parishes').doc(parishId).update({'photoUrl': url});
   }
 
+  // 2026-12-24 - same separate-round-icon ask as setCountryIcon's own doc
+  // comment, two levels up.
+  Future<void> setParishIcon({required String parishId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'parishes/$parishId/icon.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('parishes').doc(parishId).update({'iconUrl': url});
+  }
+
   /// Deletes the parish document itself only - same honest limitation as
   /// deleteChurch, at a larger scale: every church, course, product, and
   /// comment nested under this parish becomes orphaned data, not
@@ -766,6 +807,18 @@ class FirestoreService {
     await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
     final url = await ref.getDownloadURL();
     await _db.collection('dioceses').doc(dioceseId).update({'photoUrl': url});
+  }
+
+  // 2026-12-24 - same separate-round-icon ask as setCountryIcon's own doc
+  // comment, three levels up.
+  Future<void> setDioceseIcon({required String dioceseId, required XFile file}) async {
+    final bytes = await file.readAsBytes();
+    final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
+    final storagePath = 'dioceses/$dioceseId/icon.$ext';
+    final ref = FirebaseStorage.instance.ref(storagePath);
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+    final url = await ref.getDownloadURL();
+    await _db.collection('dioceses').doc(dioceseId).update({'iconUrl': url});
   }
 
   /// Every diocese below it (in the same province) loses its

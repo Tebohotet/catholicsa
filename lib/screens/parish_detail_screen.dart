@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/round_entity_icon.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
@@ -216,6 +217,26 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => context.go('/browse'),
                           ),
+                        // 2026-12-24, project owner's own ask ("Add a Image
+                        // round for the parish to country like the church
+                        // to make it look the same... make it clickable fo
+                        // users to see and admin to change, if different
+                        // to the banner") - same RoundEntityIcon used on
+                        // Diocese/Province/Country's own headers and
+                        // Browse's own Country row.
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: RoundEntityIcon(
+                            iconUrl: parish.iconUrl,
+                            bannerUrl: parish.photoUrl,
+                            fallbackIcon: Icons.church,
+                            canManage: _canManage,
+                            onPicked: (file) async {
+                              await FirestoreService().setParishIcon(parishId: widget.parishId, file: file);
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                        ),
                         // 2026-12-23: this used to be a bare Spacer(), then
                         // (same day, first pass) just parish.name inline at
                         // title size - project owner's follow-up screenshot
@@ -312,6 +333,14 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                               // stay visible (it still tells a visitor
                               // which diocese this parish belongs to),
                               // just inert.
+                              // 2026-12-24, second correction - this was
+                              // _canManage-gated (admin-only); project
+                              // owner's own words when first asked about
+                              // this ("keep it there without a link if a
+                              // user is not logged in") say ANY signed-in
+                              // visitor, not just an admin, should be able
+                              // to use it - only a signed-OUT visitor gets
+                              // the inert version.
                               FutureBuilder<Map<String, dynamic>>(
                                 future: FirestoreService().getDioceseById(parish.dioceseId),
                                 builder: (context, dioceseSnap) {
@@ -322,7 +351,7 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                     onTap: () => widget.showOwnBottomNav
                                         ? context.push('/diocese/${parish.dioceseId}')
                                         : context.go('/diocese/${parish.dioceseId}'),
-                                    enabled: _canManage,
+                                    enabled: AuthService().currentUser != null,
                                   );
                                 },
                               ),

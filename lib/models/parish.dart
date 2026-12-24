@@ -26,6 +26,12 @@ class Parish {
   // Nullable/defaulted the same way - most parishes won't have one set.
   final String? photoUrl;
   final double photoOverlayOpacity;
+  // 2026-12-24, project owner's own ask ("Add a Image round for the
+  // parish to country like the church to make it look the same... if
+  // different to the banner") - a separate round icon, distinct from
+  // photoUrl above (the banner). Nullable - round_entity_icon.dart falls
+  // back to a crop of photoUrl, then a generic icon, when this is unset.
+  final String? iconUrl;
 
   Parish({
     required this.id,
@@ -45,6 +51,7 @@ class Parish {
     this.isActive = true,
     this.photoUrl,
     this.photoOverlayOpacity = 0.35,
+    this.iconUrl,
   });
 
   factory Parish.fromFirestore(String id, Map<String, dynamic> data) {
@@ -69,6 +76,7 @@ class Parish {
       isActive: data['isActive'] as bool? ?? true,
       photoUrl: data['photoUrl'] as String?,
       photoOverlayOpacity: (data['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35,
+      iconUrl: data['iconUrl'] as String?,
     );
   }
 
@@ -84,6 +92,7 @@ class Parish {
         'isActive': isActive,
         'photoUrl': photoUrl,
         'photoOverlayOpacity': photoOverlayOpacity,
+        'iconUrl': iconUrl,
       };
 }
 
