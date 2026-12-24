@@ -19,6 +19,7 @@ import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/country_form_dialogs.dart';
 import '../widgets/province_form_dialogs.dart';
+import '../services/auth_service.dart';
 
 IconData _buildingIcon(String type) {
   switch (type) {
@@ -234,6 +235,54 @@ class _BrowseHierarchy extends StatelessWidget {
           countryId: country?['id'] as String?,
           countryName: (country?['name'] as String?) ?? 'South Africa',
           includeUntagged: true,
+        );
+      },
+    );
+  }
+}
+
+/// 2026-12-24 fix - project owner's own report: tapping a country row in
+/// _CountryListScreen below used a raw Navigator.push straight to
+/// _ProvinceGate, invisible to go_router (same bug class already fixed for
+/// the Province row in _BrowseHierarchyBody - see that file's own matching
+/// comment, and ParentBreadcrumbBadge's doc comment for why that matters).
+/// A page reached that way has no real location as far as go_router is
+/// concerned, so a later context.go() from underneath it (the "SOUTH
+/// AFRICA" badge, a diocese's back arrow, anything that replaces the whole
+/// stack declaratively) can leave it - and anything open on top of it, an
+/// "Edit" AlertDialog included - orphaned mid-layout, which is what the
+/// "Cannot hit test a render box with no size" crashes and the global
+/// click freeze after them actually were.
+///
+/// This is the public, route-table-safe entry point: it only ever gets
+/// handed a countryId (same shape as ProvinceDetailScreen/
+/// DioceseDetailScreen, reached the same way), looks up that country and
+/// whether the current visitor can manage it itself, then hands off to the
+/// existing (still-private, still reused by the zero/one-country skip in
+/// _BrowseHierarchy above) _ProvinceGate - nothing about that widget's own
+/// behaviour changes, only how it's reached.
+class CountryProvincesScreen extends StatelessWidget {
+  final String countryId;
+  const CountryProvincesScreen({super.key, required this.countryId});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        FirestoreService().getCountryById(countryId),
+        AuthService().isSuperAdminOrDeveloper(),
+      ]),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Scaffold(backgroundColor: AppColors.paper, body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Error: ${snap.error}'))));
+        }
+        if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        final country = snap.data![0] as Map<String, dynamic>;
+        final isAdmin = snap.data![1] as bool;
+        return _ProvinceGate(
+          isAdmin: isAdmin,
+          countryId: countryId,
+          countryName: (country['name'] as String?) ?? '',
         );
       },
     );
@@ -485,13 +534,13 @@ class _CountryListScreenState extends State<_CountryListScreen> {
                                 ],
                               )
                             : null,
-                        onTap: () => Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => _ProvinceGate(
-                            isAdmin: widget.isAdmin,
-                            countryId: c['id'] as String,
-                            countryName: (c['name'] as String?) ?? '',
-                          ),
-                        )),
+                        // 2026-12-24 fix - this raw Navigator.push was the
+                        // actual root cause of "something is breaking the
+                        // app... when on province going to country the app
+                        // dies" (the Province row below had the same bug,
+                        // fixed first) - see CountryProvincesScreen's own
+                        // doc comment above for the full story.
+                        onTap: () => context.push('/country/${c['id']}'),
                       );
                     }),
                   ],

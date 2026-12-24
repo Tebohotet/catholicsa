@@ -276,6 +276,17 @@ GoRouter _buildAppRouter() {
           path: '/diocese/:dioceseId',
           builder: (context, state) => DioceseDetailScreen(dioceseId: state.pathParameters['dioceseId']!),
         ),
+        // 2026-12-24 fix - same reasoning as /province and /diocese just
+        // above, one level up: the Country row in browse_screen.dart's own
+        // _CountryListScreen used to reach this with a raw Navigator.push,
+        // invisible to go_router - see CountryProvincesScreen's own doc
+        // comment in browse_screen.dart for why that was the actual root
+        // cause of the "province -> country, app dies" crash (and the
+        // "Edit" dialogs freezing afterwards).
+        GoRoute(
+          path: '/country/:countryId',
+          builder: (context, state) => CountryProvincesScreen(countryId: state.pathParameters['countryId']!),
+        ),
         // The rest of "Phase 2" - real, URL-backed links for the pages that
         // take no id at all (Account, Messages, My Donations/Orders/Sales/
         // Listings/Bible Bookmarks/Bible Notes, Shop, Know Your Stuff, Events,

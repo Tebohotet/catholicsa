@@ -248,19 +248,27 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               // 2026-12-24 (moved here from up by the back
-                              // arrow/generic "Parishes" title): project
-                              // owner's own follow-up ask - "I need it near
-                              // the name of the church under the title, like
-                              // on church," so it sits right next to this
-                              // parish's own name instead.
+                              // arrow/generic "Parishes" title, then widened
+                              // again the same day): project owner's own
+                              // asks, in order - "I need it near the name of
+                              // the church under the title, like on
+                              // church," then "it should look like that,
+                              // covering both church name and breadcrumb on
+                              // the left" (pointing at ChurchDetailScreen's
+                              // own icon, which spans its whole name/address/
+                              // breadcrumb block, not just a single line).
+                              // This Row now does the same: one icon,
+                              // vertically spanning the name AND the diocese
+                              // breadcrumb below it.
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Padding(
-                                      padding: const EdgeInsets.only(right: 8),
+                                      padding: const EdgeInsets.only(right: 8, top: 1),
                                       child: RoundEntityIcon(
-                                        size: 26,
+                                        size: 36,
                                         iconUrl: parish.iconUrl,
                                         bannerUrl: parish.photoUrl,
                                         fallbackIcon: Icons.church,
@@ -272,92 +280,95 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                       ),
                                     ),
                                     Expanded(
-                                      child: Text(
-                                        parish.name,
-                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            parish.name,
+                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          // 2026-12-24, project owner's own ask - the
+                                          // same "which [parent] does this belong to"
+                                          // link Church detail already shows (linking
+                                          // back to its parish), one level up: this
+                                          // parish's own diocese. A small scoped fetch
+                                          // of its own (not threaded through the outer
+                                          // FutureBuilder above) since the diocese isn't
+                                          // known until parish.dioceseId is - the rest
+                                          // of the page doesn't wait on it.
+                                          //
+                                          // 2026-12-24 fix - this used to be a raw
+                                          // Navigator.push ("so it stays poppable, same
+                                          // as every other real step in this
+                                          // hierarchy"), which left go_router's own
+                                          // bookkeeping out of sync with the real
+                                          // Navigator - confirmed to be the cause of the
+                                          // "tap a church again after a breadcrumb
+                                          // detour and nothing happens" bug (see
+                                          // ChurchDetailScreen._openParish's own, much
+                                          // longer version of this comment for the full
+                                          // story). context.push() fixes that while
+                                          // still adding a page rather than replacing
+                                          // the stack, same as the old push - EXCEPT
+                                          // when this very page is itself embedded
+                                          // inside the Browse tab's own Navigator
+                                          // (widget.showOwnBottomNav false - Browse's
+                                          // single-active-parish shortcut, see this
+                                          // widget's own doc comment). From in there,
+                                          // push() can't resolve a route that only
+                                          // lives on the outer shell - the exact,
+                                          // separately-diagnosed crash class
+                                          // ChurchDetailScreen.open's own doc comment
+                                          // describes in detail ("4th fix attempt for
+                                          // the same crash"). context.go() is that
+                                          // method's own proven-safe escape hatch for
+                                          // this exact situation, so it's used here too
+                                          // whenever this page is the embedded copy.
+                                          // 2026-12-24 fix - project owner's own report:
+                                          // with today's real data (one active parish,
+                                          // one diocese), a signed-out visitor who
+                                          // follows this badge up to the diocese just
+                                          // gets sent straight back to this exact same
+                                          // parish by DioceseDetailScreen's own "skip
+                                          // when there's only one parish" rule - a
+                                          // pointless, confusing click that looks like
+                                          // it does nothing. First attempt hid this
+                                          // badge entirely for non-admins; project
+                                          // owner corrected that same day ("Not hide it
+                                          // but make it not clickable") - it should
+                                          // stay visible (it still tells a visitor
+                                          // which diocese this parish belongs to),
+                                          // just inert.
+                                          // 2026-12-24, second correction - this was
+                                          // _canManage-gated (admin-only); project
+                                          // owner's own words when first asked about
+                                          // this ("keep it there without a link if a
+                                          // user is not logged in") say ANY signed-in
+                                          // visitor, not just an admin, should be able
+                                          // to use it - only a signed-OUT visitor gets
+                                          // the inert version.
+                                          FutureBuilder<Map<String, dynamic>>(
+                                            future: FirestoreService().getDioceseById(parish.dioceseId),
+                                            builder: (context, dioceseSnap) {
+                                              final dioceseName = dioceseSnap.data?['name'] as String?;
+                                              if (dioceseName == null) return const SizedBox.shrink();
+                                              return ParentBreadcrumbBadge(
+                                                label: dioceseName,
+                                                onTap: () => widget.showOwnBottomNav
+                                                    ? context.push('/diocese/${parish.dioceseId}')
+                                                    : context.go('/diocese/${parish.dioceseId}'),
+                                                enabled: AuthService().currentUser != null,
+                                              );
+                                            },
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              // 2026-12-24, project owner's own ask - the
-                              // same "which [parent] does this belong to"
-                              // link Church detail already shows (linking
-                              // back to its parish), one level up: this
-                              // parish's own diocese. A small scoped fetch
-                              // of its own (not threaded through the outer
-                              // FutureBuilder above) since the diocese isn't
-                              // known until parish.dioceseId is - the rest
-                              // of the page doesn't wait on it. Moved below
-                              // the title/description/own-name block
-                              // instead of above it (see
-                              // ParentBreadcrumbBadge's own doc comment).
-                              //
-                              // 2026-12-24 fix - this used to be a raw
-                              // Navigator.push ("so it stays poppable, same
-                              // as every other real step in this
-                              // hierarchy"), which left go_router's own
-                              // bookkeeping out of sync with the real
-                              // Navigator - confirmed to be the cause of the
-                              // "tap a church again after a breadcrumb
-                              // detour and nothing happens" bug (see
-                              // ChurchDetailScreen._openParish's own, much
-                              // longer version of this comment for the full
-                              // story). context.push() fixes that while
-                              // still adding a page rather than replacing
-                              // the stack, same as the old push - EXCEPT
-                              // when this very page is itself embedded
-                              // inside the Browse tab's own Navigator
-                              // (widget.showOwnBottomNav false - Browse's
-                              // single-active-parish shortcut, see this
-                              // widget's own doc comment). From in there,
-                              // push() can't resolve a route that only
-                              // lives on the outer shell - the exact,
-                              // separately-diagnosed crash class
-                              // ChurchDetailScreen.open's own doc comment
-                              // describes in detail ("4th fix attempt for
-                              // the same crash"). context.go() is that
-                              // method's own proven-safe escape hatch for
-                              // this exact situation, so it's used here too
-                              // whenever this page is the embedded copy.
-                              // 2026-12-24 fix - project owner's own report:
-                              // with today's real data (one active parish,
-                              // one diocese), a signed-out visitor who
-                              // follows this badge up to the diocese just
-                              // gets sent straight back to this exact same
-                              // parish by DioceseDetailScreen's own "skip
-                              // when there's only one parish" rule - a
-                              // pointless, confusing click that looks like
-                              // it does nothing. First attempt hid this
-                              // badge entirely for non-admins; project
-                              // owner corrected that same day ("Not hide it
-                              // but make it not clickable") - it should
-                              // stay visible (it still tells a visitor
-                              // which diocese this parish belongs to),
-                              // just inert.
-                              // 2026-12-24, second correction - this was
-                              // _canManage-gated (admin-only); project
-                              // owner's own words when first asked about
-                              // this ("keep it there without a link if a
-                              // user is not logged in") say ANY signed-in
-                              // visitor, not just an admin, should be able
-                              // to use it - only a signed-OUT visitor gets
-                              // the inert version.
-                              FutureBuilder<Map<String, dynamic>>(
-                                future: FirestoreService().getDioceseById(parish.dioceseId),
-                                builder: (context, dioceseSnap) {
-                                  final dioceseName = dioceseSnap.data?['name'] as String?;
-                                  if (dioceseName == null) return const SizedBox.shrink();
-                                  return ParentBreadcrumbBadge(
-                                    label: dioceseName,
-                                    onTap: () => widget.showOwnBottomNav
-                                        ? context.push('/diocese/${parish.dioceseId}')
-                                        : context.go('/diocese/${parish.dioceseId}'),
-                                    enabled: AuthService().currentUser != null,
-                                  );
-                                },
                               ),
                             ],
                           ),

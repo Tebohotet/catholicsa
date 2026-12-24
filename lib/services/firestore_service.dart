@@ -55,6 +55,15 @@ class FirestoreService {
     return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
   }
 
+  // 2026-12-24, added alongside CountryProvincesScreen (browse_screen.dart)
+  // so a single country can be reached by its own go_router route
+  // (/country/:countryId), same reasoning as getProvinceById just below -
+  // a route builder only ever gets handed the id, never the whole list.
+  Future<Map<String, dynamic>> getCountryById(String countryId) async {
+    final doc = await _db.collection('countries').doc(countryId).get();
+    return {'id': doc.id, ...doc.data()!};
+  }
+
   Future<String> addCountry(String name) async {
     final ref = await _db.collection('countries').add({'name': name});
     return ref.id;
