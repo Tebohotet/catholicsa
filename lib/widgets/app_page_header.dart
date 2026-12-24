@@ -54,11 +54,27 @@ class AppPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showBack = showBackButton ?? Navigator.canPop(context);
+    // 2026-12-24, project owner's own report ("Country and province [list
+    // pages] - the centering starts from Dioceses only"): every screen
+    // that builds its OWN header inline (Church/Parish/Diocese/Province's
+    // own hand-rolled Row) wraps that header's content in CenteredContent
+    // (see e.g. province_detail_screen.dart's own header), so its back
+    // arrow/title/icons line up with the centered body list underneath.
+    // This shared header never did - its Row stretched to the Container's
+    // own full width, so on any screen using AppPageHeader (this one and
+    // every screen below a bottom-nav tab: Browse's root Countries list,
+    // a country's own province list, Account, Map, Readings, Hymns...)
+    // the back arrow and icons sat right at the screen edges while the
+    // list below was centered to the same 1200px cap everywhere else -
+    // a visible mismatch. Outer Container (the colour, the full width)
+    // is untouched - only its content now gets the same CenteredContent
+    // treatment as every other header in the app.
     return Container(
       width: double.infinity,
       color: AppColors.stone,
       padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-      child: Column(
+      child: CenteredContent(
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -128,6 +144,7 @@ class AppPageHeader extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }

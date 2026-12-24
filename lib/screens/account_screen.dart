@@ -16,6 +16,8 @@ import 'admin_panel_screen.dart';
 import 'server_driven_page_screen.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_header.dart';
+import '../widgets/app_page_header.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -37,50 +39,34 @@ class AccountScreen extends ConsumerWidget {
           // not just an inner banner change while still showing the
           // real signed-in account underneath.
           final effectiveUser = viewAs == 'loggedOut' ? null : user;
+          // 2026-12-24 - root cause of "the top bar gets stuck on whatever
+          // page I was on before" (confirmed live: navigated Church -> About
+          // and the OLD church header just stayed on screen, Account showed
+          // the exact same thing in the project owner's own screenshot).
+          // This screen used to build its own header inline, right here,
+          // instead of through PageHeaderRegistrar/currentPageHeader like
+          // Map/Browse/Readings/Hymns and the Church/Parish/Diocese/Province
+          // detail screens already do (see page_header.dart) - so HomeShell's
+          // shared header slot had nothing new to show and just kept
+          // whichever of THOSE screens you'd visited last. Registering here
+          // too, the same way those already do, means Account (and About -
+          // see landing_screen.dart, same fix) now correctly replace that
+          // slot the moment they're opened, same as every migrated screen
+          // already does. Also picks up the auto back-button and the
+          // project owner's own "no way to go back" fix for free, since
+          // AppPageHeader already does exactly that check.
+          final header = AppPageHeader(
+            title: 'Account',
+            subtitle: effectiveUser == null ? 'Sign in to save favourites and send messages.' : 'Your profile, messages, and settings.',
+            // This IS the profile menu's own destination - showing another
+            // one here would just open right back onto itself.
+            showProfileMenu: false,
+          );
           return SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: double.infinity,
-                  color: AppColors.stone,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                  // Was just the bare title with no way back at all - the
-                  // project owner's own bug report: "Right now when I am
-                  // at log in or account there is no way to go back."
-                  // Same conditional-back-arrow pattern already used by
-                  // browse_screen.dart's _StoneHeader. Covers both the
-                  // signed-out (login form) and signed-in view below,
-                  // since they share this one header.
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (Navigator.canPop(context))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                        ),
-                      // fontSize 22 + a subtitle line, matching
-                      // AppPageHeader (2026-12-20, project owner's own
-                      // ask: same font/size, and a description, on every
-                      // page - the same pattern Map's own header already
-                      // showed as the example).
-                      const Text('Account', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          effectiveUser == null ? 'Sign in to save favourites and send messages.' : 'Your profile, messages, and settings.',
-                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                PageHeaderRegistrar(tabIndex: null, header: header),
                 Expanded(
                   child: effectiveUser == null
                       ? const _SignedOutView()

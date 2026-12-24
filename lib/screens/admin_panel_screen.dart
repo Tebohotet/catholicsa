@@ -628,6 +628,68 @@ class _ParishVisibilitySectionState extends State<ParishVisibilitySection> {
   }
 }
 
+/// Church-level equivalent of ParishVisibilitySection just above - same
+/// "Visible on public map" switch _ChurchVerificationSection below already
+/// shows (buried inside the full Church Verification card, reachable only
+/// via this whole Admin Panel), pulled out as its own standalone, public
+/// widget so ChurchDetailScreen can reuse it directly - project owner's
+/// own ask, 2026-12-24 ("CRUD-H... on each page"): Church needed the same
+/// one-tap-from-its-own-page reach Parish already got. Deliberately a
+/// second widget rather than reusing _ChurchVerificationSection's own
+/// switch in place - that one is private and tangled up with the GPS/
+/// training/associations checklist beside it, not worth the risk of
+/// touching a working flow just to extract one row from it.
+class ChurchVisibilitySection extends StatefulWidget {
+  final String parishId;
+  final String churchId;
+  const ChurchVisibilitySection({super.key, required this.parishId, required this.churchId});
+
+  @override
+  State<ChurchVisibilitySection> createState() => _ChurchVisibilitySectionState();
+}
+
+class _ChurchVisibilitySectionState extends State<ChurchVisibilitySection> {
+  late Future<Church> _churchFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _churchFuture = FirestoreService().getChurch(widget.parishId, widget.churchId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Church>(
+      future: _churchFuture,
+      builder: (context, snap) {
+        if (!snap.hasData) return const LinearProgressIndicator();
+        final church = snap.data!;
+        return Container(
+          color: AppColors.paperDark,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            activeThumbColor: AppColors.brass,
+            title: const Text('Visible on public map', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              church.isActive
+                  ? 'Anyone can see this church right now.'
+                  : 'Hidden - only admins can see it while you confirm the details in person.',
+              style: const TextStyle(fontSize: 11, color: Colors.black45),
+            ),
+            value: church.isActive,
+            onChanged: (v) async {
+              await FirestoreService().setChurchActive(widget.parishId, widget.churchId, v);
+              setState(() => _churchFuture = FirestoreService().getChurch(widget.parishId, widget.churchId));
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ChurchVerificationSection extends StatefulWidget {
   final String parishId;
   final String churchId;

@@ -67,9 +67,19 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
       // a Scaffold at this level (unlike before) so the skip branch below
       // can return DioceseDetailScreen - which has its own Scaffold -
       // directly, instead of nesting one Scaffold inside another.
+      //
+      // 2026-12-24 fix - same "Dioceses don't appear for admin" report,
+      // same root cause, one level up: this province's own single-diocese
+      // skip fired unconditionally too, for an admin the same as for an
+      // ordinary visitor. See DioceseDetailScreen's own copy of this
+      // comment for the full story (2026-12-23's admin fix only ever
+      // landed at the Country level, never carried down to here or to
+      // Diocese's own parish-skip). Added here now, same fix: an admin
+      // always sees this province's own page, one diocese or not.
       future: Future.wait([
         FirestoreService().getProvinceById(widget.provinceId),
         FirestoreService().getDioceses(widget.provinceId),
+        AuthService().isSuperAdminOrDeveloper(),
       ]),
       builder: (context, snap) {
         if (snap.hasError) {
@@ -78,7 +88,8 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
         if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final province = snap.data![0] as Map<String, dynamic>;
         final dioceses = snap.data![1] as List<Map<String, dynamic>>;
-        if (dioceses.length == 1) {
+        final isAdmin = snap.data![2] as bool;
+        if (dioceses.length == 1 && !isAdmin) {
           return DioceseDetailScreen(dioceseId: dioceses.first['id'], showOwnBottomNav: widget.showOwnBottomNav);
         }
 
@@ -195,6 +206,19 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                           // Moved below the title/description/own-name
                           // block instead of above it (see
                           // ParentBreadcrumbBadge's own doc comment).
+                          // 2026-12-24 fix - same "pointless, confusing
+                          // click for a signed-out visitor" fix as Church's/
+                          // Parish's/Diocese's own copies of this comment:
+                          // with today's real data (one province), '/browse'
+                          // just sends a signed-out visitor straight back
+                          // to this exact province anyway. Uses the same
+                          // isAdmin value this screen's own diocese-skip
+                          // above already fetched. First attempt hid this
+                          // badge entirely for non-admins; project owner
+                          // corrected that same day ("Not hide it but make
+                          // it not clickable") - it should stay visible (it
+                          // still tells a visitor which country this
+                          // province belongs to), just inert.
                           if (province['countryId'] != null)
                             FutureBuilder<List<Map<String, dynamic>>>(
                               future: FirestoreService().getCountries(),
@@ -206,6 +230,7 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                                 return ParentBreadcrumbBadge(
                                   label: countryName,
                                   onTap: () => context.go('/browse'),
+                                  enabled: isAdmin,
                                 );
                               },
                             ),
@@ -327,11 +352,27 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                               title: Text(d['name'] ?? ''),
                               subtitle: Text(d['type'] ?? 'Diocese'),
                               trailing: const Icon(Icons.chevron_right, size: 18),
-                              // Threaded, not hardcoded - same reasoning as
-                              // the single-diocese skip above.
-                              onTap: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => DioceseDetailScreen(dioceseId: d['id'], showOwnBottomNav: widget.showOwnBottomNav),
-                              )),
+                              // 2026-12-24 fix - same bug, same fix, as
+                              // DioceseDetailScreen's own Parish-row tap one
+                              // level down (see that file's own comment for
+                              // the full story): a raw Navigator.push left
+                              // this diocese invisible to go_router, able to
+                              // block its own later re-opening. Diocese has
+                              // no .open() static helper (unlike Parish/
+                              // Church) to just delegate to, so this uses
+                              // the same push()-vs-go() branch as the two
+                              // breadcrumb badges above: push() when this
+                              // page is the real standalone Province page
+                              // (outer shell Navigator, where a route this
+                              // Navigator doesn't already have resolves
+                              // fine), go() when it's the embedded copy
+                              // inside Browse's own Navigator (push() can't
+                              // resolve an outer-shell-only route from
+                              // there - ChurchDetailScreen.open's own
+                              // comment documents this exact crash class).
+                              onTap: () => widget.showOwnBottomNav
+                                  ? context.push('/diocese/${d['id']}')
+                                  : context.go('/diocese/${d['id']}'),
                             )).toList(),
                           ),
                         ),

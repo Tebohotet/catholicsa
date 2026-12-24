@@ -75,10 +75,19 @@ final activeTabIndex = ValueNotifier<int?>(null);
 final fullScreenRailsHiddenForTab = ValueNotifier<int?>(null);
 
 void registerPageHeader(Widget header) {
+  // TEMP diagnostic 2026-12-24 - tracing the "header stuck on the previous
+  // page" bug live, to be removed the moment this confirms (or rules out)
+  // what's calling what. Safe no-op otherwise.
+  // ignore: avoid_print
+  print('[header-debug] registerPageHeader(${header.runtimeType})');
   currentPageHeader.value = header;
 }
 
-void clearPageHeader() => currentPageHeader.value = null;
+void clearPageHeader() {
+  // ignore: avoid_print
+  print('[header-debug] clearPageHeader()');
+  currentPageHeader.value = null;
+}
 
 /// Drop this anywhere in one of the 4 main tabs' own widget tree instead
 /// of calling registerPageHeader directly from build() - see
@@ -96,6 +105,20 @@ void clearPageHeader() => currentPageHeader.value = null;
 /// it outright on pop instead of keeping it alive offstage - so null skips
 /// the listening/gating entirely and just registers [header] once, the
 /// first chance after this widget's own first build.
+///
+/// 2026-12-24 fix: that last sentence turned out not to always be true.
+/// "Navigator disposes it outright on pop" only holds once it's actually
+/// popped - a page can still be sitting mounted-but-buried under another
+/// pushed page (never popped, just no longer on top) and rebuild anyway,
+/// e.g. because its own Firestore listener fired again. Each such rebuild
+/// re-ran this postFrameCallback unconditionally, silently overwriting
+/// whatever header the page genuinely on screen had just set - confirmed
+/// live as the cause of the "header stuck on the previous page" bug
+/// (About's own header would register correctly for a moment, then the
+/// still-alive page underneath would clobber it right back). Guarded with
+/// ModalRoute.isCurrent - Flutter's own built-in answer to "is this route
+/// actually the one on top of its Navigator right now" - so a buried
+/// page's rebuild no longer touches the header at all.
 class PageHeaderRegistrar extends StatelessWidget {
   final int? tabIndex;
   final Widget header;
@@ -104,7 +127,11 @@ class PageHeaderRegistrar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (tabIndex == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => registerPageHeader(header));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+          registerPageHeader(header);
+        }
+      });
       return const SizedBox.shrink();
     }
     return ValueListenableBuilder<int?>(

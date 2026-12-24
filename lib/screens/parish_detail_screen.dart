@@ -261,19 +261,57 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                               // same "which [parent] does this belong to"
                               // link Church detail already shows (linking
                               // back to its parish), one level up: this
-                              // parish's own diocese. Same plain
-                              // Navigator.push (not .open()/context.go()) so
-                              // it stays poppable, same as every other real
-                              // step in this hierarchy - see this file's own
-                              // back-arrow comment above for why that
-                              // matters. A small scoped fetch of its own
-                              // (not threaded through the outer FutureBuilder
-                              // above) since the diocese isn't known until
-                              // parish.dioceseId is - the rest of the page
-                              // doesn't wait on it. Moved below the title/
-                              // description/own-name block instead of above
-                              // it (see ParentBreadcrumbBadge's own doc
-                              // comment).
+                              // parish's own diocese. A small scoped fetch
+                              // of its own (not threaded through the outer
+                              // FutureBuilder above) since the diocese isn't
+                              // known until parish.dioceseId is - the rest
+                              // of the page doesn't wait on it. Moved below
+                              // the title/description/own-name block
+                              // instead of above it (see
+                              // ParentBreadcrumbBadge's own doc comment).
+                              //
+                              // 2026-12-24 fix - this used to be a raw
+                              // Navigator.push ("so it stays poppable, same
+                              // as every other real step in this
+                              // hierarchy"), which left go_router's own
+                              // bookkeeping out of sync with the real
+                              // Navigator - confirmed to be the cause of the
+                              // "tap a church again after a breadcrumb
+                              // detour and nothing happens" bug (see
+                              // ChurchDetailScreen._openParish's own, much
+                              // longer version of this comment for the full
+                              // story). context.push() fixes that while
+                              // still adding a page rather than replacing
+                              // the stack, same as the old push - EXCEPT
+                              // when this very page is itself embedded
+                              // inside the Browse tab's own Navigator
+                              // (widget.showOwnBottomNav false - Browse's
+                              // single-active-parish shortcut, see this
+                              // widget's own doc comment). From in there,
+                              // push() can't resolve a route that only
+                              // lives on the outer shell - the exact,
+                              // separately-diagnosed crash class
+                              // ChurchDetailScreen.open's own doc comment
+                              // describes in detail ("4th fix attempt for
+                              // the same crash"). context.go() is that
+                              // method's own proven-safe escape hatch for
+                              // this exact situation, so it's used here too
+                              // whenever this page is the embedded copy.
+                              // 2026-12-24 fix - project owner's own report:
+                              // with today's real data (one active parish,
+                              // one diocese), a signed-out visitor who
+                              // follows this badge up to the diocese just
+                              // gets sent straight back to this exact same
+                              // parish by DioceseDetailScreen's own "skip
+                              // when there's only one parish" rule - a
+                              // pointless, confusing click that looks like
+                              // it does nothing. First attempt hid this
+                              // badge entirely for non-admins; project
+                              // owner corrected that same day ("Not hide it
+                              // but make it not clickable") - it should
+                              // stay visible (it still tells a visitor
+                              // which diocese this parish belongs to),
+                              // just inert.
                               FutureBuilder<Map<String, dynamic>>(
                                 future: FirestoreService().getDioceseById(parish.dioceseId),
                                 builder: (context, dioceseSnap) {
@@ -281,9 +319,10 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                   if (dioceseName == null) return const SizedBox.shrink();
                                   return ParentBreadcrumbBadge(
                                     label: dioceseName,
-                                    onTap: () => Navigator.push(context, MaterialPageRoute(
-                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
-                                    )),
+                                    onTap: () => widget.showOwnBottomNav
+                                        ? context.push('/diocese/${parish.dioceseId}')
+                                        : context.go('/diocese/${parish.dioceseId}'),
+                                    enabled: _canManage,
                                   );
                                 },
                               ),

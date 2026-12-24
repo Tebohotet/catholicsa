@@ -273,7 +273,16 @@ class _ProvinceGate extends StatelessWidget {
         final gateProvinces = isAdmin
             ? forCountry
             : forCountry.where((p) => (p['isActive'] as bool?) ?? true).toList();
-        if (gateProvinces.length == 1) {
+        // 2026-12-24 fix - project owner's own report: "Dioceses don't
+        // appear for admin." Traced it back to here too: this skip fired
+        // unconditionally, same as DioceseDetailScreen's/
+        // ProvinceDetailScreen's own single-item skips one and two levels
+        // down (see those files' own copies of this comment for the full
+        // story). 2026-12-23's "show the country page for super admin"
+        // fix (right above, _CountryListScreen's own `|| isAdmin`) never
+        // actually got carried down to this province-level gate, even
+        // though `isAdmin` was already sitting right here the whole time.
+        if (gateProvinces.length == 1 && !isAdmin) {
           // 2026-12-23: threaded showOwnBottomNav: false, matching every
           // other "skip straight to the one item underneath" branch in
           // this same hierarchy (Diocese's own single-parish skip, this
