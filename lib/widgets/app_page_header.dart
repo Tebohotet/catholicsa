@@ -58,60 +58,75 @@ class AppPageHeader extends StatelessWidget {
       width: double.infinity,
       color: AppColors.stone,
       padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (showBack)
-            IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
-              onPressed: () => Navigator.pop(context),
-            )
-          else
-            const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Small brand kicker above the page title - the project
-                // owner's own "add the logo to the app" ask, 2026-12-14.
-                // Kept small and above the title rather than beside it so
-                // it never competes with a long page title for width.
-                const AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
-                Text(
-                  title,
-                  style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (subtitle != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      subtitle!,
-                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
+          // Small brand kicker, the project owner's own "add the logo to
+          // the app" ask (2026-12-14) - moved out of the title block and
+          // centered across the FULL header width (2026-12-23, project
+          // owner: "I like this the app name on top, but it is not
+          // centered"), rather than sitting left-aligned above just the
+          // title. Its own row, above the back/title/actions row below,
+          // so it stays centered regardless of whether there's a back
+          // button or how long the title is.
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
             ),
           ),
-          // 2026-12-23: project owner's own report - "This icons are not
-          // visible enough," confirmed on Chat's own help/helpdesk/legal/
-          // reports/settings action icons. Root cause: every screen that
-          // passes `actions` builds a plain IconButton/Icon with no colour
-          // of its own, so it fell back to the ambient (dark) theme colour
-          // against this header's dark stone background - nearly invisible.
-          // Fixed once, here, for every screen's actions at once (same
-          // "fix it here, not per-screen" reasoning as the rest of this
-          // file) - an action icon that sets its own colour explicitly
-          // (e.g. a red alert) still wins, since IconTheme only supplies a
-          // default.
-          if (actions != null)
-            IconTheme.merge(
-              data: const IconThemeData(color: Colors.white),
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
-            ),
-          if (showProfileMenu) const ProfileMenuButton(embedded: true),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (showBack)
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                )
+              else
+                const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          subtitle!,
+                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // 2026-12-23: project owner's own report - "This icons are not
+              // visible enough," confirmed on Chat's own help/helpdesk/legal/
+              // reports/settings action icons. Root cause: every screen that
+              // passes `actions` builds a plain IconButton/Icon with no colour
+              // of its own, so it fell back to the ambient (dark) theme colour
+              // against this header's dark stone background - nearly invisible.
+              // Fixed once, here, for every screen's actions at once (same
+              // "fix it here, not per-screen" reasoning as the rest of this
+              // file) - an action icon that sets its own colour explicitly
+              // (e.g. a red alert) still wins, since IconTheme only supplies a
+              // default.
+              if (actions != null)
+                IconTheme.merge(
+                  data: const IconThemeData(color: Colors.white),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+                ),
+              if (showProfileMenu) const ProfileMenuButton(embedded: true),
+            ],
+          ),
         ],
       ),
     );

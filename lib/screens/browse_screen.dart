@@ -16,6 +16,8 @@ import '../widgets/app_page_header.dart';
 import '../providers/page_header.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
+import '../widgets/country_form_dialogs.dart';
+import '../widgets/province_form_dialogs.dart';
 
 IconData _buildingIcon(String type) {
   switch (type) {
@@ -96,7 +98,20 @@ class _FlatListCard extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
-  const _FlatListCard({required this.title, this.subtitle, this.onTap});
+  // 2026-12-23, project owner's own ask ("Province, country also have a[n]
+  // open to add a banner like a church") - optional, defaults to null so
+  // every existing call site (Province/Diocese/Parish's own rows) is
+  // completely unaffected. Only _CountryListScreen passes one, for a
+  // country's own banner thumbnail - see FirestoreService.setCountryPhoto's
+  // own doc comment for why a country gets a thumbnail here rather than a
+  // full header banner (it has no detail page of its own to put one on).
+  final Widget? leading;
+  // Optional override for the trailing chevron - only _CountryListScreen
+  // uses this, to put an admin-only edit icon next to the chevron instead
+  // of needing a second, visually different tappable area. Defaults to
+  // the existing chevron-or-nothing behaviour for every other call site.
+  final Widget? trailing;
+  const _FlatListCard({required this.title, this.subtitle, this.onTap, this.leading, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +125,7 @@ class _FlatListCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 12)],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,7 +138,10 @@ class _FlatListCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: Colors.black45),
+                if (trailing != null)
+                  trailing!
+                else if (onTap != null)
+                  const Icon(Icons.chevron_right, size: 18, color: Colors.black45),
               ],
             ),
           ),
@@ -146,26 +165,19 @@ class BrowseScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 2026-12-23: the single-active-parish shortcut (and the admin check
+    // that gates it) moved to app.dart's own `redirect` on this route -
+    // see that GoRoute's own doc comment for why a widget-level
+    // post-frame `context.go()` here never actually worked (confirmed
+    // from the project owner's own screenshot: the address bar still
+    // read plain "/browse" after a clean restart). By the time this
+    // widget actually builds, the router has already decided: either
+    // someone's genuinely looking at the full hierarchy (an admin, or a
+    // second parish has gone active), or they've already been sent to
+    // "/browse/parish/:id" instead and this build() never runs for them
+    // at all. So this always shows the real hierarchy now - no FutureBuilder,
+    // no shortcut-detection, none of that is this widget's job any more.
     final isAdmin = ref.watch(isRealSuperAdminProvider).maybeWhen(data: (v) => v, orElse: () => false);
-    if (!isAdmin) {
-      return FutureBuilder<List<Map<String, dynamic>>>(
-        future: FirestoreService().getActiveParishes(),
-        builder: (context, activeSnap) {
-          if (!activeSnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          final active = activeSnap.data!;
-          if (active.length == 1) {
-            // showOwnBottomNav: false - this embeds ParishDetailScreen
-            // directly as the Browse tab's own content (not a navigation),
-            // so HomeShell's bottom nav is already showing underneath it.
-            // 2026-12-14, project owner's own screenshot: two bottom nav
-            // bars stacked here before this flag existed - see
-            // ParishDetailScreen's own doc comment on showOwnBottomNav.
-            return ParishDetailScreen(parishId: active.first['id'] as String, showOwnBottomNav: false);
-          }
-          return _BrowseHierarchy(isAdmin: isAdmin);
-        },
-      );
-    }
     return _BrowseHierarchy(isAdmin: isAdmin);
   }
 }
@@ -184,23 +196,35 @@ class _BrowseHierarchy extends StatelessWidget {
     // time the public Browse screen actually reads it.
     //
     // Same "skip when there's only one item" rule already used one level
-    // down (province/diocese/parish) applies here too: with zero or one
-    // country, there's nothing to choose, so this goes straight to that
-    // country's provinces (today, that's every real install - South
-    // Africa is the only country anyone has added so far). A province
-    // with no countryId set (every province created before this field
-    // existed) counts as belonging to that sole country too, so nothing
-    // already live quietly disappears just because this shipped - see
-    // _ProvinceGate's own includeUntagged. Only once a second country
-    // actually exists does picking one become a real step, and only then
-    // does a province need to be explicitly tagged (in Super Admin ->
-    // Directory -> Provinces) to show up under the right one.
+    // down (province/diocese/parish) applies here too for an ordinary
+    // visitor: with zero or one country, there's nothing to choose, so
+    // Browse goes straight to that country's provinces (today, that's
+    // every real install - South Africa is the only country anyone has
+    // added so far). A province with no countryId set (every province
+    // created before this field existed) counts as belonging to that sole
+    // country too, so nothing already live quietly disappears just
+    // because this shipped - see _ProvinceGate's own includeUntagged.
+    //
+    // 2026-12-23, project owner's own later follow-up, from the same
+    // batch ("Show the country page for super admin") - this skip was
+    // still unconditional even for isAdmin, so the quote right above (an
+    // admin's own "can't I start there") stayed unanswered even after
+    // _CountryListScreen itself existed: this is the actual fix for it.
+    // An admin now always sees the Country list first, one or zero
+    // countries included - that's the one place a Country itself gets
+    // managed/inspected (add a second one, confirm the first is set up
+    // right) before drilling into its provinces, same as how admins
+    // already see the UNFILTERED province/diocese/parish lists one level
+    // down rather than the active-only view a visitor gets. An ordinary
+    // visitor still only ever sees this list once a second country
+    // genuinely exists - with just one, picking a country isn't a real
+    // step for them, so this keeps skipping straight past it.
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: FirestoreService().getCountries(),
       builder: (context, countrySnap) {
         if (!countrySnap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final countries = countrySnap.data!;
-        if (countries.length > 1) {
+        if (countries.length > 1 || isAdmin) {
           return _CountryListScreen(isAdmin: isAdmin, countries: countries);
         }
         final country = countries.isEmpty ? null : countries.first;
@@ -250,7 +274,19 @@ class _ProvinceGate extends StatelessWidget {
             ? forCountry
             : forCountry.where((p) => (p['isActive'] as bool?) ?? true).toList();
         if (gateProvinces.length == 1) {
-          return ProvinceDetailScreen(provinceId: gateProvinces.first['id']);
+          // 2026-12-23: threaded showOwnBottomNav: false, matching every
+          // other "skip straight to the one item underneath" branch in
+          // this same hierarchy (Diocese's own single-parish skip, this
+          // screen's own single-active-parish shortcut). This IS Browse's
+          // own tab root in that case now - no Navigator.push, just built
+          // directly in place of the tab's content - so it needs the
+          // tabIndex-gated PageHeaderRegistrar path (see
+          // ProvinceDetailScreen's own header wiring), the same reasoning
+          // task #119's fix was built around. Previously harmless to
+          // leave this defaulted since Province registered no header at
+          // all; now that it does, this one was the one remaining call
+          // site still relying on the default.
+          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: false);
         }
         return _BrowseHierarchyBody(
           isAdmin: isAdmin,
@@ -268,10 +304,31 @@ class _ProvinceGate extends StatelessWidget {
 /// is free: this is reached via a plain Navigator.push, same as every
 /// other level in this hierarchy, so _StoneHeader's existing
 /// Navigator.canPop check already shows it.
-class _CountryListScreen extends StatelessWidget {
+class _CountryListScreen extends StatefulWidget {
   final bool isAdmin;
   final List<Map<String, dynamic>> countries;
   const _CountryListScreen({required this.isAdmin, required this.countries});
+
+  @override
+  State<_CountryListScreen> createState() => _CountryListScreenState();
+}
+
+class _CountryListScreenState extends State<_CountryListScreen> {
+  // 2026-12-23, project owner's own ask ("Province, country also have a[n]
+  // open to add a banner like a church") - this screen was Stateless
+  // before (see its own class doc comment above, still accurate for why a
+  // plain build()-time header registration is enough): _countries started
+  // as just widget.countries and never changed. Editing a country's name/
+  // photo from right here now needs a way to show the result without
+  // leaving this screen, so this is the one piece of real, local state -
+  // re-fetched after a save, same _reload-after-edit pattern
+  // ProvinceManagementSection's own _loadProvinces already uses.
+  late List<Map<String, dynamic>> _countries = widget.countries;
+
+  Future<void> _reload() async {
+    final fresh = await FirestoreService().getCountries();
+    if (mounted) setState(() => _countries = fresh);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -279,20 +336,33 @@ class _CountryListScreen extends StatelessWidget {
     // bottom nav, content inside... full window width") - registered with
     // HomeShell instead of rendered as this body's own first child, same
     // reasoning as the other 3 main tabs' headers (see page_header.dart's
-    // own doc comment). This widget is Stateless and only ever built fresh
-    // (reached directly from _BrowseHierarchy's FutureBuilder today, with
-    // just one country live; it's reached via a genuine Navigator.push
-    // only once a second country exists - see this class's own doc
-    // comment above), so a plain build()-time registration is enough for
-    // now: no live state here that changes without a fresh build. Known
+    // own doc comment). `header` itself never changes once built (editing
+    // a country only ever updates _countries, see _reload above), so a
+    // plain build()-time registration is still enough here even though
+    // this widget gained its own State for that unrelated reason. Known
     // gap once a second country exists: popping back to this screen after
     // visiting a province doesn't re-run build() on its own, so the
     // header could briefly show the page you came from until something
     // else here rebuilds - worth a RouteAware-based re-registration if
     // that's ever visibly wrong in practice.
+    // 2026-12-24, project owner's own report: this screen's header never
+    // showed a back button and (once a second country exists) a visitor
+    // got stuck at the provinces list with no way back to Country either -
+    // see _BrowseHierarchyBody's own matching comment below for the actual
+    // root cause. showBackButton is computed HERE, eagerly, in this
+    // screen's own real BuildContext, specifically because AppPageHeader's
+    // own default (Navigator.canPop(context) evaluated lazily inside its
+    // own build()) breaks the moment the header is handed off through
+    // PageHeaderRegistrar/currentPageHeader - by the time HomeShell actually
+    // builds it, that context is HomeShell's own slot, not this screen's,
+    // so canPop() silently checks the wrong Navigator. Harmless here in
+    // practice (this screen is Browse's own tab root, so canPop() is
+    // correctly false either way) - fixed mainly for consistency with
+    // _BrowseHierarchyBody, where the same bug actually hid a real button.
     final header = AppPageHeader(
       title: 'Browse',
       subtitle: 'Pick a country to see its provinces, dioceses, and parishes.',
+      showBackButton: Navigator.canPop(context),
       actions: [
         IconButton(
           icon: const Icon(Icons.search),
@@ -314,32 +384,91 @@ class _CountryListScreen extends StatelessWidget {
             PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
-              // maxWidth: double.infinity (2026-12-23, project owner's own
-              // report, with a screenshot: "I need it here to use this
-              // space" - a wide red box drawn around exactly this gutter).
-              // CenteredContent's own shared default (app_theme.dart) still
-              // caps most screens at 1200 - right for continuous reading
-              // text (Readings' Bible passages), but this is a plain list
-              // of short rows, not paragraphs, so there's no readability
-              // reason to leave a second, narrower gutter INSIDE the one
-              // the side rails already create. Explicit override, scoped
-              // to this screen only - nothing else changes.
+              // 2026-12-24, project owner's own report, screenshot showed
+              // this list stretching edge to edge with no margin at this
+              // window size: reverted back to CenteredContent's own shared
+              // 1200 cap. This UNDOES a 2026-12-23 override (maxWidth:
+              // double.infinity, "I need it here to use this space") made
+              // the day before on the opposite ask - if full width is
+              // actually still wanted, say so and this can go back; for
+              // now the most recent, explicit instruction wins.
               child: CenteredContent(
-                maxWidth: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SectionLabel(numeral: 'I', title: 'Countries'),
-                    ...countries.map((c) => _FlatListCard(
-                          title: c['name'] ?? '',
-                          onTap: () => Navigator.push(context, MaterialPageRoute(
-                            builder: (_) => _ProvinceGate(
-                              isAdmin: isAdmin,
-                              countryId: c['id'] as String,
-                              countryName: (c['name'] as String?) ?? '',
-                            ),
-                          )),
+                    SectionLabel(
+                      numeral: 'I',
+                      title: 'Countries',
+                      // 2026-12-24, project owner's own report: there was
+                      // no way to add a country from right here, only from
+                      // Super Admin -> Directory (see the now-stale empty-
+                      // message text below, kept accurate just below) or by
+                      // editing an existing one. Same inline-"+"-next-to-
+                      // the-section-heading pattern as Churches on
+                      // ParishDetailScreen.
+                      trailing: widget.isAdmin
+                          ? IconButton(
+                              tooltip: 'Add a country',
+                              icon: const Icon(Icons.add_circle_outline, size: 20, color: AppColors.brass),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () => showCountryFormDialog(context, onSaved: _reload),
+                            )
+                          : null,
+                    ),
+                    // 2026-12-23: this screen is now reachable with zero
+                    // countries too (see _BrowseHierarchy's own isAdmin
+                    // branch above) - same empty-message convention as
+                    // every other level's own AsyncSection(emptyMessage:
+                    // ...) rather than just a bare, unexplained blank list.
+                    // 2026-12-24: message updated now that an admin has the
+                    // "+" right above instead of needing Super Admin for it.
+                    if (_countries.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          widget.isAdmin ? 'No countries added yet - use the + above to add one.' : 'No countries added yet.',
+                          style: const TextStyle(color: Colors.black45),
+                        ),
+                      ),
+                    ..._countries.map((c) {
+                      // 2026-12-23, project owner's own ask ("Province,
+                      // country also have a[n] open to add a banner like a
+                      // church") - a country has no detail page of its own
+                      // (see FirestoreService.setCountryPhoto's own doc
+                      // comment) so its photo shows as this row's own
+                      // thumbnail instead of a full header banner.
+                      final photoUrl = c['photoUrl'] as String?;
+                      return _FlatListCard(
+                        title: c['name'] ?? '',
+                        leading: photoUrl != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Image.network(photoUrl, width: 40, height: 40, fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const SizedBox(width: 40, height: 40)),
+                              )
+                            : null,
+                        trailing: widget.isAdmin
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.stone),
+                                    onPressed: () => showCountryFormDialog(context, country: c, onSaved: _reload),
+                                  ),
+                                  const Icon(Icons.chevron_right, size: 18, color: Colors.black45),
+                                ],
+                              )
+                            : null,
+                        onTap: () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => _ProvinceGate(
+                            isAdmin: widget.isAdmin,
+                            countryId: c['id'] as String,
+                            countryName: (c['name'] as String?) ?? '',
+                          ),
                         )),
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -413,9 +542,26 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
     // already match, keeps the title beside the icons in one row
     // instead). Re-registers every build since widget.countryName can
     // change if this widget is rebuilt with a different country.
+    // 2026-12-24, project owner's own report + repro: coming from the
+    // Country list, this screen (the actual "Ecclesiastical Provinces"
+    // list) showed NO back arrow at all - not just missing visually, the
+    // whole back chain from here down effectively dead-ended, since every
+    // deeper screen's own back button only ever pops ONE level back to
+    // here. Root cause: AppPageHeader's default showBackButton (null -
+    // "auto", Navigator.canPop(context) checked lazily inside its OWN
+    // build()) relies on whatever BuildContext AppPageHeader itself gets
+    // built with - but this header is hoisted out through
+    // PageHeaderRegistrar/currentPageHeader and actually built later, by
+    // HomeShell, in HomeShell's own slot - a different Navigator ancestor
+    // entirely, not this screen's. canPop() there was reliably false no
+    // matter how deep this screen was actually pushed. Fixed by computing
+    // it eagerly, right here, in this screen's own real context (this
+    // widget IS reached by a genuine Navigator.push from the Country list,
+    // so this is correctly true whenever there's more than one country).
     final header = AppPageHeader(
       title: widget.countryName,
       subtitle: 'Every province, diocese, and parish in one place.',
+      showBackButton: Navigator.canPop(context),
       actions: [
         IconButton(
           key: _searchKey,
@@ -439,11 +585,12 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
             PageHeaderRegistrar(tabIndex: 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
-              // Same maxWidth: double.infinity override as _CountryListScreen
-              // above, same reason - this is the actual "South Africa"/
-              // per-country page the project owner's screenshot pointed at.
+              // 2026-12-24: reverted the maxWidth: double.infinity override
+              // (same as _CountryListScreen above, same reason - this
+              // screen's own most recent screenshot showed it edge to edge
+              // with no margin). Back to CenteredContent's own shared 1200
+              // cap; say so if full width is actually still wanted.
               child: CenteredContent(
-              maxWidth: double.infinity,
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: FirestoreService().getProvinces(),
                 builder: (context, snap) {
@@ -467,7 +614,33 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SectionLabel(numeral: 'I', title: 'Ecclesiastical Provinces'),
+                      SectionLabel(
+                        numeral: 'I',
+                        title: 'Ecclesiastical Provinces',
+                        // 2026-12-24, project owner's own report: there was
+                        // no way to add a province from here either, only
+                        // from Super Admin -> Directory. Same inline-"+"
+                        // pattern as Countries above and Churches on
+                        // ParishDetailScreen - countryId is already this
+                        // widget's own widget.countryId, since this whole
+                        // section is already scoped to one specific
+                        // country, so there's no country-picker needed here
+                        // the way Super Admin's own Add Province flow needs
+                        // one.
+                        trailing: isAdmin
+                            ? IconButton(
+                                tooltip: 'Add a province',
+                                icon: const Icon(Icons.add_circle_outline, size: 20, color: AppColors.brass),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                onPressed: () => showProvinceFormDialog(
+                                  context,
+                                  countryId: widget.countryId,
+                                  onSaved: () => setState(() {}),
+                                ),
+                              )
+                            : null,
+                      ),
                       ...provinces.map((p) => _FlatListCard(
                             title: p['name'],
                             onTap: () => Navigator.push(context, MaterialPageRoute(

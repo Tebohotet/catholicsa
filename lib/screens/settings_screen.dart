@@ -100,7 +100,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Row(
                 children: [
                   IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('Settings', style: TextStyle(fontFamily: appSerif, fontSize: 24, color: Colors.white)),
+                  // 2026-12-23 (project owner's own ask: "edit the docs to
+                  // mention what every page does... every page, URL, and
+                  // nav with title") - same subtitle-under-title pattern
+                  // every other page already has; this one had just the
+                  // bare title until now.
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Settings', style: TextStyle(fontFamily: appSerif, fontSize: 24, color: Colors.white)),
+                        Text(
+                          'Language, notifications, privacy, and accessibility.',
+                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -393,4 +412,4 @@ class _BirthdayPickerState extends State<_BirthdayPicker> {
       ],
     );
   }
-}
+}

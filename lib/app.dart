@@ -5,6 +5,8 @@ import 'screens/home_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/map_screen.dart';
 import 'screens/browse_screen.dart';
+import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
 import 'screens/readings_screen.dart';
 import 'screens/hymns_screen.dart';
 import 'screens/church_detail_screen.dart';
@@ -230,11 +232,21 @@ GoRouter _buildAppRouter() {
           builder: (context, state) => ChurchDetailScreen(
             parishId: state.pathParameters['parishId']!,
             churchId: state.pathParameters['churchId']!,
-            // Optional, cosmetic only (the small "Back to X" caption near the
-            // top of the page) - see ChurchDetailScreen.open, now used by
-            // every in-app entry point to this screen so a refresh always
-            // keeps you on the exact church you were viewing.
+            // backLabel: no longer displayed (2026-12-23, project owner's
+            // own ask removed the "Back to X" caption), kept/read anyway -
+            // harmless, and still used by ChurchDetailScreen.open's own
+            // callers. backTo: 2026-12-23, project owner's own report
+            // ("Back button only takes me to map, please check") - the
+            // back arrow used to fall back to a hardcoded '/map' whenever
+            // there was nothing to pop to (context.go() replaces the stack,
+            // so that's the common case, not a rare edge case), regardless
+            // of whether this church was ever reached from Map at all.
+            // Real entry points (Browse, Account's favourites, an Event,
+            // Map itself) now pass their own path here so the fallback
+            // actually returns you to where you came from - see
+            // ChurchDetailScreen.open's own doc comment.
             backLabel: state.uri.queryParameters['backLabel'] ?? 'Home',
+            backTo: state.uri.queryParameters['backTo'],
           ),
         ),
         // A specific parish's Admin Panel, e.g.
@@ -413,7 +425,72 @@ GoRouter _buildAppRouter() {
             ),
             StatefulShellBranch(
               navigatorKey: homeBranchNavigatorKeys[1],
-              routes: [GoRoute(path: '/browse', builder: (context, state) => const BrowseScreen())],
+              routes: [
+                GoRoute(
+                  path: '/browse',
+                  // 2026-12-23, project owner's own ask ("when I click on
+                  // browse the app takes I to st jude parish, the url
+                  // should be that parish not browse"). First attempt at
+                  // this did the redirect from inside BrowseScreen's own
+                  // build() with a post-frame `context.go()` - that never
+                  // actually changed the address bar (confirmed from the
+                  // project owner's own screenshot: URL still read plain
+                  // "/browse" after a full restart, so it wasn't a stale-
+                  // build issue). The real problem: each route's own
+                  // GoRouterState always reports THAT route's own match
+                  // ('/browse'), not whatever the overall current location
+                  // is - so a widget-level guard checking "am I still at
+                  // /browse" from inside BrowseScreen can never actually
+                  // observe its own redirect having happened, and nothing
+                  // in a plain build-time side effect was actually wrong
+                  // syntactically, it just couldn't detect its own result.
+                  // A `redirect` here is go_router's own built-in, intended
+                  // way to do exactly this ("decide somewhere else before
+                  // building anything"), and sidesteps that whole problem -
+                  // it runs before any widget for this route is built, with
+                  // its own `state` telling it the location actually being
+                  // navigated to, not a widget's possibly-stale context.
+                  redirect: (context, state) async {
+                    // Only the bare "/browse" hit itself - not its own
+                    // 'parish/:parishId' child (this redirect would
+                    // otherwise also run for THAT match, since it's nested
+                    // under this same GoRoute, and redirecting it back to
+                    // itself would be a silent no-op at best and a loop at
+                    // worst).
+                    if (state.matchedLocation != '/browse') return null;
+                    // Admins keep seeing the full Country/Province/Diocese/
+                    // Parish hierarchy, never the shortcut - same check
+                    // BrowseScreen's own isRealSuperAdminProvider makes
+                    // (AuthService.isSuperAdminOrDeveloper reads the exact
+                    // same isSuperAdmin/isDeveloper fields), just callable
+                    // directly here without needing a BuildContext's widget
+                    // tree or Riverpod's ref.
+                    if (await AuthService().isSuperAdminOrDeveloper()) return null;
+                    final active = await FirestoreService().getActiveParishes();
+                    if (active.length != 1) return null;
+                    return '/browse/parish/${active.first['id']}';
+                  },
+                  builder: (context, state) => const BrowseScreen(),
+                  routes: [
+                    // A real, child route of this same Browse branch (not
+                    // the standalone top-level '/:parishSlug' route further
+                    // down, which is for a bare bookmarked/shared parish
+                    // link and doesn't keep any tab highlighted) - this is
+                    // where the redirect above sends a non-admin visitor
+                    // when there's exactly one active parish, so the
+                    // address bar shows that parish's own URL while the
+                    // Browse tab stays highlighted underneath - still this
+                    // branch's own Navigator, just one route deeper.
+                    GoRoute(
+                      path: 'parish/:parishId',
+                      builder: (context, state) => ParishDetailScreen(
+                        parishId: state.pathParameters['parishId']!,
+                        showOwnBottomNav: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             StatefulShellBranch(
               navigatorKey: homeBranchNavigatorKeys[2],

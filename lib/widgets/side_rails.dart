@@ -7,7 +7,19 @@ import '../theme/app_theme.dart';
 /// pair of corner buttons that open the same content in a bottom sheet,
 /// since there's no room for a permanent rail without eating into the
 /// actual page content.
-const double kWideRailBreakpoint = 900;
+///
+/// 2026-12-23, project owner's own report + screenshot ("For small screen
+/// make it look like on the phone") at a ~960px window: at 900, a window
+/// that size still qualified as "wide", so it got BOTH permanent rails -
+/// fine when they're collapsed to a thin icon strip, but Chat defaults to
+/// fully expanded (see CollapsibleSideRail's own _collapsed field), and a
+/// 900px window has nowhere near enough room left over for [rail][content]
+/// [rail] once one of those rails is genuinely open - that's the cramped,
+/// three-column squeeze in the screenshot. Raised so a window that size
+/// correctly falls back to the on-demand phone-style buttons instead,
+/// leaving the permanent side-by-side rails for windows that can actually
+/// afford them.
+const double kWideRailBreakpoint = 1100;
 
 extension RailResponsiveContext on BuildContext {
   bool get isWideForRails => MediaQuery.sizeOf(this).width >= kWideRailBreakpoint;
@@ -36,6 +48,15 @@ class CollapsibleSideRail extends StatefulWidget {
   // false everywhere else - every existing call site is unaffected.
   final bool locked;
   final VoidCallback? onLockedTap;
+  // 2026-12-23, project owner's own ask ("hide the chat on map unless
+  // there is a message") - every rail used to default open regardless of
+  // whether there was anything to actually look at, which is exactly what
+  // made the Chat rail in particular pop open and eat width on every page
+  // even for a signed-in person with nothing new waiting. Still just a
+  // STARTING value, same "nothing persisted" rule as the rest of this
+  // widget - HomeShell recomputes it fresh (from the real unread count)
+  // every time this rail actually mounts, see its own Chat rail wiring.
+  final bool initiallyCollapsed;
   const CollapsibleSideRail({
     super.key,
     required this.title,
@@ -45,6 +66,7 @@ class CollapsibleSideRail extends StatefulWidget {
     this.width = 280,
     this.locked = false,
     this.onLockedTap,
+    this.initiallyCollapsed = false,
   });
 
   @override
@@ -52,7 +74,24 @@ class CollapsibleSideRail extends StatefulWidget {
 }
 
 class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
-  bool _collapsed = false;
+  late bool _collapsed = widget.initiallyCollapsed;
+  // Set the moment the person actually taps the tab themselves - once
+  // that happens, their own choice wins from then on, and a later unread
+  // count change (see didUpdateWidget below) stops auto-opening/closing
+  // this rail out from under them.
+  bool _userToggled = false;
+
+  @override
+  void didUpdateWidget(CollapsibleSideRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A fresh message arriving (or being read elsewhere) flips
+    // initiallyCollapsed on an already-mounted rail - e.g. staying on Map
+    // while a new chat message comes in. Follow it, same as a first mount
+    // would, as long as the person hasn't already made their own choice.
+    if (!_userToggled && widget.initiallyCollapsed != oldWidget.initiallyCollapsed) {
+      setState(() => _collapsed = widget.initiallyCollapsed);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +100,10 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
     final tab = Tooltip(
       message: widget.locked ? 'Sign in to use ${widget.title}' : (collapsed ? 'Show ${widget.title}' : 'Hide ${widget.title}'),
       child: InkWell(
-        onTap: widget.locked ? widget.onLockedTap : () => setState(() => _collapsed = !_collapsed),
+        onTap: widget.locked ? widget.onLockedTap : () => setState(() {
+          _collapsed = !_collapsed;
+          _userToggled = true;
+        }),
         child: Container(
           width: 28,
           // 2026-12-23, project owner's own ask ("I don't like the black
@@ -91,7 +133,24 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
 
     final panel = Container(
       width: widget.width,
-      color: AppColors.paperDark,
+      // 2026-12-23: on wide screens this rail now overlays the page
+      // instead of resizing it (see home_screen.dart's own Stack/Positioned
+      // wiring) - a plain flat fill looked like it was glued on with no
+      // edge, so a soft shadow on the content side gives it the "floating
+      // panel" read an overlay actually needs. Narrow/phone mode wraps this
+      // same widget in its own bottom-sheet-style surface via
+      // RailQuickButtons, so this shadow just adds a little extra polish
+      // there rather than fighting anything.
+      decoration: BoxDecoration(
+        color: AppColors.paperDark,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 10,
+            offset: Offset(widget.onRight ? -2 : 2, 0),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -130,23 +189,22 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
 class RailQuickButtons extends StatelessWidget {
   final Widget helpContent;
   final Widget chatContent;
-  // Same two conditions as the wide-screen rails (see HomeShell) applied
-  // to these small corner buttons instead: [showHelp] false removes the
-  // Help button entirely (nothing registered for this page - project
-  // owner's own ask: "no need to show empty tile"); [chatSignedIn] false
-  // swaps the Chat button's tap for [onChatSignInTap] (prompts sign-in)
-  // instead of opening the conversations sheet a signed-out visitor
-  // couldn't use anyway.
+  // Same condition as the wide-screen rails (see HomeShell) applied to
+  // these small corner buttons instead: [showHelp] false removes the Help
+  // button entirely (nothing registered for this page - project owner's
+  // own ask: "no need to show empty tile"); [showChat] false removes the
+  // Chat button entirely too (2026-12-24, project owner's own ask - this
+  // used to stay visible for a signed-out visitor in a locked, "Sign in to
+  // chat" form via [chatSignedIn]/[onChatSignInTap] instead; dropped the
+  // same way Help already was, rather than shown then immediately refused).
   final bool showHelp;
-  final bool chatSignedIn;
-  final VoidCallback? onChatSignInTap;
+  final bool showChat;
   const RailQuickButtons({
     super.key,
     required this.helpContent,
     required this.chatContent,
     this.showHelp = true,
-    this.chatSignedIn = true,
-    this.onChatSignInTap,
+    this.showChat = true,
   });
 
   void _open(BuildContext context, String title, Widget content) {
@@ -190,11 +248,12 @@ class RailQuickButtons extends StatelessWidget {
             _QuickButton(icon: Icons.help_outline, tooltip: 'Help', onTap: () => _open(context, 'Help', helpContent)),
             const SizedBox(height: 10),
           ],
-          _QuickButton(
-            icon: Icons.chat_bubble_outline,
-            tooltip: chatSignedIn ? 'Chat' : 'Sign in to chat',
-            onTap: chatSignedIn ? () => _open(context, 'Chat', chatContent) : (onChatSignInTap ?? () {}),
-          ),
+          if (showChat)
+            _QuickButton(
+              icon: Icons.chat_bubble_outline,
+              tooltip: 'Chat',
+              onTap: () => _open(context, 'Chat', chatContent),
+            ),
         ],
       ),
     );

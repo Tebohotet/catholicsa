@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../services/firestore_service.dart';
+import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
@@ -9,6 +10,8 @@ import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/province_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
 
@@ -16,7 +19,16 @@ import 'diocese_detail_screen.dart';
 /// summary sections, reusing getProvinceX() which itself reuses
 /// getDioceseX() which reuses getParishX(). Nothing new to design here,
 /// just the next rung of the same ladder.
-class ProvinceDetailScreen extends StatelessWidget {
+///
+/// 2026-12-23, project owner's own batch ("Center all the pages and add
+/// the title"): converted from a StatelessWidget with its own hand-rolled
+/// Center/ConstrainedBox centering into the same StatefulWidget shape
+/// ParishDetailScreen/ChurchDetailScreen already use - CenteredContent (so
+/// this gets the same full-screen toggle every other content page has) and
+/// the same title/subtitle/own-name header pattern ("the title of the
+/// page is Parishes, See all the details about this parish... then the
+/// name... in the bottom", applied one level up: "Provinces" here).
+class ProvinceDetailScreen extends StatefulWidget {
   final String provinceId;
   // Same idea, same name, as ParishDetailScreen.showOwnBottomNav / the
   // matching field just added to DioceseDetailScreen - see those files.
@@ -28,6 +40,17 @@ class ProvinceDetailScreen extends StatelessWidget {
   // DioceseDetailScreen, one level up the same chain.
   final bool showOwnBottomNav;
   const ProvinceDetailScreen({super.key, required this.provinceId, this.showOwnBottomNav = true});
+
+  @override
+  State<ProvinceDetailScreen> createState() => _ProvinceDetailScreenState();
+}
+
+class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
+  // Full screen (2026-12-23, same toggle Parish/Church/Map/Readings/Hymns
+  // already have) - defaults false (normal, centered-at-a-reasonable-width
+  // look), deliberately un-persisted, same "always starts normal" rule as
+  // every other screen with this toggle.
+  bool _fullScreen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +68,8 @@ class ProvinceDetailScreen extends StatelessWidget {
       // can return DioceseDetailScreen - which has its own Scaffold -
       // directly, instead of nesting one Scaffold inside another.
       future: Future.wait([
-        FirestoreService().getProvinceById(provinceId),
-        FirestoreService().getDioceses(provinceId),
+        FirestoreService().getProvinceById(widget.provinceId),
+        FirestoreService().getDioceses(widget.provinceId),
       ]),
       builder: (context, snap) {
         if (snap.hasError) {
@@ -56,180 +79,307 @@ class ProvinceDetailScreen extends StatelessWidget {
         final province = snap.data![0] as Map<String, dynamic>;
         final dioceses = snap.data![1] as List<Map<String, dynamic>>;
         if (dioceses.length == 1) {
-          return DioceseDetailScreen(dioceseId: dioceses.first['id'], showOwnBottomNav: showOwnBottomNav);
+          return DioceseDetailScreen(dioceseId: dioceses.first['id'], showOwnBottomNav: widget.showOwnBottomNav);
         }
+
+        // Extracted the same way Parish/Church already do - HomeShell
+        // renders this full width, above the rails row, through
+        // currentPageHeader/PageHeaderRegistrar below, instead of this
+        // screen drawing its own SafeArea'd copy inline.
+        final photoUrl = province['photoUrl'] as String?;
+        final photoOverlayOpacity = (province['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
+        final header = Container(
+          width: double.infinity,
+          // No padding on this outer Container (2026-12-23, same fix as
+          // Church/Parish's own headers) - padding here would shrink the
+          // banner photo below in on every side instead of letting it
+          // reach the actual edges. Moved onto just the foreground
+          // content (the CenteredContent's own child) instead.
+          decoration: BoxDecoration(
+            gradient: photoUrl == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]) : null,
+          ),
+          child: Stack(
+            children: [
+              // 2026-12-23, project owner's own ask ("Province, country
+              // also have a[n] open to add a banner like a church") - same
+              // photo/darken-overlay treatment as Parish/Church's own
+              // header banner (see showProvinceFormDialog for where it's
+              // set).
+              if (photoUrl != null)
+                Positioned.fill(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(photoUrl, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      Container(color: Colors.black.withValues(alpha: photoOverlayOpacity)),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: CenteredContent(
+                  fullScreen: _fullScreen,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                  children: [
+                    // 2026-12-20: guarded with Navigator.canPop,
+                    // same fix as parish_detail_screen.dart's own
+                    // back arrow - same bug class, just not yet
+                    // reported for this screen specifically.
+                    // Falls back to Browse (the one place this
+                    // screen is always reachable from) when
+                    // there's nothing to pop to.
+                    if (Navigator.canPop(context))
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                      )
+                    else
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                        onPressed: () => context.go('/browse'),
+                      ),
+                    // 2026-12-23, same move as Parish's own header: the
+                    // bare "PROVINCE" type badge + name used to be the
+                    // whole of this title; now a generic section
+                    // title/subtitle (matching AppPageHeader/Map/
+                    // Readings/Hymns/Parish/Church's own pattern) with
+                    // this specific province's own name kept as a
+                    // smaller line underneath.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Provinces',
+                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            'See all the details about this province.',
+                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              province['name'] ?? '',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          // 2026-12-24, project owner's own ask - same
+                          // parent-badge pattern as Church/Parish/Diocese,
+                          // one more level up: this province's own country.
+                          // No dedicated country detail screen exists (see
+                          // FirestoreService.setCountryPhoto's own doc
+                          // comment - a country's own "page" is just its row
+                          // on Browse's own root list), so this goes to
+                          // '/browse' itself rather than pushing a specific
+                          // screen. Filtered out of the full country list
+                          // (there's no getCountryById - small, rarely-
+                          // changing list, same tradeoff _ProvinceGate's own
+                          // per-country filter already makes) rather than
+                          // adding a new service method for one lookup.
+                          // Moved below the title/description/own-name
+                          // block instead of above it (see
+                          // ParentBreadcrumbBadge's own doc comment).
+                          if (province['countryId'] != null)
+                            FutureBuilder<List<Map<String, dynamic>>>(
+                              future: FirestoreService().getCountries(),
+                              builder: (context, countriesSnap) {
+                                final countryName = countriesSnap.data
+                                    ?.firstWhere((c) => c['id'] == province['countryId'], orElse: () => const {})['name']
+                                    as String?;
+                                if (countryName == null) return const SizedBox.shrink();
+                                return ParentBreadcrumbBadge(
+                                  label: countryName,
+                                  onTap: () => context.go('/browse'),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: const Icon(Icons.search, color: Colors.white, size: 20),
+                      // 2026-12-20: same reasoning as Diocese's
+                      // matching icon - unscoped for now, no
+                      // province-level scoping in SearchScreen yet.
+                      onPressed: () => context.push('/search'),
+                    ),
+                    FullScreenToggleButton(
+                      isFullScreen: _fullScreen,
+                      onToggle: () => setState(() {
+                        _fullScreen = !_fullScreen;
+                        // Same reasoning as Parish's own toggle - only tags
+                        // Browse's own tab (1) when this screen is actually
+                        // embedded as its root (the single-province-skip
+                        // case); a genuinely pushed/routed page (the normal
+                        // case) has no business hiding some other tab's
+                        // rails.
+                        if (!widget.showOwnBottomNav) {
+                          fullScreenRailsHiddenForTab.value = _fullScreen ? 1 : null;
+                        }
+                      }),
+                    ),
+                    const QuickNavIcons(),
+                    const ProfileMenuButton(embedded: true),
+                  ],
+                ),
+              ],
+            ),
+          ),
+              ),
+            ],
+          ),
+        );
 
         return Scaffold(
           backgroundColor: AppColors.paper,
           body: SingleChildScrollView(
-          child: Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SafeArea(
-                  bottom: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 960),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                // 2026-12-20: guarded with Navigator.canPop,
-                                // same fix as parish_detail_screen.dart's own
-                                // back arrow - same bug class, just not yet
-                                // reported for this screen specifically.
-                                // Falls back to Browse (the one place this
-                                // screen is always reachable from) when
-                                // there's nothing to pop to.
-                                if (Navigator.canPop(context))
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                    onPressed: () => Navigator.pop(context),
-                                  )
-                                else
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                    onPressed: () => context.go('/browse'),
+                // tabIndex null (showOwnBottomNav true, the normal case -
+                // reached via the standalone '/province/:provinceId' route,
+                // itself nested in the same shared outer ShellRoute Church/
+                // Parish already use, so the full-width header slot is
+                // there to register into either way) or 1 (Browse) only
+                // when BrowseScreen's own single-province skip embeds this
+                // screen directly as Browse's own tab root - same
+                // reasoning as ParishDetailScreen's own PageHeaderRegistrar
+                // call.
+                PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+                CenteredContent(
+                  fullScreen: _fullScreen,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // No Province-level admin role exists in this app
+                        // (only Super Admin/Developer manage this level,
+                        // same as creating it in Super Admin -> Directory)
+                        // - project owner's own ask: "if the province has
+                        // a prayer, it shows in all the churches under
+                        // that province." See shared_content_service.dart.
+                        FutureBuilder<bool>(
+                          future: AuthService().isSuperAdminOrDeveloper(),
+                          builder: (context, canManageSnap) {
+                            if (canManageSnap.data != true) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 20),
+                              child: Wrap(
+                                spacing: 10, runSpacing: 10,
+                                children: [
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                    onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => AdminSectionHost(
+                                        title: 'Shared Content — ${province['name']}',
+                                        child: SharedContentAdminSection(level: 'province', levelId: widget.provinceId),
+                                      ),
+                                    )),
+                                    icon: const Icon(Icons.share_outlined, size: 16),
+                                    label: const Text('Manage shared content for this whole province'),
                                   ),
-                                const Spacer(),
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  icon: const Icon(Icons.search, color: Colors.white, size: 20),
-                                  // 2026-12-20: same reasoning as Diocese's
-                                  // matching icon - unscoped for now, no
-                                  // province-level scoping in SearchScreen yet.
-                                  onPressed: () => context.push('/search'),
-                                ),
-                                const QuickNavIcons(),
-                                const ProfileMenuButton(embedded: true),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 6),
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                              child: const Text('PROVINCE', style: TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                            ),
-                            Text(province['name'] ?? '', style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // No Province-level admin role exists in this app
-                          // (only Super Admin/Developer manage this level,
-                          // same as creating it in Super Admin -> Directory)
-                          // - project owner's own ask: "if the province has
-                          // a prayer, it shows in all the churches under
-                          // that province." See shared_content_service.dart.
-                          FutureBuilder<bool>(
-                            future: AuthService().isSuperAdminOrDeveloper(),
-                            builder: (context, canManageSnap) {
-                              if (canManageSnap.data != true) return const SizedBox.shrink();
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 20),
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
-                                  onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (_) => AdminSectionHost(
-                                      title: 'Shared Content — ${province['name']}',
-                                      child: SharedContentAdminSection(level: 'province', levelId: provinceId),
-                                    ),
-                                  )),
-                                  icon: const Icon(Icons.share_outlined, size: 16),
-                                  label: const Text('Manage shared content for this whole province'),
-                                ),
-                              );
-                            },
-                          ),
-                          const SectionLabel(numeral: 'I', title: 'Archdiocese & Dioceses'),
-                          AsyncSection<List<Map<String, dynamic>>>(
-                            future: FirestoreService().getDioceses(provinceId),
-                            isEmpty: (l) => l.isEmpty,
-                            emptyMessage: 'No dioceses added to this province yet.',
-                            builder: (context, dioceses) => Column(
-                              children: dioceses.map((d) => ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.account_balance, color: AppColors.brass, size: 20),
-                                title: Text(d['name'] ?? ''),
-                                subtitle: Text(d['type'] ?? 'Diocese'),
-                                trailing: const Icon(Icons.chevron_right, size: 18),
-                                // Threaded, not hardcoded - same reasoning as
-                                // the single-diocese skip above.
-                                onTap: () => Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => DioceseDetailScreen(dioceseId: d['id'], showOwnBottomNav: showOwnBottomNav),
-                                )),
-                              )).toList(),
-                            ),
-                          ),
-
-                          // 2026-12-20, project owner's own ask (item 10) -
-                          // same hide-empty-sections treatment as
-                          // ParishDetailScreen's own copy of this comment;
-                          // see widgets/variable_sections.dart.
-                          Builder(builder: (context) {
-                            final noticesFuture = FirestoreService().getProvinceNotices(provinceId);
-                            final prayersFuture = FirestoreService().getProvincePrayers(provinceId);
-                            final coursesFuture = FirestoreService().getProvinceCourses(provinceId);
-                            final galleryFuture = FirestoreService().getProvinceApprovedMedia(provinceId);
-                            final productsFuture = FirestoreService().getProvinceProducts(provinceId);
-                            return VariableSections(
-                              startNumeral: 2,
-                              sections: [
-                                VariableSection(
-                                  title: 'Parochial Notices',
-                                  isEmptyFuture: noticesFuture.then((l) => l.isEmpty),
-                                  content: NoticesSummarySection(future: noticesFuture, tagKey: 'dioceseName'),
-                                ),
-                                VariableSection(
-                                  title: 'Prayers',
-                                  isEmptyFuture: prayersFuture.then((l) => l.isEmpty),
-                                  content: PrayersSummarySection(future: prayersFuture, tagKey: 'dioceseName'),
-                                ),
-                                VariableSection(
-                                  title: 'Courses',
-                                  isEmptyFuture: coursesFuture.then((l) => l.isEmpty),
-                                  content: CoursesSummarySection(future: coursesFuture, tagKey: 'dioceseName'),
-                                ),
-                                VariableSection(
-                                  title: 'Gallery',
-                                  isEmptyFuture: galleryFuture.then((l) => l.isEmpty),
-                                  content: GallerySummarySection(future: galleryFuture),
-                                ),
-                                VariableSection(
-                                  title: 'Marketplace',
-                                  isEmptyFuture: productsFuture.then((l) => l.isEmpty),
-                                  content: ProductsSummarySection(future: productsFuture, tagKey: 'dioceseName'),
-                                ),
-                              ],
+                                  // 2026-12-23, project owner's own ask ("I
+                                  // want to be able add the banner for the
+                                  // parish... Province, country also have
+                                  // a[n] open to add a banner like a
+                                  // church") - same reasoning as Parish's
+                                  // own "Edit this parish" button right
+                                  // next to its own "Manage" one.
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
+                                    onPressed: () => showProvinceFormDialog(context, province: province, onSaved: () => setState(() {})),
+                                    icon: const Icon(Icons.edit_outlined, size: 16),
+                                    label: const Text('Edit this province'),
+                                  ),
+                                ],
+                              ),
                             );
-                          }),
+                          },
+                        ),
+                        const SectionLabel(numeral: 'I', title: 'Archdiocese & Dioceses'),
+                        AsyncSection<List<Map<String, dynamic>>>(
+                          future: FirestoreService().getDioceses(widget.provinceId),
+                          isEmpty: (l) => l.isEmpty,
+                          emptyMessage: 'No dioceses added to this province yet.',
+                          builder: (context, dioceses) => Column(
+                            children: dioceses.map((d) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.account_balance, color: AppColors.brass, size: 20),
+                              title: Text(d['name'] ?? ''),
+                              subtitle: Text(d['type'] ?? 'Diocese'),
+                              trailing: const Icon(Icons.chevron_right, size: 18),
+                              // Threaded, not hardcoded - same reasoning as
+                              // the single-diocese skip above.
+                              onTap: () => Navigator.push(context, MaterialPageRoute(
+                                builder: (_) => DioceseDetailScreen(dioceseId: d['id'], showOwnBottomNav: widget.showOwnBottomNav),
+                              )),
+                            )).toList(),
+                          ),
+                        ),
 
-                          const SizedBox(height: 40),
-                        ],
-                      ),
+                        // 2026-12-20, project owner's own ask (item 10) -
+                        // same hide-empty-sections treatment as
+                        // ParishDetailScreen's own copy of this comment;
+                        // see widgets/variable_sections.dart.
+                        Builder(builder: (context) {
+                          final noticesFuture = FirestoreService().getProvinceNotices(widget.provinceId);
+                          final prayersFuture = FirestoreService().getProvincePrayers(widget.provinceId);
+                          final coursesFuture = FirestoreService().getProvinceCourses(widget.provinceId);
+                          final galleryFuture = FirestoreService().getProvinceApprovedMedia(widget.provinceId);
+                          final productsFuture = FirestoreService().getProvinceProducts(widget.provinceId);
+                          return VariableSections(
+                            startNumeral: 2,
+                            sections: [
+                              VariableSection(
+                                title: 'Parochial Notices',
+                                isEmptyFuture: noticesFuture.then((l) => l.isEmpty),
+                                content: NoticesSummarySection(future: noticesFuture, tagKey: 'dioceseName'),
+                              ),
+                              VariableSection(
+                                title: 'Prayers',
+                                isEmptyFuture: prayersFuture.then((l) => l.isEmpty),
+                                content: PrayersSummarySection(future: prayersFuture, tagKey: 'dioceseName'),
+                              ),
+                              VariableSection(
+                                title: 'Courses',
+                                isEmptyFuture: coursesFuture.then((l) => l.isEmpty),
+                                content: CoursesSummarySection(future: coursesFuture, tagKey: 'dioceseName'),
+                              ),
+                              VariableSection(
+                                title: 'Gallery',
+                                isEmptyFuture: galleryFuture.then((l) => l.isEmpty),
+                                content: GallerySummarySection(future: galleryFuture),
+                              ),
+                              VariableSection(
+                                title: 'Marketplace',
+                                isEmptyFuture: productsFuture.then((l) => l.isEmpty),
+                                content: ProductsSummarySection(future: productsFuture, tagKey: 'dioceseName'),
+                              ),
+                            ],
+                          );
+                        }),
+
+                        const SizedBox(height: 40),
+                      ],
                     ),
                   ),
                 ),

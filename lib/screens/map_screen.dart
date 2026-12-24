@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../providers/page_header.dart';
+import '../widgets/app_logo.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/powered_by_badge.dart';
@@ -566,6 +567,16 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Brand kicker, centered across the full header width - same
+          // widget/placement as AppPageHeader's own (2026-12-23, project
+          // owner: "I like this the app name on top... please put it on
+          // other pages so I can see how it looks").
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+            ),
+          ),
           // 2026-12-20, project owner's own ask (item 7 of the big
           // list): "I need Map to have the same icons as the one
           // we have on other pages... I do not want the app to
@@ -1106,7 +1117,12 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                   Expanded(
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(backgroundColor: _stone),
-                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
+                                      // backTo (2026-12-23, "Back button only
+                                      // takes me to map" report) - this one
+                                      // really is reached from Map, so Map
+                                      // is the correct fallback here; now
+                                      // explicit rather than incidental.
+                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
                                       child: const Text('More Info'),
                                     ),
                                   ),

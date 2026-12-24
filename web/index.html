@@ -40,6 +40,70 @@
 </head>
 <body>
   <!--
+    2026-12-23, project owner's own ask ("Also a app reload, and loading to
+    make the app responsive"): this index.html never had any loading UI of
+    its own - flutter_bootstrap.js's default behaviour on a fresh load *or*
+    a browser reload is a plain blank white page for however long CanvasKit/
+    wasm takes to download and the first Flutter frame takes to paint
+    (commonly a second or more on a slow connection), with nothing on
+    screen to say the app is doing anything. That blank gap is also the
+    most likely explanation for a reload ever looking like it landed on the
+    wrong page: the browser's own address bar updates to the new URL
+    instantly, but the last frame the GPU had painted before the reload can
+    still linger on screen for a moment until this blank gap properly
+    takes over and then Flutter's real first frame replaces it - so a
+    screenshot taken in that exact window can show an old page's content
+    under a new URL, even though nothing is actually broken underneath.
+    Giving that gap real, branded "Loading" content (instead of either the
+    stale old frame or a blank page) closes both gaps at once with no
+    Dart/routing changes needed. `flutter-first-frame` is Flutter's own
+    documented, stable signal (dispatched on `window` the moment the first
+    real frame is painted, every load - including a reload) for exactly
+    this: https://docs.flutter.dev/platform-integration/web/initialization#loading
+  -->
+  <style>
+    #app-loading {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #324054, #232C3A);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #app-loading .spinner {
+      width: 40px; height: 40px; margin-bottom: 18px;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #A9822F;
+      border-radius: 50%;
+      animation: app-loading-spin 0.8s linear infinite;
+    }
+    #app-loading .label {
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+    @keyframes app-loading-spin {
+      to { transform: rotate(360deg); }
+    }
+    /* Fades out instead of popping away the instant Flutter's first frame
+       lands - still quick (200ms), just not jarring. */
+    #app-loading.app-loading-done {
+      opacity: 0;
+      transition: opacity 200ms ease-out;
+      pointer-events: none;
+    }
+  </style>
+  <div id="app-loading">
+    <div class="spinner"></div>
+    <div class="label">CatholicSA</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('app-loading');
+      if (!el) return;
+      el.classList.add('app-loading-done');
+      setTimeout(function () { el.remove(); }, 250);
+    });
+  </script>
+  <!--
     Required by syncfusion_flutter_pdfviewer on the web platform: it renders
     PDF pages through pdf.js in JS, not through Dart/WASM, so pdf.js has to
     be loaded globally here - Syncfusion's own docs confirm this script tag

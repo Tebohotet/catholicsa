@@ -6,6 +6,7 @@ import '../providers/view_as_role_provider.dart';
 import '../app.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/first_run_tips.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_help_menu.dart';
@@ -106,12 +107,17 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
   }
 
   void _showLyrics(String title, String lyrics) {
+    // Project owner's own ask ("make the text in full screen a bit bigger")
+    // - carries this screen's own _fullScreen into the lyrics popup too, so
+    // someone who turned full screen on to read better still gets that
+    // bigger text once they open a hymn's lyrics.
+    final bigger = _fullScreen;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 18)),
-        content: SingleChildScrollView(child: Text(lyrics, style: const TextStyle(fontSize: 14, height: 1.5))),
+        title: Text(title, style: TextStyle(fontFamily: appSerif, fontSize: bigger ? 21 : 18)),
+        content: SingleChildScrollView(child: Text(lyrics, style: TextStyle(fontSize: bigger ? 17 : 14, height: 1.5))),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
       ),
     );
@@ -211,7 +217,21 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
       // this only changes anything on a wide window - nothing
       // moves on a phone, and the header now lines up with the
       // same width the content below already uses.
-      child: CenteredContent(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Brand kicker, centered across the full header width - same
+          // widget/placement as AppPageHeader's own (2026-12-23, project
+          // owner: "I like this the app name on top... please put it on
+          // other pages so I can see how it looks").
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+            ),
+          ),
+          CenteredContent(
           fullScreen: _fullScreen,
           child: Row(
             children: [
@@ -283,7 +303,9 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
             ],
           ),
         ),
-      );
+        ],
+      ),
+    );
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(

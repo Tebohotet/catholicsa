@@ -10,10 +10,13 @@ import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
+import 'diocese_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
@@ -61,6 +64,15 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
   // this exists: so an admin looking at their own parish page doesn't
   // have to leave it and go hunting for the separate Admin Panel.
   bool _canManage = false;
+  // Full screen (2026-12-23, project owner's own ask - the same toggle
+  // Map/Readings/Hymns already have: "content not centered, if it is the
+  // case, put full screen here too"). Defaults to false (the normal,
+  // centered-at-a-reasonable-width look) - the earlier version of this
+  // round's fix hardcoded full width unconditionally here, which turned
+  // out to be the wrong default; this brings Parish in line with every
+  // other screen that has this toggle instead. Deliberately un-persisted,
+  // same "always starts normal" rule as the others.
+  bool _fullScreen = false;
 
   @override
   void initState() {
@@ -120,16 +132,50 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
           // in one, so this would just double up.
           final header = Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
+            // No padding on this outer Container (2026-12-23) - same fix
+            // already applied to church_detail_screen.dart's own header,
+            // same reason: padding here would shrink the banner photo
+            // below in on every side instead of letting it reach the
+            // actual edges. Moved onto just the foreground content
+            // (the CenteredContent's own child) instead.
+            decoration: BoxDecoration(
+              gradient: parish.photoUrl == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]) : null,
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            child: Stack(
+              children: [
+                // 2026-12-23, project owner's own ask ("I want to be able
+                // add the banner for the parish") - same photo/darken-
+                // overlay treatment as ChurchDetailScreen's own header
+                // banner (see showParishFormDialog for where it's set).
+                if (parish.photoUrl != null)
+                  Positioned.fill(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(parish.photoUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        Container(color: Colors.black.withValues(alpha: parish.photoOverlayOpacity)),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  child: CenteredContent(
+                    fullScreen: _fullScreen,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                    // Brand kicker, centered across the full header width -
+                    // same widget/placement as AppPageHeader's own and
+                    // Map/Readings/Hymns' own headers (2026-12-23, project
+                    // owner: "please put it on other pages so I can see how
+                    // it looks" - this was the one header still missing it).
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 6),
+                      child: Center(
+                        child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+                      ),
+                    ),
                     Row(
                       children: [
                         // 2026-12-20: guarded with Navigator.canPop,
@@ -146,6 +192,16 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                         // always reachable from, whenever there's
                         // genuinely nothing to pop to (e.g. this exact
                         // URL was opened fresh/bookmarked).
+                        // 2026-12-24, project owner's own ask: that
+                        // '/browse' fallback only makes sense for a
+                        // signed-in visitor who actually has a Browse tab
+                        // of their own to land on - a signed-out visitor
+                        // who lands here cold has nowhere real for "back"
+                        // to mean, so the button is dropped entirely
+                        // rather than shown pointing somewhere that isn't
+                        // really "back". Still shown (and still pops,
+                        // same as ever) whenever there's genuinely
+                        // something to pop to, signed in or not.
                         if (Navigator.canPop(context))
                           IconButton(
                             padding: EdgeInsets.zero,
@@ -153,14 +209,87 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => Navigator.pop(context),
                           )
-                        else
+                        else if (AuthService().currentUser != null)
                           IconButton(
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => context.go('/browse'),
                           ),
-                        const Spacer(),
+                        // 2026-12-23: this used to be a bare Spacer(), then
+                        // (same day, first pass) just parish.name inline at
+                        // title size - project owner's follow-up screenshot
+                        // asked for the same title/subtitle shape every
+                        // other page's header uses (AppPageHeader, Map,
+                        // Readings, Hymns: a generic section title + a
+                        // one-line description), with the specific parish's
+                        // own name kept as a third, smaller line underneath
+                        // rather than being the only title. "The title of
+                        // the page is Parishes, See all the details about
+                        // this parish... then the name of the parish in
+                        // the bottom" - this is that, reusing the exact
+                        // title (22/appSerif) and subtitle (12/75% white)
+                        // styles AppPageHeader itself uses so this still
+                        // reads as the same pattern, not a one-off.
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Parishes',
+                                style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'See all the details about this parish.',
+                                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  parish.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // 2026-12-24, project owner's own ask - the
+                              // same "which [parent] does this belong to"
+                              // link Church detail already shows (linking
+                              // back to its parish), one level up: this
+                              // parish's own diocese. Same plain
+                              // Navigator.push (not .open()/context.go()) so
+                              // it stays poppable, same as every other real
+                              // step in this hierarchy - see this file's own
+                              // back-arrow comment above for why that
+                              // matters. A small scoped fetch of its own
+                              // (not threaded through the outer FutureBuilder
+                              // above) since the diocese isn't known until
+                              // parish.dioceseId is - the rest of the page
+                              // doesn't wait on it. Moved below the title/
+                              // description/own-name block instead of above
+                              // it (see ParentBreadcrumbBadge's own doc
+                              // comment).
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getDioceseById(parish.dioceseId),
+                                builder: (context, dioceseSnap) {
+                                  final dioceseName = dioceseSnap.data?['name'] as String?;
+                                  if (dioceseName == null) return const SizedBox.shrink();
+                                  return ParentBreadcrumbBadge(
+                                    label: dioceseName,
+                                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
+                                    )),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
                         IconButton(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -184,12 +313,27 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                         // as the original 2026-12-13 fix intended: a Bible
                         // screen pushed from here genuinely needs its own
                         // bottom nav bar too.
+                        FullScreenToggleButton(
+                          isFullScreen: _fullScreen,
+                          onToggle: () => setState(() {
+                            _fullScreen = !_fullScreen;
+                            // Only tags Browse's own tab (1) for HomeShell's
+                            // rails-hiding - see fullScreenRailsHiddenForTab's
+                            // own doc comment. Skipped when this screen is
+                            // genuinely pushed/routed elsewhere
+                            // (showOwnBottomNav: true): there, path-based
+                            // realIndex could be any tab (or none), so tying
+                            // this toggle to tab 1 would risk hiding some
+                            // OTHER tab's rails instead.
+                            if (!widget.showOwnBottomNav) {
+                              fullScreenRailsHiddenForTab.value = _fullScreen ? 1 : null;
+                            }
+                          }),
+                        ),
                         QuickNavIcons(bibleShowsOwnBottomNav: widget.showOwnBottomNav),
                         const ProfileMenuButton(embedded: true),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Text(parish.name, style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
                     // Round 9, project owner's own ask ("The same
                     // as the church, Please keep it uniform"):
                     // the phone/email/Facebook row that used to
@@ -200,9 +344,11 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                     // Wrap further down), with WhatsApp added to
                     // match. Nothing contact-related left in the
                     // banner itself any more, same as Church.
-                  ],
-                ),
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           );
 
@@ -222,10 +368,9 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                 // root content (today's real production case - St Jude
                 // Parish is the one active parish).
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Padding(
+                CenteredContent(
+                  fullScreen: _fullScreen,
+                  child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,7 +642,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );

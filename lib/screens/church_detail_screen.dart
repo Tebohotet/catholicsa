@@ -8,10 +8,12 @@ import '../services/firestore_service.dart';
 import '../models/church.dart';
 import '../models/parish.dart';
 
+import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/share_button.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/variable_sections.dart';
@@ -54,7 +56,14 @@ class ChurchDetailScreen extends StatefulWidget {
   final String churchId;
   final String? parishName;
   final String backLabel;
-  const ChurchDetailScreen({super.key, required this.parishId, required this.churchId, this.parishName, this.backLabel = 'Home'});
+  // 2026-12-23, project owner's own report ("Back button only takes me to
+  // map, please check") - see this screen's own back-arrow onPressed and
+  // open()'s own doc comment below for the full story. The real path to
+  // go back to, if the caller knows one; falls back to this church's own
+  // parish (always a sensible "back" destination, and always known, unlike
+  // "wherever you actually tapped from") when a caller doesn't pass one.
+  final String? backTo;
+  const ChurchDetailScreen({super.key, required this.parishId, required this.churchId, this.parishName, this.backLabel = 'Home', this.backTo});
 
   // Navigates to this church through the real go_router route
   // (/church/:parishId/:churchId, registered in app.dart) instead of a
@@ -67,10 +76,15 @@ class ChurchDetailScreen extends StatefulWidget {
   // cold-start deep link until now. Every place that used to push
   // ChurchDetailScreen directly now calls this instead, so the URL (and
   // therefore a refresh) is correct no matter which screen you came
-  // from. `backLabel` travels as a query parameter, the same pattern
-  // already used by the Hymns PDF viewer route for its own url/title.
-  static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel}) {
-    final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: backLabel != null ? {'backLabel': backLabel} : null);
+  // from. `backLabel`/`backTo` travel as query parameters, the same
+  // pattern already used by the Hymns PDF viewer route for its own
+  // url/title.
+  static void open(BuildContext context, {required String parishId, required String churchId, String? backLabel, String? backTo}) {
+    final params = {
+      if (backLabel != null) 'backLabel': backLabel,
+      if (backTo != null) 'backTo': backTo,
+    };
+    final uri = Uri(path: '/church/$parishId/$churchId', queryParameters: params.isEmpty ? null : params);
     // context.go(), 4th fix attempt for the same crash - this time based
     // on directly testing the live site by hand, not just reading the
     // code. Removing `parentNavigatorKey` (3rd attempt) was real progress
@@ -87,7 +101,11 @@ class ChurchDetailScreen extends StatefulWidget {
     // "back" from a church page opened this way now returns to whichever
     // tab currently shows under it, not necessarily the exact screen you
     // tapped it from (same trade-off noted the first time go() was tried,
-    // 2nd attempt) - a small price for a page that actually opens.
+    // 2nd attempt) - go() REPLACES the stack rather than pushing onto it,
+    // so context.canPop() is false essentially every time this screen
+    // opens, not just in some rare edge case. That's exactly why its own
+    // back arrow used to fall back to a bare, hardcoded '/map' regardless
+    // of where you actually came from - this `backTo` is what fixes it.
     context.go(uri.toString());
   }
 
@@ -104,6 +122,20 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
   // _canManage: fix it from the page you're already looking at,
   // instead of a trip to the separate Admin Panel.
   bool _canManage = false;
+
+  // Full screen (2026-12-23, project owner's own follow-up: "Center this
+  // page please" - the 2026-12-23 fullScreen:true swap above dropped the
+  // 960 cap unconditionally to fix a real gap/left-alignment bug, but that
+  // made the page wide ALL the time with no way back, which isn't what was
+  // wanted either. Same toggle Parish/Map/Readings/Hymns already have:
+  // defaults to false (centered, the normal look), with an explicit button
+  // to go wide. Deliberately un-persisted, same "always starts normal"
+  // rule as the others. No tie into fullScreenRailsHiddenForTab here - this
+  // screen is a plain top-level route (not one of HomeShell's 4 tabs, see
+  // this screen's own open() comment above), so there's no tab index for
+  // that flag to key off; same known gap ParishDetailScreen has when it's
+  // genuinely pushed rather than embedded in Browse.
+  bool _fullScreen = false;
 
   // Placeholder images purely to preview layout - real churches show clean
   // gradient/icon placeholders by default until an admin uploads real photos.
@@ -168,11 +200,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
           final facebook = church.socialLinks['facebook'] ?? parish.socialLinks['facebook'];
           final whatsapp = church.socialLinks['whatsapp'] ?? parish.socialLinks['whatsapp'];
 
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SafeArea(
+          // 2026-12-23 (project owner's own ask: "Center all the pages...
+          // keep the app constant on every page") - pulled out of the
+          // scrolling body and registered through PageHeaderRegistrar
+          // instead, same move as Parish/Province/Diocese's own headers
+          // this same round (see page_header.dart) - this was the last of
+          // the originally-flagged 5 hand-rolled-header screens
+          // (Church/Parish/Diocese/Province/Readings) still putting its
+          // header inside the one shared SingleChildScrollView, so it
+          // scrolled away with everything else instead of staying pinned.
+          // tabIndex: null, unconditionally - unlike Parish/Province/
+          // Diocese, ChurchDetailScreen has no single-item-skip/
+          // showOwnBottomNav case: it's only ever reached through
+          // ChurchDetailScreen.open() (a real context.go(), confirmed by
+          // the back-arrow comment above), never embedded directly as one
+          // of HomeShell's own tab roots.
+          final header = SafeArea(
                   bottom: false,
                   child: Container(
                     width: double.infinity,
@@ -233,23 +276,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                         // it); now it only insets this foreground content,
                         // so the photo/gradient layers above reach every
                         // edge of the banner.
-                        // 2026-12-23, project owner's own report (two more
-                        // this round: icons sitting centered instead of
-                        // left-aligned, and too big a gap to the Help/Chat
-                        // rails): superseded the 2026-12-20 decision above
-                        // to stay centered/capped at 960 - that's exactly
-                        // what was causing both. CenteredContent(fullScreen:
-                        // true) drops the cap entirely (same wrapper Map/
-                        // Readings/Hymns/Parish now use, just hardcoded on
-                        // rather than behind a toggle - project owner's own
-                        // call: just the width/alignment fix here, no
-                        // FullScreenToggleButton on this screen). A plain
-                        // Row's children default to the start of whatever
-                        // width it's actually given, so the back button
-                        // lands at the band's true left edge once nothing
-                        // upstream is narrowing/centering that width first.
+                        // 2026-12-23, project owner's own report (icons
+                        // sitting centered instead of left-aligned, and too
+                        // big a gap to the Help/Chat rails): superseded the
+                        // 2026-12-20 decision to stay centered/capped at
+                        // 960 - that's exactly what was causing both. A
+                        // plain Row's children default to the start of
+                        // whatever width it's actually given, so the back
+                        // button lands at the band's true left edge once
+                        // nothing upstream is narrowing/centering that
+                        // width first. Same day, follow-up ("Center this
+                        // page please"): this was hardcoded fullScreen:
+                        // true at first, same as Parish's own first pass -
+                        // now behind the same _fullScreen toggle instead,
+                        // defaulting back to centered.
                         CenteredContent(
-                          fullScreen: true,
+                          fullScreen: _fullScreen,
                           child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                               child: Column(
@@ -271,19 +313,69 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       // just this one page, so there is nothing left underneath for a
                                       // plain Navigator.pop() to reveal. go_router's own context.pop()
                                       // knows to fall back sensibly instead of popping into nothing;
-                                      // the extra check covers the (now rare) case where even that has
-                                      // nowhere to go, same as a bookmarked/shared link opened directly.
+                                      // the extra check used to cover that fallback with a bare,
+                                      // hardcoded '/map' - 2026-12-23, project owner's own report
+                                      // ("Back button only takes me to map, please check"): that
+                                      // "rare case" is actually the NORMAL case here, since go()
+                                      // replacing the stack means context.canPop() is false almost
+                                      // every time this screen opens, not just for a bookmarked/shared
+                                      // link - so the fallback was firing constantly, always to Map,
+                                      // regardless of whether you'd actually come from Browse, Account,
+                                      // an Event, or Map itself. Now goes to widget.backTo (the real
+                                      // path the caller came from, when it passes one - see open()'s
+                                      // own doc comment) or, failing that, this church's own parish -
+                                      // always a real, known, sensible place to land, never just Map
+                                      // by default.
                                       onPressed: () {
                                         if (context.canPop()) {
                                           context.pop();
                                         } else {
-                                          context.go('/map');
+                                          context.go(widget.backTo ?? '/$parishId');
                                         }
                                       },
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(child: Text('Back to ${widget.backLabel}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
-                                    const Spacer(),
+                                    // 2026-12-23, project owner's own ask
+                                    // ("no need to have the back text, just
+                                    // the top title") - the "Back to X"
+                                    // label is gone. First pass just left
+                                    // this a bare Spacer(), which fixed the
+                                    // header icons (see the history that
+                                    // used to be on this line - removing
+                                    // the competing flex `Flexible` text
+                                    // widget fixed a real dead-space bug,
+                                    // not just the cosmetic ask) but left
+                                    // an empty band above the "Churches"
+                                    // title sitting on its own line below -
+                                    // project owner's own follow-up
+                                    // screenshot, red box around that empty
+                                    // band with an arrow down to the title.
+                                    // Same fix as Parish's own header: the
+                                    // title/subtitle move INTO this row,
+                                    // inline with the back arrow and icons
+                                    // (one row, not two) - the breadcrumb
+                                    // chip and this church's own name stay
+                                    // exactly where they are, in the
+                                    // second row below with the photo.
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Churches',
+                                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            'See all the details about this church.',
+                                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                     IconButton(
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -306,6 +398,10 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     // comment: plain top-level route, no HomeShell
                                     // underneath, so a Bible screen pushed from here
                                     // needs its own bar. 2026-12-13.
+                                    FullScreenToggleButton(
+                                      isFullScreen: _fullScreen,
+                                      onToggle: () => setState(() => _fullScreen = !_fullScreen),
+                                    ),
                                     const QuickNavIcons(bibleShowsOwnBottomNav: true),
                                     const ProfileMenuButton(embedded: true),
                                   ],
@@ -341,22 +437,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          InkWell(
-                                            onTap: () => _openParish(context, parish),
-                                            child: Container(
-                                              margin: const EdgeInsets.only(bottom: 6),
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                              decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(parish.name.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                                                  const SizedBox(width: 3),
-                                                  const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
-                                                ],
+                                          // Project owner's own ask ("the title for this page is
+                                          // church page, and it must be the same so every church,
+                                          // with a little description, so as the Parish page") -
+                                          // same field/empty-means-hide convention Parish's own
+                                          // screen already uses for its description, just a single
+                                          // line here since this sits in the header, not the body.
+                                          if (parish.description.isNotEmpty)
+                                            Padding(
+                                              padding: const EdgeInsets.only(bottom: 4),
+                                              child: Text(
+                                                parish.description,
+                                                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
-                                          ),
                                           Text(church.name, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                                               maxLines: 2, overflow: TextOverflow.ellipsis),
                                           const SizedBox(height: 4),
@@ -374,6 +470,11 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                               ),
                                         ],
                                       ),
+                                      // 2026-12-24, project owner's own ask - moved
+                                      // below the title/description/address instead
+                                      // of above them (see ParentBreadcrumbBadge's
+                                      // own doc comment).
+                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish)),
                                     ],
                                   ),
                                 ),
@@ -386,18 +487,29 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                       ],
                     ),
                   ),
-                ),
+                );
+
+          return Column(
+            children: [
+              PageHeaderRegistrar(tabIndex: null, header: header),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 const SizedBox(height: 20),
 
-                // 2026-12-23: same CenteredContent(fullScreen: true) swap
-                // as the header banner above - this was the second,
-                // separate 960px cap on this screen (everything below the
-                // banner: quick-action buttons, Horarium, Confessions,
-                // Mass Intentions, Clergy, and the rest), so dropping only
-                // the header's cap would have left this part still capped
-                // and still leaving the same oversized gap to the rails.
+                // 2026-12-23: same CenteredContent swap as the header
+                // banner above - this was the second, separate 960px cap on
+                // this screen (everything below the banner: quick-action
+                // buttons, Horarium, Confessions, Mass Intentions, Clergy,
+                // and the rest), so dropping only the header's cap would
+                // have left this part still capped and still leaving the
+                // same oversized gap to the rails. Same _fullScreen toggle
+                // as the header's own copy above, not a separate flag -
+                // this is one page, one "go wide" decision.
                 CenteredContent(
-                  fullScreen: true,
+                  fullScreen: _fullScreen,
                   child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
@@ -467,128 +579,94 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                             ),
                           ],
                           const SizedBox(height: 4),
-                          // Round 10, project owner's own ask: "it went to
-                          // the left a lot on a pc with a big screen" - a
-                          // plain Row with no mainAxisAlignment stretches
-                          // to fill this whole 960px-capped area, but its
-                          // own children (small icon buttons) still start
-                          // from its left edge by default, leaving a big
-                          // empty gap on the right that's barely visible
-                          // on a phone but very obvious on a wide monitor.
-                          // The Wrap of bigger, labelled buttons just above
-                          // doesn't show the same problem as clearly since
-                          // its buttons fill more of that same width.
-                          //
-                          // Round 11 correction #1 (found after the
-                          // project owner reported it was STILL
-                          // left-aligned after the round-10 "fix" went
-                          // live): adding mainAxisAlignment.center alone
-                          // did nothing, because this same Row also had a
-                          // `const Spacer()` further down (to push "Report
-                          // incorrect info" to the far right) - a Spacer
-                          // always grabs ALL of a Row's leftover space for
-                          // itself first, so mainAxisAlignment never had
-                          // any free space left to work with.
-                          //
-                          // Round 11 correction #2 (found after STILL
-                          // checking the live site and seeing no change
-                          // again): tried replacing that with a 3-way Row
-                          // of Expanded-filler / icons / Expanded-filler,
-                          // which should theoretically split the leftover
-                          // space 50/50 either side of the icons - but
-                          // measured live via the real element positions
-                          // (DOM/semantics tree, not just a screenshot)
-                          // that it actually gave the WHOLE 760px of slack
-                          // to the right-hand filler and 0 to the left
-                          // one, despite both being flex: 1. Rather than
-                          // keep guessing why multi-sibling flex
-                          // distribution misbehaved here, switched to the
-                          // same technique AppBar itself uses to center a
-                          // title while keeping an action pinned to one
-                          // side: a Stack, with the icon row centered via
-                          // `Center` (unambiguous - no flex math shared
-                          // with a sibling) and the report link anchored
-                          // via `Positioned(right: 0, ...)` on top of it.
-                          // `SizedBox(width: double.infinity)` makes sure
-                          // the Stack itself actually spans this section's
-                          // full ~920px width, since Center/Positioned
-                          // still need something to center/anchor within.
-                          SizedBox(
-                            width: double.infinity,
-                            child: Stack(
-                              children: [
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                    FavouriteButton(churchId: church.id, parishId: parishId),
-                                    // The '#' here is not decorative - this app has no
-                                    // usePathUrlStrategy() call in main.dart, so it runs
-                                    // on Flutter Web's default HASH url strategy. Found
-                                    // 2026-12-06 after the project owner reported a
-                                    // shared link "not taking a person to a specific
-                                    // link" - without the '#', a recipient's browser
-                                    // requested a bare path the app's own router (which
-                                    // only ever looks at the URL fragment) never sees,
-                                    // so it silently fell back to the landing page
-                                    // instead of this church. See the same fix just
-                                    // below in _showQrDialog's QR/copy-link url.
-                                    ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
-                                    IconButton(
-                                      tooltip: 'Show QR code',
-                                      icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
-                                      onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
-                                    ),
-                                    NoticesBellButton(parishId: parishId, churchId: church.id),
-                                    IconButton(
-                                      tooltip: 'Song Book — look up by number',
-                                      icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
-                                      onPressed: () => showDialog(
-                                        context: context,
-                                        builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
-                                      ),
-                                    ),
-                                    // round 9, project owner's own ask: "if
-                                    // Parochial notices, Prayers, Courses are
-                                    // null, please don't show the icons to
-                                    // that page" - these two used to always
-                                    // show even for a church with nothing
-                                    // behind them. Now small self-contained
-                                    // widgets below that fetch once and hide
-                                    // themselves when empty, same idea as the
-                                    // NoticesBellButton fix just above and the
-                                    // round 7 hide-when-empty sections.
-                                    _PrayersIconButton(parishId: parishId, churchId: church.id),
-                                    _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
-                                    if (_canManage)
-                                      IconButton(
-                                        tooltip: 'Edit this church',
-                                        icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
-                                        onPressed: () => showChurchFormDialog(
-                                          context,
-                                          parishId: parishId,
-                                          existing: church,
-                                          onSaved: (_) => setState(() {}),
-                                        ),
-                                      ),
-                                    ],
+                          // Round 10/11 history (kept short - the full
+                          // blow-by-blow of what didn't work is in the git
+                          // log, not worth repeating in the file itself):
+                          // a plain Row's icon buttons start from its left
+                          // edge by default, leaving empty space on the
+                          // right on a wide monitor - round 10/11 "fixed"
+                          // that by centering this whole row (a Stack, icons
+                          // in a Center, "Report incorrect info" pinned via
+                          // Positioned(right: 0)) inside what was then a
+                          // ~920-960px-wide block that filled most of the
+                          // screen. 2026-12-23, project owner's own
+                          // follow-up screenshot: "why are the icons not on
+                          // the left like other pages?" - because that old
+                          // fix is now stacked on TOP of this screen's own
+                          // new CenteredContent/_fullScreen wrapper (added
+                          // the same day, see above), which already centers
+                          // the whole content block in the window by
+                          // itself. Centering the icons AGAIN inside that
+                          // already-centered block is what pulled them away
+                          // from the left edge the "Get Directions" row
+                          // above sits flush against - two centering
+                          // mechanisms stacked, not one. Back to a plain
+                          // Row, left-aligned like everything else on this
+                          // page, with a single Spacer to push "Report
+                          // incorrect info" to the right - the double-
+                          // centering reason for avoiding a lone Spacer
+                          // (round 11 correction #1) no longer applies, since
+                          // there's no mainAxisAlignment.center fighting it
+                          // any more.
+                          Row(
+                            children: [
+                              FavouriteButton(churchId: church.id, parishId: parishId),
+                              // The '#' here is not decorative - this app has no
+                              // usePathUrlStrategy() call in main.dart, so it runs
+                              // on Flutter Web's default HASH url strategy. Found
+                              // 2026-12-06 after the project owner reported a
+                              // shared link "not taking a person to a specific
+                              // link" - without the '#', a recipient's browser
+                              // requested a bare path the app's own router (which
+                              // only ever looks at the URL fragment) never sees,
+                              // so it silently fell back to the landing page
+                              // instead of this church. See the same fix just
+                              // below in _showQrDialog's QR/copy-link url.
+                              ShareButton(title: church.name, url: 'https://catholicsa.co.za/#/church/$parishId/${church.id}'),
+                              IconButton(
+                                tooltip: 'Show QR code',
+                                icon: const Icon(Icons.qr_code_2, size: 20, color: AppColors.ink),
+                                onPressed: () => _showQrDialog(context, parishId, church.id, church.name),
+                              ),
+                              NoticesBellButton(parishId: parishId, churchId: church.id),
+                              IconButton(
+                                tooltip: 'Song Book — look up by number',
+                                icon: const Icon(Icons.music_note_outlined, size: 20, color: AppColors.ink),
+                                onPressed: () => showDialog(
+                                  context: context,
+                                  builder: (dialogContext) => SongBookDialog(parishId: parishId, churchId: church.id),
+                                ),
+                              ),
+                              // round 9, project owner's own ask: "if
+                              // Parochial notices, Prayers, Courses are
+                              // null, please don't show the icons to
+                              // that page" - these two used to always
+                              // show even for a church with nothing
+                              // behind them. Now small self-contained
+                              // widgets below that fetch once and hide
+                              // themselves when empty, same idea as the
+                              // NoticesBellButton fix just above and the
+                              // round 7 hide-when-empty sections.
+                              _PrayersIconButton(parishId: parishId, churchId: church.id),
+                              _CoursesIconButton(parishId: parishId, churchId: church.id, churchName: church.name),
+                              if (_canManage)
+                                IconButton(
+                                  tooltip: 'Edit this church',
+                                  icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.brass),
+                                  onPressed: () => showChurchFormDialog(
+                                    context,
+                                    parishId: parishId,
+                                    existing: church,
+                                    onSaved: (_) => setState(() {}),
                                   ),
                                 ),
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  child: Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton.icon(
-                                      onPressed: () => _showReportDialog(context, parishId, church.id),
-                                      icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
-                                      label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () => _showReportDialog(context, parishId, church.id),
+                                icon: const Icon(Icons.flag_outlined, size: 15, color: Colors.black45),
+                                label: const Text('Report incorrect info', style: TextStyle(fontSize: 11, color: Colors.black45)),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 24),
 
@@ -752,7 +830,10 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                 ), // closes Padding/CenteredContent
               ],
             ),
-          );
+                  ), // closes SingleChildScrollView (body)
+              ), // closes Expanded
+            ],
+          ); // closes return Column(header + body)
         },
       ),
     );
