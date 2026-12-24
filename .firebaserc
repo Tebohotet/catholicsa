@@ -15,6 +15,13 @@
           "catholicsa-developer"
         ]
       }
+    },
+    "catholicsa-dev": {
+      "hosting": {
+        "app": [
+          "catholicsa-dev"
+        ]
+      }
     }
   },
   "etags": {}

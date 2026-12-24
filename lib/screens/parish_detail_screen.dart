@@ -10,6 +10,7 @@ import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
@@ -235,46 +236,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // 2026-12-24, project owner's own ask - the
-                              // same "which [parent] does this belong to"
-                              // badge Church detail already shows above its
-                              // own title (linking back to its parish), one
-                              // level up: this parish's own diocese. Same
-                              // InkWell/bordered-pill look, same plain
-                              // Navigator.push (not .open()/context.go()) so
-                              // it stays poppable, same as every other real
-                              // step in this hierarchy - see this file's own
-                              // back-arrow comment above for why that
-                              // matters. A small scoped fetch of its own
-                              // (not threaded through the outer FutureBuilder
-                              // above) since the diocese isn't known until
-                              // parish.dioceseId is - the rest of the page
-                              // doesn't wait on it.
-                              FutureBuilder<Map<String, dynamic>>(
-                                future: FirestoreService().getDioceseById(parish.dioceseId),
-                                builder: (context, dioceseSnap) {
-                                  final dioceseName = dioceseSnap.data?['name'] as String?;
-                                  if (dioceseName == null) return const SizedBox.shrink();
-                                  return InkWell(
-                                    onTap: () => Navigator.push(context, MaterialPageRoute(
-                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
-                                    )),
-                                    child: Container(
-                                      margin: const EdgeInsets.only(bottom: 6),
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(dioceseName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                                          const SizedBox(width: 3),
-                                          const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
                               const Text(
                                 'Parishes',
                                 style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
@@ -295,6 +256,36 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
+                              // 2026-12-24, project owner's own ask - the
+                              // same "which [parent] does this belong to"
+                              // link Church detail already shows (linking
+                              // back to its parish), one level up: this
+                              // parish's own diocese. Same plain
+                              // Navigator.push (not .open()/context.go()) so
+                              // it stays poppable, same as every other real
+                              // step in this hierarchy - see this file's own
+                              // back-arrow comment above for why that
+                              // matters. A small scoped fetch of its own
+                              // (not threaded through the outer FutureBuilder
+                              // above) since the diocese isn't known until
+                              // parish.dioceseId is - the rest of the page
+                              // doesn't wait on it. Moved below the title/
+                              // description/own-name block instead of above
+                              // it (see ParentBreadcrumbBadge's own doc
+                              // comment).
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getDioceseById(parish.dioceseId),
+                                builder: (context, dioceseSnap) {
+                                  final dioceseName = dioceseSnap.data?['name'] as String?;
+                                  if (dioceseName == null) return const SizedBox.shrink();
+                                  return ParentBreadcrumbBadge(
+                                    label: dioceseName,
+                                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
+                                    )),
+                                  );
+                                },
                               ),
                             ],
                           ),
