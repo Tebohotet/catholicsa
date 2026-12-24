@@ -15,6 +15,7 @@ import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/diocese_form_dialogs.dart';
 import '../services/auth_service.dart';
+import 'parish_detail_screen.dart';
 
 /// Same concept as ParishDetailScreen, one level up - header, quick actions,
 /// children list (Parishes here, Churches there), and the same four
