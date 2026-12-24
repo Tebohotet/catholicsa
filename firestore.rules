@@ -832,13 +832,16 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // A member's own read marker, mute switch and unread count. Only by that member: the marker is
-      // "now", the count can only go back to 0 (the server adds to it).
+      // A member's own read marker, mute switch, unread count and "deleted chat" time. Only by that member:
+      // the marker and clearedAt are "now", the count can only go back to 0 (the server adds to it).
+      // clearedAt: "Delete chat" on this person's side only. The chat leaves their list and older messages are
+      // hidden for them; nothing is erased, and a new message brings the chat back.
       match /members/{uid} {
         allow read: if request.auth != null && request.auth.uid == uid;
         allow update: if request.auth != null && request.auth.uid == uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastReadAt', 'muted', 'unread']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastReadAt', 'muted', 'unread', 'clearedAt']) &&
           (!('lastReadAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.lastReadAt == request.time) &&
+          (!('clearedAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.clearedAt == request.time) &&
           (!('unread' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.unread == 0) &&
           request.resource.data.muted is bool;
         allow create, delete: if false;

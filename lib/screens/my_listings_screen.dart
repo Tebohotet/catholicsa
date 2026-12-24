@@ -169,7 +169,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   future: _groupsFuture,
                   builder: (context, groupsSnap) {
                     final groups = groupsSnap.data ?? [];
-                    return AsyncSection<List<Map<String, dynamic>>>(
+                    return CenteredContent(
+                      child: AsyncSection<List<Map<String, dynamic>>>(
                       future: _future,
                       isEmpty: (l) => l.isEmpty,
                       emptyMessage: 'You haven\'t listed anything yet.',
@@ -209,6 +210,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             ),
                           );
                         },
+                      ),
                       ),
                     );
                   },

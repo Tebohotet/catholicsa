@@ -95,7 +95,7 @@ class ChatHomeScreen extends StatelessWidget {
               ],
             ),
             // Opened through the app's own /chat/{id} address, like every other page.
-            Expanded(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id'))),
+            Expanded(child: CenteredContent(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id')))),
           ],
         ),
       ),

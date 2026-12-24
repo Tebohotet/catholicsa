@@ -6,13 +6,16 @@ import '../services/firestore_service.dart';
 import '../services/mass_schedule_service.dart';
 import '../models/parish.dart';
 import '../models/church.dart';
+import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
+import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
+import 'diocese_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
@@ -60,6 +63,15 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
   // this exists: so an admin looking at their own parish page doesn't
   // have to leave it and go hunting for the separate Admin Panel.
   bool _canManage = false;
+  // Full screen (2026-12-23, project owner's own ask - the same toggle
+  // Map/Readings/Hymns already have: "content not centered, if it is the
+  // case, put full screen here too"). Defaults to false (the normal,
+  // centered-at-a-reasonable-width look) - the earlier version of this
+  // round's fix hardcoded full width unconditionally here, which turned
+  // out to be the wrong default; this brings Parish in line with every
+  // other screen that has this toggle instead. Deliberately un-persisted,
+  // same "always starts normal" rule as the others.
+  bool _fullScreen = false;
 
   @override
   void initState() {
@@ -108,104 +120,266 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final parish = snap.data!;
 
+          // 2026-12-23: extracted out of the children list below (where it
+          // used to be the first thing in this screen's own body, wrapped
+          // in its own SafeArea) into a local var, same move already made
+          // for Map/Browse/Readings/Hymns - see page_header.dart's own doc
+          // comment. HomeShell renders this full width, above the rails
+          // row, through currentPageHeader/PageHeaderRegistrar instead -
+          // see the children list below. No SafeArea here any more:
+          // HomeShell's own header slot already wraps whatever it renders
+          // in one, so this would just double up.
+          final header = Container(
+            width: double.infinity,
+            // No padding on this outer Container (2026-12-23) - same fix
+            // already applied to church_detail_screen.dart's own header,
+            // same reason: padding here would shrink the banner photo
+            // below in on every side instead of letting it reach the
+            // actual edges. Moved onto just the foreground content
+            // (the CenteredContent's own child) instead.
+            decoration: BoxDecoration(
+              gradient: parish.photoUrl == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]) : null,
+            ),
+            child: Stack(
+              children: [
+                // 2026-12-23, project owner's own ask ("I want to be able
+                // add the banner for the parish") - same photo/darken-
+                // overlay treatment as ChurchDetailScreen's own header
+                // banner (see showParishFormDialog for where it's set).
+                if (parish.photoUrl != null)
+                  Positioned.fill(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(parish.photoUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        Container(color: Colors.black.withValues(alpha: parish.photoOverlayOpacity)),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  child: CenteredContent(
+                    fullScreen: _fullScreen,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                    // Brand kicker, centered across the full header width -
+                    // same widget/placement as AppPageHeader's own and
+                    // Map/Readings/Hymns' own headers (2026-12-23, project
+                    // owner: "please put it on other pages so I can see how
+                    // it looks" - this was the one header still missing it).
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 6),
+                      child: Center(
+                        child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        // 2026-12-20: guarded with Navigator.canPop,
+                        // same check _StoneHeader (browse_screen.dart)
+                        // already used correctly - this was the real
+                        // root cause of the reported "back button takes
+                        // you to an empty page" bug (project owner's
+                        // item 5): Browse's single-active-parish
+                        // shortcut embeds this screen directly with
+                        // nothing underneath to pop back to, so an
+                        // unconditional Navigator.pop() here popped the
+                        // whole app shell instead. Falls back to the
+                        // Browse tab, the one place this screen is
+                        // always reachable from, whenever there's
+                        // genuinely nothing to pop to (e.g. this exact
+                        // URL was opened fresh/bookmarked).
+                        // 2026-12-24, project owner's own ask: that
+                        // '/browse' fallback only makes sense for a
+                        // signed-in visitor who actually has a Browse tab
+                        // of their own to land on - a signed-out visitor
+                        // who lands here cold has nowhere real for "back"
+                        // to mean, so the button is dropped entirely
+                        // rather than shown pointing somewhere that isn't
+                        // really "back". Still shown (and still pops,
+                        // same as ever) whenever there's genuinely
+                        // something to pop to, signed in or not.
+                        if (Navigator.canPop(context))
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                            onPressed: () => Navigator.pop(context),
+                          )
+                        else if (AuthService().currentUser != null)
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                            onPressed: () => context.go('/browse'),
+                          ),
+                        // 2026-12-23: this used to be a bare Spacer(), then
+                        // (same day, first pass) just parish.name inline at
+                        // title size - project owner's follow-up screenshot
+                        // asked for the same title/subtitle shape every
+                        // other page's header uses (AppPageHeader, Map,
+                        // Readings, Hymns: a generic section title + a
+                        // one-line description), with the specific parish's
+                        // own name kept as a third, smaller line underneath
+                        // rather than being the only title. "The title of
+                        // the page is Parishes, See all the details about
+                        // this parish... then the name of the parish in
+                        // the bottom" - this is that, reusing the exact
+                        // title (22/appSerif) and subtitle (12/75% white)
+                        // styles AppPageHeader itself uses so this still
+                        // reads as the same pattern, not a one-off.
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 2026-12-24, project owner's own ask - the
+                              // same "which [parent] does this belong to"
+                              // badge Church detail already shows above its
+                              // own title (linking back to its parish), one
+                              // level up: this parish's own diocese. Same
+                              // InkWell/bordered-pill look, same plain
+                              // Navigator.push (not .open()/context.go()) so
+                              // it stays poppable, same as every other real
+                              // step in this hierarchy - see this file's own
+                              // back-arrow comment above for why that
+                              // matters. A small scoped fetch of its own
+                              // (not threaded through the outer FutureBuilder
+                              // above) since the diocese isn't known until
+                              // parish.dioceseId is - the rest of the page
+                              // doesn't wait on it.
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getDioceseById(parish.dioceseId),
+                                builder: (context, dioceseSnap) {
+                                  final dioceseName = dioceseSnap.data?['name'] as String?;
+                                  if (dioceseName == null) return const SizedBox.shrink();
+                                  return InkWell(
+                                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
+                                    )),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(dioceseName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
+                                          const SizedBox(width: 3),
+                                          const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              const Text(
+                                'Parishes',
+                                style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'See all the details about this parish.',
+                                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  parish.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: const Icon(Icons.search, color: Colors.white, size: 20),
+                          // Real URL (2026-12-20) - app.dart's
+                          // '/search' route now reads these same
+                          // parishId/parishName query parameters.
+                          onPressed: () => context.push(
+                            '/search?parishId=${Uri.encodeComponent(widget.parishId)}&parishName=${Uri.encodeComponent(parish.name)}',
+                          ),
+                        ),
+                        // bibleShowsOwnBottomNav follows the same flag as
+                        // this screen's own bottomNavigationBar above, not
+                        // a hardcoded true - when this screen is embedded
+                        // with showOwnBottomNav: false (HomeShell already
+                        // underneath), a Bible screen pushed from here
+                        // shouldn't add a second bar either, same reasoning
+                        // as 2026-12-14's fix for this screen's own bar.
+                        // When showOwnBottomNav is true (the normal case,
+                        // see its own doc comment), this still works exactly
+                        // as the original 2026-12-13 fix intended: a Bible
+                        // screen pushed from here genuinely needs its own
+                        // bottom nav bar too.
+                        FullScreenToggleButton(
+                          isFullScreen: _fullScreen,
+                          onToggle: () => setState(() {
+                            _fullScreen = !_fullScreen;
+                            // Only tags Browse's own tab (1) for HomeShell's
+                            // rails-hiding - see fullScreenRailsHiddenForTab's
+                            // own doc comment. Skipped when this screen is
+                            // genuinely pushed/routed elsewhere
+                            // (showOwnBottomNav: true): there, path-based
+                            // realIndex could be any tab (or none), so tying
+                            // this toggle to tab 1 would risk hiding some
+                            // OTHER tab's rails instead.
+                            if (!widget.showOwnBottomNav) {
+                              fullScreenRailsHiddenForTab.value = _fullScreen ? 1 : null;
+                            }
+                          }),
+                        ),
+                        QuickNavIcons(bibleShowsOwnBottomNav: widget.showOwnBottomNav),
+                        const ProfileMenuButton(embedded: true),
+                      ],
+                    ),
+                    // Round 9, project owner's own ask ("The same
+                    // as the church, Please keep it uniform"):
+                    // the phone/email/Facebook row that used to
+                    // sit right here, styled as small white pills
+                    // inside this dark banner, has moved down to
+                    // its own section below (matching Church's
+                    // own quick-actions row exactly - see that
+                    // Wrap further down), with WhatsApp added to
+                    // match. Nothing contact-related left in the
+                    // banner itself any more, same as Church.
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SafeArea(
-                  bottom: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 960),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                // 2026-12-20: guarded with Navigator.canPop,
-                                // same check _StoneHeader (browse_screen.dart)
-                                // already used correctly - this was the real
-                                // root cause of the reported "back button takes
-                                // you to an empty page" bug (project owner's
-                                // item 5): Browse's single-active-parish
-                                // shortcut embeds this screen directly with
-                                // nothing underneath to pop back to, so an
-                                // unconditional Navigator.pop() here popped the
-                                // whole app shell instead. Falls back to the
-                                // Browse tab, the one place this screen is
-                                // always reachable from, whenever there's
-                                // genuinely nothing to pop to (e.g. this exact
-                                // URL was opened fresh/bookmarked).
-                                if (Navigator.canPop(context))
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                    onPressed: () => Navigator.pop(context),
-                                  )
-                                else
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                                    onPressed: () => context.go('/browse'),
-                                  ),
-                                const Spacer(),
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  icon: const Icon(Icons.search, color: Colors.white, size: 20),
-                                  // Real URL (2026-12-20) - app.dart's
-                                  // '/search' route now reads these same
-                                  // parishId/parishName query parameters.
-                                  onPressed: () => context.push(
-                                    '/search?parishId=${Uri.encodeComponent(widget.parishId)}&parishName=${Uri.encodeComponent(parish.name)}',
-                                  ),
-                                ),
-                                // bibleShowsOwnBottomNav follows the same flag as
-                                // this screen's own bottomNavigationBar above, not
-                                // a hardcoded true - when this screen is embedded
-                                // with showOwnBottomNav: false (HomeShell already
-                                // underneath), a Bible screen pushed from here
-                                // shouldn't add a second bar either, same reasoning
-                                // as 2026-12-14's fix for this screen's own bar.
-                                // When showOwnBottomNav is true (the normal case,
-                                // see its own doc comment), this still works exactly
-                                // as the original 2026-12-13 fix intended: a Bible
-                                // screen pushed from here genuinely needs its own
-                                // bottom nav bar too.
-                                QuickNavIcons(bibleShowsOwnBottomNav: widget.showOwnBottomNav),
-                                const ProfileMenuButton(embedded: true),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(parish.name, style: const TextStyle(fontFamily: appSerif, fontSize: 26, color: Colors.white)),
-                            // Round 9, project owner's own ask ("The same
-                            // as the church, Please keep it uniform"):
-                            // the phone/email/Facebook row that used to
-                            // sit right here, styled as small white pills
-                            // inside this dark banner, has moved down to
-                            // its own section below (matching Church's
-                            // own quick-actions row exactly - see that
-                            // Wrap further down), with WhatsApp added to
-                            // match. Nothing contact-related left in the
-                            // banner itself any more, same as Church.
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Padding(
+                // tabIndex null (showOwnBottomNav true - the normal case:
+                // reached via ParishDetailScreen.open()'s top-level
+                // '/:parishSlug' route, or any other genuine push) since a
+                // pushed/standalone-routed page isn't an IndexedStack
+                // branch root and doesn't need the active-tab gating -
+                // see PageHeaderRegistrar's own doc comment. tabIndex 1
+                // (Browse) only when showOwnBottomNav is false, meaning
+                // this is BrowseScreen's own single-active-parish shortcut
+                // embedding this screen directly as the Browse tab's own
+                // root content (today's real production case - St Jude
+                // Parish is the one active parish).
+                PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+                CenteredContent(
+                  fullScreen: _fullScreen,
+                  child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,6 +399,21 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                           // pinned location, and a parish can cover
                           // several churches, so there's no one place to
                           // send either of them from this page.
+                          // Round 10, project owner's own ask ("Description
+                          // and url for parish screen") - a free-text
+                          // "about this parish" blurb, shown only when an
+                          // admin has actually written one (same
+                          // empty-means-hide convention as every contact
+                          // field on this page already uses). Sits above
+                          // the contact-buttons row so a visitor reads
+                          // about the parish before jumping to contact it.
+                          if (parish.description.isNotEmpty) ...[
+                            Text(
+                              parish.description,
+                              style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           Wrap(
                             spacing: 10, runSpacing: 10,
                             children: [
@@ -255,6 +444,20 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
                                   icon: const Icon(Icons.facebook, size: 17),
                                   label: const Text('Facebook'),
+                                ),
+                              // Round 10, project owner's own ask ("Description
+                              // and url for parish screen") - reuses the
+                              // existing socialLinks map (same storage as
+                              // Facebook/WhatsApp above) under a new
+                              // 'website' key, rather than a separate
+                              // top-level field, since it's just another
+                              // external link in the same shape.
+                              if (parish.socialLinks['website'] != null)
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  onPressed: () => launchUrl(Uri.parse(parish.socialLinks['website']!), mode: LaunchMode.externalApplication),
+                                  icon: const Icon(Icons.language, size: 17),
+                                  label: const Text('Website'),
                                 ),
                             ],
                           ),
@@ -448,7 +651,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );

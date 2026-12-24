@@ -6,8 +6,12 @@ import '../providers/view_as_role_provider.dart';
 import '../app.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_menu_button.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/first_run_tips.dart';
 import '../services/hymn_player_service.dart';
+import '../providers/page_help_menu.dart';
+import '../providers/page_header.dart';
+import '../widgets/page_help_content.dart';
 
 /// "Preview" here opens the PDF in the built-in PdfViewerScreen, so a
 /// visitor stays inside the app instead of being handed off to the
@@ -32,6 +36,12 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
   final _searchCtrl = TextEditingController();
   String _query = '';
   bool _editMode = false;
+  // Full screen (2026-12-23, project owner's own ask: "readings... or
+  // hymns, or just reading a pdf full screen") - deliberately local,
+  // un-persisted state: always starts false (normal) each time this
+  // screen opens, never remembered. See CenteredContent.fullScreen in
+  // app_theme.dart.
+  bool _fullScreen = false;
 
   // First-run coach-mark targets - see first_run_tips.dart. Same pattern
   // as map_screen.dart's own tour, extended here per the project owner's
@@ -47,6 +57,10 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showHymnsTips();
     });
+    // Covers a cold start landing straight on this tab - HomeShell's own
+    // _syncHelpMenuForTab only fires on a later tab *change*, not on the
+    // very first build (same reasoning as Readings' own registration).
+    registerPageHelpMenu('Hymns', hymnsHelpItems(context));
   }
 
   void _showHymnsTips() {
@@ -93,12 +107,17 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
   }
 
   void _showLyrics(String title, String lyrics) {
+    // Project owner's own ask ("make the text in full screen a bit bigger")
+    // - carries this screen's own _fullScreen into the lyrics popup too, so
+    // someone who turned full screen on to read better still gets that
+    // bigger text once they open a hymn's lyrics.
+    final bigger = _fullScreen;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 18)),
-        content: SingleChildScrollView(child: Text(lyrics, style: const TextStyle(fontSize: 14, height: 1.5))),
+        title: Text(title, style: TextStyle(fontFamily: appSerif, fontSize: bigger ? 21 : 18)),
+        content: SingleChildScrollView(child: Text(lyrics, style: TextStyle(fontSize: bigger ? 17 : 14, height: 1.5))),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
       ),
     );
@@ -174,90 +193,130 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
     // gets the instrumental audio (or lyrics text) - never a direct link
     // to the PDF itself.
     final isAdmin = ref.watch(isRealSuperAdminProvider).maybeWhen(data: (v) => v, orElse: () => false);
+    // 2026-12-23, project owner's own ask ("I want the top nav like the
+    // bottom nav, content inside... full window width") - registered with
+    // HomeShell instead of rendered as this body's own first child, same
+    // reasoning and same per-build re-registration as map_screen.dart's
+    // own header (this one reads isAdmin/_fullScreen/_editMode/_hymnsFuture,
+    // all of which can change via setState on this same screen) - see
+    // page_header.dart's own doc comment.
+    final header = Container(
+      width: double.infinity,
+      color: AppColors.stone,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      // CenteredContent (app_theme.dart) - the same wrapper this
+      // screen's own hymn list below already uses, and the one
+      // Readings' reading text uses too - just never applied to
+      // this header Row. 2026-12-14, project owner's own
+      // screenshot (wide desktop browser window): the plain
+      // Expanded title + far-right icons below stretched across
+      // the FULL window width, leaving a huge, ugly blank gap
+      // between "Hymns" and the icon cluster that the content
+      // below it doesn't have. On a phone this Row was never wide
+      // enough for that gap to be visible in the first place, so
+      // this only changes anything on a wide window - nothing
+      // moves on a phone, and the header now lines up with the
+      // same width the content below already uses.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Brand kicker, centered across the full header width - same
+          // widget/placement as AppPageHeader's own (2026-12-23, project
+          // owner: "I like this the app name on top... please put it on
+          // other pages so I can see how it looks").
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+            ),
+          ),
+          CenteredContent(
+          fullScreen: _fullScreen,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // fontSize 22, matching AppPageHeader (the
+                    // shared header widget) - was 26, inconsistent
+                    // with the 21 screens already using that
+                    // widget. Subtitle line is new too - 2026-12-20,
+                    // project owner's own ask: "Page Name... for Map,
+                    // Find a Church, description... every page must
+                    // have such." - same subtitle style AppPageHeader
+                    // itself uses, for a true pixel match, not just a
+                    // similar-looking white.
+                    const Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text('Lyrics, sheet music, and audio for every hymn.', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+                    ),
+                  ],
+                ),
+              ),
+              if (isAdmin)
+                IconButton(
+                  tooltip: _editMode ? 'Exit edit mode' : 'Edit hymns',
+                  icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
+                  onPressed: () => setState(() => _editMode = !_editMode),
+                ),
+              // Same uniform-header ask as Readings' own "View Hymns"/
+              // "Browse the Bible" icons, mirrored here for symmetry -
+              // a real tab switch (go_router branch route), not a
+              // Navigator.push, for the same reason Readings' own
+              // "View Hymns" button was just fixed to do the same:
+              // ReadingsScreen is a bottom-nav tab root with no back
+              // arrow of its own, so pushing a second copy on top
+              // would be a dead end with no way back. A distinct icon
+              // from "Browse all hymns" below (also menu_book_outlined)
+              // so the two don't look identical in the same header.
+              FullScreenToggleButton(
+                isFullScreen: _fullScreen,
+                // Also drives fullScreenRailsHiddenForTab (page_header.dart,
+                // see its own doc comment) - tags this tab (3 = Hymns) as
+                // wanting HomeShell's Help/Chat rails hidden, or clears it,
+                // alongside this screen's own `_fullScreen`.
+                onToggle: () => setState(() {
+                  _fullScreen = !_fullScreen;
+                  fullScreenRailsHiddenForTab.value = _fullScreen ? 3 : null;
+                }),
+              ),
+              IconButton(
+                key: _viewReadingsKey,
+                tooltip: 'View Readings',
+                icon: const Icon(Icons.today_outlined, color: Colors.white),
+                onPressed: () => context.go('/readings'),
+              ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _hymnsFuture,
+                builder: (context, snap) => IconButton(
+                  key: _browseHymnsKey,
+                  tooltip: 'Browse all hymns',
+                  icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
+                  onPressed: snap.data == null ? null : () => _showBrowsePicker(snap.data!),
+                ),
+              ),
+              const ProfileMenuButton(embedded: true),
+            ],
+          ),
+        ),
+        ],
+      ),
+    );
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              // CenteredContent (app_theme.dart) - the same wrapper this
-              // screen's own hymn list below already uses, and the one
-              // Readings' reading text uses too - just never applied to
-              // this header Row. 2026-12-14, project owner's own
-              // screenshot (wide desktop browser window): the plain
-              // Expanded title + far-right icons below stretched across
-              // the FULL window width, leaving a huge, ugly blank gap
-              // between "Hymns" and the icon cluster that the content
-              // below it doesn't have. On a phone this Row was never wide
-              // enough for that gap to be visible in the first place, so
-              // this only changes anything on a wide window - nothing
-              // moves on a phone, and the header now lines up with the
-              // same width the content below already uses.
-              child: CenteredContent(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // fontSize 22, matching AppPageHeader (the
-                            // shared header widget) - was 26, inconsistent
-                            // with the 21 screens already using that
-                            // widget. Subtitle line is new too - 2026-12-20,
-                            // project owner's own ask: "Page Name... for Map,
-                            // Find a Church, description... every page must
-                            // have such." - same subtitle style AppPageHeader
-                            // itself uses, for a true pixel match, not just a
-                            // similar-looking white.
-                            const Text('Hymns', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text('Lyrics, sheet music, and audio for every hymn.', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (isAdmin)
-                        IconButton(
-                          tooltip: _editMode ? 'Exit edit mode' : 'Edit hymns',
-                          icon: Icon(_editMode ? Icons.edit : Icons.edit_outlined, color: _editMode ? AppColors.brass : Colors.white),
-                          onPressed: () => setState(() => _editMode = !_editMode),
-                        ),
-                      // Same uniform-header ask as Readings' own "View Hymns"/
-                      // "Browse the Bible" icons, mirrored here for symmetry -
-                      // a real tab switch (go_router branch route), not a
-                      // Navigator.push, for the same reason Readings' own
-                      // "View Hymns" button was just fixed to do the same:
-                      // ReadingsScreen is a bottom-nav tab root with no back
-                      // arrow of its own, so pushing a second copy on top
-                      // would be a dead end with no way back. A distinct icon
-                      // from "Browse all hymns" below (also menu_book_outlined)
-                      // so the two don't look identical in the same header.
-                      IconButton(
-                        key: _viewReadingsKey,
-                        tooltip: 'View Readings',
-                        icon: const Icon(Icons.today_outlined, color: Colors.white),
-                        onPressed: () => context.go('/readings'),
-                      ),
-                      FutureBuilder<List<Map<String, dynamic>>>(
-                        future: _hymnsFuture,
-                        builder: (context, snap) => IconButton(
-                          key: _browseHymnsKey,
-                          tooltip: 'Browse all hymns',
-                          icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
-                          onPressed: snap.data == null ? null : () => _showBrowsePicker(snap.data!),
-                        ),
-                      ),
-                      const ProfileMenuButton(embedded: true),
-                    ],
-                  ),
-                ),
-              ),
+            // Registers `header` with HomeShell only while Hymns (tab
+            // index 3) is the active tab - see PageHeaderRegistrar's own
+            // doc comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 3, header: header),
             // 2026-12-20: wrapped the search box in CenteredContent too -
             // project owner's own screenshot showed the hymn list below
             // reaching the true window edges on a wide screen while the
@@ -265,6 +324,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
             // row today - bring the content in to match the header,
             // consistent across the app.
             CenteredContent(
+              fullScreen: _fullScreen,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: TextField(
@@ -295,6 +355,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
                   // as the search box above - the list itself still scrolls
                   // full height, only its horizontal width is now capped.
                   return CenteredContent(
+                    fullScreen: _fullScreen,
                     child: ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: hymns.length,

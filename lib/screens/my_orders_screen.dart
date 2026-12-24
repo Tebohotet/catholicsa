@@ -106,6 +106,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),
+                child: CenteredContent(
                 child: AsyncSection<List<Map<String, dynamic>>>(
                   future: _future,
                   isEmpty: (l) => l.isEmpty,
@@ -174,6 +175,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       );
                     },
                   ),
+                ),
                 ),
               ),
             ),

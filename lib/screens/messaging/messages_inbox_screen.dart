@@ -111,7 +111,8 @@ class MessagesInboxScreen extends StatelessWidget {
                       ),
                     );
                   }
-                  return ListView.separated(
+                  return CenteredContent(
+                    child: ListView.separated(
                     itemCount: conversations.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, i) {
@@ -132,6 +133,7 @@ class MessagesInboxScreen extends StatelessWidget {
                         )),
                       );
                     },
+                  ),
                   );
                 },
               ),

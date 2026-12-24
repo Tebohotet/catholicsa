@@ -226,7 +226,8 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
+              child: CenteredContent(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,6 +620,7 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                     const SizedBox(height: 10),
                     const AuditLogSection(),
                   ],
+                ),
                 ),
               ),
             ),
@@ -2492,8 +2494,17 @@ class _SaintsManagementSectionState extends State<SaintsManagementSection> {
             return Column(
               children: saints.map((s) => ListTile(
                 contentPadding: EdgeInsets.zero,
+                // 2026-12-23: same defensive fix as the other
+                // CircleAvatar+NetworkImage call sites in this app (see
+                // super_admin_users_screen.dart's own comment for the
+                // full story on the Google-avatar-CDN rate-limit this
+                // guards against) - a failed image load should never
+                // throw a loud console exception.
                 leading: s['imageUrl'] != null
-                    ? CircleAvatar(backgroundImage: NetworkImage(s['imageUrl']))
+                    ? CircleAvatar(
+                        backgroundImage: NetworkImage(s['imageUrl']),
+                        onBackgroundImageError: (exception, stackTrace) {},
+                      )
                     : const CircleAvatar(child: Icon(Icons.church, size: 18)),
                 title: Text(s['name'] ?? ''),
                 subtitle: Text(s['feastDay'] ?? s['feastMonthDay'] ?? ''),
@@ -2719,7 +2730,10 @@ class _SaintFormState extends State<_SaintForm> {
                           child: snap.hasData ? null : const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
                       )
-                    : CircleAvatar(radius: 28, backgroundImage: NetworkImage(_imageUrl!)),
+                    // Same defensive fix as this file's other CircleAvatar
+                    // above - a failed image load should never throw a
+                    // loud console exception.
+                    : CircleAvatar(radius: 28, backgroundImage: NetworkImage(_imageUrl!), onBackgroundImageError: (exception, stackTrace) {}),
               ),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),

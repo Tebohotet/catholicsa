@@ -1752,3 +1752,204 @@ Please test:
 Still open (same as last round): Association detail and Product
 detail need the bigger fetch-by-id change; the ~25 pages not yet
 checked for nav/description/menu-fixed/access roles.
+
+
+## [PR #44] 2026-12-22 (later same day) - Developer Hub: progress log, live GitHub status, and your own notes - right in the app
+
+You asked to see progress the way a developer would, without having to go
+check GitHub yourself - what's live, what's still open, and a flag if a
+pull request needs your decision. New "Developer Hub" card on the Super
+Admin hub, reached the same way as Security or Logs.
+
+What it shows:
+- The same dated history as this file, right inside the app.
+- A live card straight from GitHub: the latest build on the live app and
+  on staging (green or red), and every pull request open right now - with
+  a red flag on any one the automated daily bot says it's stuck on and
+  needs your decision.
+- A note and priority on any entry - your own space to jot "do this
+  next" or a reminder. Unlike the Security log, this one is meant to be
+  edited by you.
+
+Please test:
+- Super Admin hub -> Developer Hub. You should see this same history.
+- The live-status card needs one more one-time step (a GitHub access
+  token) before it shows real numbers - until then it shows plain
+  instructions right there on the card, not a blank or broken screen.
+
+Still open: that GitHub token step, whenever you're ready for it.
+
+
+## [PR #46] 2026-12-22 (later same day) - A real staging environment, fully separate from live
+
+You asked for a real staging environment, not just a label. catholicsa-dev
+is now a completely separate Firebase project - its own database, its own
+sign-ins, its own files - so anything tried there can never touch the
+live app or a real person's data.
+
+How it works: pushing to the `develop` branch (instead of `main`) builds
+and deploys to staging automatically, the same way `main` already deploys
+to the live app. Nothing changes about how `main`/the live app works.
+
+Please test: staging starts completely empty - no churches, no accounts
+yet - so there's nothing to click through until it's seeded or a test
+account is created there. Once there is, open the staging link and
+confirm it looks and works like the real app, just clearly separate.
+
+Still open: seeding staging with test data (the existing "Seed Firestore"
+button currently only targets the live app), and the two documentation
+sites you asked for (docs.catholicsa.co.za, developer.catholicsa.co.za) -
+next up.
+
+
+## 2026-12-22 (later same day) - Every page checked for centering, 32 pages fixed
+
+You asked: "check every page, keep everything centered except for maps, navs, url." Went through
+every real screen in the app (the same list from your own Page Management export) and fixed the
+ones that weren't actually centered on a wide screen.
+
+Fixed this round (now sits in the middle with space on both sides, like Browse/Readings/Hymns
+already did): Association detail, Know Your Stuff, My Bible Bookmarks, My Bible Notes, My
+Donations, My Listings, My Orders, My Sales, Product detail, Privacy policy, Server-driven page,
+Diagnostics (the bug-icon page), User profile (public), Quiz (question view), Payment gateway
+settings, Lesson editor, Messages inbox, every Super Admin page (hub, parishes, directory, users,
+store, system, designer, development, and the full Roles panel), Page Management itself, and
+Developer Hub.
+
+A real miss found and fixed, not assumed: Bible (the actual verse text was running edge to edge
+on a wide screen - it's now capped like everywhere else).
+
+Map: left the map itself untouched, exactly as you asked - but found a second thing on that same
+screen that isn't the map: the scrollable list of nearby churches below it was still running full
+width. That's now centered too.
+
+Partial, on purpose, not hidden: Search and Page Management only had their results/main list
+centered - the filter row and the banner above stayed as they were, to keep this round to a
+sensible size. Both are flagged plainly in the app's own Page Management screen (the "Nav /
+centered" column), not swept under the rug.
+
+Please test: open a few of the pages above on a wide monitor or a maximised browser window and
+confirm the content now sits centered with space on both sides. The map on the Map screen should
+still fill the width as before; the church list below it should now be centered too.
+
+Still open (same as last round, plus one addition): Association/Product detail's fetch-by-id
+change (so they can get a real URL); Search's filter row and Page Management's banner, left
+uncentered on purpose this round; the docs.catholicsa.co.za/developer.catholicsa.co.za custom-domain
+DNS check.
+
+
+## 2026-12-23 - Delete chat fixed (it was the same bug as the permission error), plus devtools and icon fixes
+
+Bad news first: "Delete chat" was silently broken, and that's exactly what caused the
+permission-denied error you saw opening a chat. Both are now fixed with one change.
+
+What was actually wrong: Chat's "Delete chat" button has been there and working in the shared chat
+package the whole time - it tries to mark the chat as cleared on your side. But the security rules
+actually deployed for this app were never updated to allow that specific action, so Firestore
+refused it every time, with exactly the error you saw. Fixed by updating the deployed rules (and
+adding the matching search index, so a deleted chat actually disappears from your list instead of
+quietly staying there).
+
+Also fixed:
+- The dev-tool buttons (bug/page-management/developer icons, bottom right) now have a small arrow to
+  collapse them out of the way - handy on Chat's screen, where they were sitting right on top of the
+  send button on a phone. Tap the small faded circle to bring them back. Note: this resets to
+  showing them again each time you restart the app - it doesn't remember you hid them.
+- The icons on Chat's own header (help, helpdesk, legal, reports, settings) were practically
+  invisible - dark icons on the dark header bar, no colour ever set for them. Now white, matching
+  everything else. This was a bug in the one shared page-header widget every page uses, so it's
+  fixed everywhere a page adds its own header icons, not just Chat.
+
+Please test: open a chat, use the "..." menu, choose "Delete chat" - it should actually disappear
+from your chat list now (it comes back if the other person writes again, by design - nothing is
+truly erased, same as other apps' "delete for me"). On your phone, try collapsing the dev-tool
+buttons with the small arrow before using Chat, and check its header icons are now clearly visible.
+
+Still open: deciding what to do about "even the navs be centered" (see PROJECT_STATUS.md for how
+that's now understood - it's really about every page using the same header, not new centering);
+Parish/Province descriptions and admin-editable banners/logos; the Countries-above-Provinces
+restructuring for Lesotho; and the side-panel/chat/docs navigation idea, which you asked for a
+written plan on before any code - that's coming separately.
+
+
+## 2026-12-23 - Delete chat fixed (it was the same bug as the permission error), plus devtools and icon fixes
+
+Bad news first: "Delete chat" was silently broken, and that's exactly what caused the
+permission-denied error you saw opening a chat. Both are now fixed with one change.
+
+What was actually wrong: Chat's "Delete chat" button has been there and working in the shared chat
+package the whole time - it tries to mark the chat as cleared on your side. But the security rules
+actually deployed for this app were never updated to allow that specific action, so Firestore
+refused it every time, with exactly the error you saw. Fixed by updating the deployed rules (and
+adding the matching search index, so a deleted chat actually disappears from your list instead of
+quietly staying there).
+
+Also fixed:
+- The dev-tool buttons (bug/page-management/developer icons, bottom right) now have a small arrow to
+  collapse them out of the way - handy on Chat's screen, where they were sitting right on top of the
+  send button on a phone. Tap the small faded circle to bring them back. Note: this resets to
+  showing them again each time you restart the app - it doesn't remember you hid them.
+- The icons on Chat's own header (help, helpdesk, legal, reports, settings) were practically
+  invisible - dark icons on the dark header bar, no colour ever set for them. Now white, matching
+  everything else. This was a bug in the one shared page-header widget every page uses, so it's
+  fixed everywhere a page adds its own header icons, not just Chat.
+
+Please test: open a chat, use the "..." menu, choose "Delete chat" - it should actually disappear
+from your chat list now (it comes back if the other person writes again, by design - nothing is
+truly erased, same as other apps' "delete for me"). On your phone, try collapsing the dev-tool
+buttons with the small arrow before using Chat, and check its header icons are now clearly visible.
+
+Still open: deciding what to do about "even the navs be centered" (see PROJECT_STATUS.md for how
+that's now understood - it's really about every page using the same header, not new centering);
+Parish/Province descriptions and admin-editable banners/logos; the Countries-above-Provinces
+restructuring for Lesotho; and the side-panel/chat/docs navigation idea, which you asked for a
+written plan on before any code - that's coming separately.
+
+## 2026-12-23 - Text size setting, and a "full screen" button on Hymns, Readings and PDFs
+
+Two of the small side-panel-plan items are in: a text size setting in Settings, and a
+full-screen button on a few screens.
+
+Settings now has an Accessibility section with four text sizes (Small, Default, Large, Extra
+Large) - picking one changes the whole app's text size immediately, and it's remembered as your
+default next time you sign in anywhere.
+
+Hymns, Readings, and the PDF viewer (hymn sheet music) now have a full-screen button in their
+header (the new square icon next to the others). On Hymns and Readings it un-caps the page so it
+fills the whole width instead of staying centered on a wide screen/browser window; on the PDF
+viewer it hides the header bar entirely for more reading space - tap the small faded circle in the
+top corner to bring the header back. None of these remember your choice - every screen always
+starts normal when you open it, same as you asked.
+
+Please test: Settings -> Accessibility -> try each text size and check it actually changes text
+everywhere, not just on that screen. Then open Hymns/Readings on a wide browser window and try the
+full-screen button; open a hymn's PDF and try its full-screen button too.
+
+Still open: same remaining items as before (Parish/Province descriptions and banners, the
+Countries-above-Provinces restructuring for Lesotho) - plus the bigger pieces of the side-panel
+idea (the help/drill-down rail and the chat-shortcut rail), and an actual "app colour" setting,
+which turned out to need a bigger change first (see PROJECT_STATUS.md).
+
+## Country level on Browse (2026-12-23)
+- Browse now shows a Country picker first, but only once there are 2 or more countries. Right now there's only South Africa, so nothing looks different yet — it goes straight to the provinces, same as before.
+- To test: as Super Admin, add a second country (e.g. Lesotho) under Directory -> Countries. Then open Browse again and check a country list shows up, and that picking one still lets you drill into dioceses and parishes like before.
+- IMPORTANT before adding a second country: go to Super Admin -> Directory -> Provinces and set the "Country" field on each of the 9 existing provinces to South Africa. If a province is left with no country set once a second country exists, it will disappear from BOTH countries' lists until you go back and set it.
+
+## Wider content + nav bar aligned with page (2026-12-23)
+- Page content now uses up to 1200px wide instead of 960px - less blank space on a wide screen/browser window.
+- The bottom Map/Browse/Readings/Hymns nav bar now lines up with the page content between the two side rails, instead of running full width underneath them.
+- The help/chat side rails were already opening by default - nothing to fix there, just confirming.
+- To test: open on a wide browser window, check the blank gutters are smaller and the nav bar now sits directly under the page content, not stretching under the rails too.
+
+## Browse header fixed, more space used (2026-12-23)
+- Browse's header ("South Africa"/country name) now puts the title next to the icons, same as Readings/Hymns/Map - no longer sitting in its own row below them.
+- The province/country list on Browse now uses the full width between the rails - no more narrow gutter down each side.
+- The empty message in the Help and Chat rails is now centered in the space instead of stuck at the top.
+- Still not fully solved: the Help/Chat rails still have more blank space than content - a real fix means putting more useful content in them (an actual chat list, more drill-down menu detail), which is bigger follow-up work, not done in this round.
+- To test: open Browse on a wide browser window and check the title sits next to the icons, and the province list fills the space. Check Map/Readings/Hymns still look the same as before (no change intended there).
+
+## Real chat list + real jump-to-section help (2026-12-23)
+- The Chat rail now shows your actual conversations, not just a button - tap one to open it, or tap the pencil icon to start a new message.
+- On Readings, the Help rail's "First Reading"/"Responsorial Psalm"/"Second Reading"/"Gospel" links now actually scroll you to that part of the page, instead of just sitting there as a list.
+- Hymns' help rail is unchanged for now - "browse by season" needs a real season field on each hymn first (see PROJECT_STATUS.md for why), which isn't built yet.
+- To test: open the Chat rail and check your conversations show up; on Readings, tap each Help rail item and check it jumps to the right spot on the page, on a day that has all 4 sections and one that doesn't (e.g. a weekday with no Second Reading).

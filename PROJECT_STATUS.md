@@ -2111,3 +2111,304 @@ pushing blind.
 
 **PR #40** ("Security audit log + replace Messages with Chat") - opened and merged into `main`,
 deploy green.
+
+**Developer Hub (PR #43, fixed in #44)** - three deliberately separate data sources, each serving a
+different purpose:
+- `assets/devlog.json` - a bundled, git-committed structured log (`id` = PR number, date, title,
+  summary, status, nextSteps), mirrors this file's own rounds but machine-readable. Added to
+  `pubspec.yaml`'s `flutter: assets:` list.
+- `devNotes/{entryId}` in Firestore - Super Admin read+write, deliberately NOT tamper-proof like
+  `securityEvents`/`sessions`: these are the project owner's own working notes/priority flags, meant
+  to be edited. Rule added right after the `sessions` block in `firestore.rules`.
+- New `exports.getDevOpsStatus` in `functions/index.js` - Super-Admin-gated callable (same
+  `context.auth` + `users/{uid}` doc check as `syncFeastCalendar`), reads `GITHUB_TOKEN` from
+  `process.env`, fetches `/actions/runs` and `/pulls?state=open` from the GitHub API via native
+  `fetch` (Node 22), flags any PR whose body matches
+  `/needs?\s+(your|the project owner'?s)\s+(input|decision)/i` as `needsInput: true` - ties into the
+  daily automated bot's own documented habit of saying so when it's stuck.
+
+New `lib/services/dev_log_service.dart` wraps all three: `getEntries()` (loads+caches
+`devlog.json`), `getNotes()`/`setNote()` (`devNotes`), `getLiveStatus()` (calls `getDevOpsStatus`).
+New `lib/screens/developer_hub_screen.dart` (~320 lines) - live-status card (build rows + open-PR
+list with a flag icon for `needsInput`; on `FirebaseFunctionsException` code `failed-precondition`,
+shows a plain-English `GITHUB_TOKEN` setup card instead of an error) above a scrollable list of
+devlog entries (priority dot, status chip, note/priority dialog). New `AdminMenuCard` on
+`super_admin_hub_screen.dart`, right after Security.
+
+**Real incident, caught and fixed same day**: PR #43 shipped `getDevOpsStatus` wrapped in
+`functions.runWith({ secrets: ["GITHUB_TOKEN"] })` before the `GITHUB_TOKEN` secret existed in
+Secret Manager. Firebase refuses to deploy the entire batch (hosting + every function + rules) if
+any declared secret has no version yet - broke production's "Build and Deploy" on merge. Root-caused
+from the actual error text (`Secret ... not found or has no versions`), fixed in PR #44 by removing
+the `runWith({ secrets: [...] })` wrapper entirely (the function already handles
+`process.env.GITHUB_TOKEN` being `undefined` via an explicit `if (!token) throw failed-precondition`)
+- comment left in code to add the binding back only once the secret actually exists. Confirmed
+fixed: the next `main` build (PR #44's merge) went green.
+
+**Staging environment (PR #45, #46)** - completed a plan `.github/workflows/deploy.yml` had already
+half-scaffolded (its own header comment already described main->production / develop->staging,
+before this round): push to `develop` now builds and deploys to a fully separate Firebase project,
+`catholicsa-dev`, isolated from production's Firestore/Auth/Storage entirely. New
+`lib/config/app_environment.dart` (`AppEnvironment.isStaging` reads `--dart-define=APP_ENV`), new
+`lib/firebase_options_dev.dart` (generated via `flutterfire configure --project=catholicsa-dev`).
+`lib/main.dart`'s `Firebase.initializeApp` now picks dev vs prod options based on
+`AppEnvironment.isStaging`.
+
+`flutterfire configure` also silently rewrote `android/app/google-services.json` (pointed at
+catholicsa-dev) and collapsed `firebase.json` to a near-empty stub - both caught via
+`git diff`/`git status` and discarded via `git checkout --`, never committed. Flagged as a standing
+gotcha in the new `FIREBASE_SETUP_CHECKLIST.md`.
+
+`catholicsa-dev`'s first-ever deploy needed a real chain of one-time GCP/IAM setup (not code) before
+it would go green - now documented in full, generically, in new root file
+`FIREBASE_SETUP_CHECKLIST.md` (PR #47) for reuse on any future new project: Editor role (covers
+enabling ~10 APIs one at a time), Cloud Functions Admin (needed for the public `payfastNotify`
+webhook), Secret Manager Admin (needed for the `CHAT_LOCATION_KEY` secret binding), manual
+Storage/Firestore "Get Started" console clicks, and `--force` on the `firebase deploy` command
+(PR #46) so a brand-new project's artifact-registry cleanup policy gets set automatically instead of
+turning an otherwise fully-successful deploy into a failed job. Confirmed fully green end to end:
+`develop`'s first clean run (`51143254098`) - hosting, Firestore rules/indexes, Storage rules, all
+~40 Cloud Functions.
+
+**Stale stash cleaned up**: a `git stash` entry from 2026-12-20 (branch `fix/presence-and-audit-tools`)
+was found still sitting uncommitted mid-session - PROGRESS.md/PROJECT_STATUS.md round-5 text and a
+`lib/app.dart` comment. All three confirmed, by direct comparison against the current file contents,
+to already be present verbatim on `main`/`develop` (shipped via a different path at the time).
+Dropped with `git stash drop` - zero data loss.
+
+**Still open**: `docs.catholicsa.co.za` / `developer.catholicsa.co.za` (next up); seeding
+`catholicsa-dev` with test data (the "Seed Firestore" GitHub Action is currently hardcoded to
+production only); adding the `GITHUB_TOKEN` secret + restoring its `runWith` binding on
+`getDevOpsStatus` whenever the project owner is ready; the Association/Product detail fetch-by-id
+refactor; the ~25-page Basics audit.
+
+
+**Centering audit (2026-12-22, no PR number assigned yet - not pushed/opened by the project owner
+at time of writing)** - project owner's own ask, "check every page... keep everything centered
+except for maps, navs, url." Worked from the Page Management screen's own CSV export (the "Nav /
+centered" column), which that screen generates from this file's own `navBasics` field - so fixing a
+page's code without also updating `navBasics` here would have left the audit's own output lying to
+the next person who runs it. Both done together this round.
+
+Method: staged every `lib/screens/*.dart` file (and `lib/screens/messaging/*`), grepped for
+existing `CenteredContent`/`ConstrainedBox(maxWidth: 960)` usage to find what was already compliant,
+read everything else, then wrapped the actual scrollable/stretching body content (never the
+full-width `AppPageHeader`/hand-rolled stone header, never `HomeShell`'s bottom nav) in the shared
+`CenteredContent` widget (`lib/theme/app_theme.dart`).
+
+34 files touched: `association_detail_screen.dart`, `know_your_stuff_screen.dart`,
+`my_bible_bookmarks_screen.dart`, `my_bible_notes_screen.dart`, `my_donations_screen.dart`,
+`my_listings_screen.dart`, `my_orders_screen.dart`, `my_sales_screen.dart`,
+`product_detail_screen.dart`, `privacy_policy_screen.dart`, `server_driven_page_screen.dart`,
+`our_item_page.dart`, `user_profile_screen.dart`, `quiz_screen.dart`, `search_screen.dart`,
+`payment_gateway_settings_screen.dart`, `lesson_editor_screen.dart`,
+`messaging/messages_inbox_screen.dart`, `messaging/chat_home_screen.dart`,
+`messaging/chat_screen.dart`, all 8 `super_admin_*_screen.dart` files, `super_admin_panel_screen.dart`
+(the full Roles panel), `page_management_screen.dart`, `developer_hub_screen.dart`,
+`bible_screen.dart`, `map_screen.dart`, plus `lib/diagnostics/page_registry.dart` itself (new/updated
+`navBasics` text on every entry above, matching the file's established honest-documentation
+convention - null/no note left alone where a page genuinely wasn't touched this round).
+
+Two deliberate full-width exceptions, same reasoning as the map: `pdf_viewer_screen.dart` (a
+document viewer that already auto-fits - capping it would only shrink the useful viewing area with
+no benefit) and the `FlutterMap` canvas itself inside `map_screen.dart` (sits in its own fixed-height
+`SizedBox(height: 320)`, never an `Expanded`, so it was never a centering candidate in the first
+place).
+
+**Real gap found and fixed, not assumed**: `bible_screen.dart` had been assumed compliant earlier in
+this engagement because it showed up in an early `ConstrainedBox` grep hit - on closer read, every
+one of its `ConstrainedBox` usages is a `maxHeight` cap on a dropdown/search-result popup, unrelated
+to body-width centering. The actual verse-reading view had no width cap at all. Fixed properly this
+round: all 4 real states (no book/chapter selected yet, chapter unavailable for this translation,
+and the main chapter-reading view) wrapped in `CenteredContent`.
+
+**map_screen.dart**: confirmed the project owner's "except maps" exception covers the `FlutterMap`
+widget only, as above. Separately, this same screen's own list-view mode (a scrollable list of
+nearby churches, `Expanded(child: ListView.builder(...))`, structurally independent of the map) was
+a genuine miss - not a map, not a nav, not a URL bar, just an uncentered list like every other
+screen had before this round. Wrapped in `CenteredContent`.
+
+**Partial fixes, deliberate, documented honestly in `navBasics` rather than hidden**:
+`search_screen.dart` (only the results list centered; the scope-chip row, tab-chip row, and filter
+fields above are not) and `page_management_screen.dart` (only the main page list centered; the amber
+banner and `_RunControls` above are not) - a scope trade-off for this round, not an oversight.
+
+No `dart`/`flutter` CLI available in the sandbox used for this edit (confirmed via `which dart
+flutter` failing, exit 127) - verified every edit with a Python paren/brace/bracket balance script
+(all 34 touched files balanced) plus a manual re-read of the trickier/larger ones
+(`user_profile_screen.dart`, `quiz_screen.dart`, `super_admin_panel_screen.dart`,
+`page_management_screen.dart`, `bible_screen.dart`, `map_screen.dart`) to confirm correct nesting by
+eye, not just balanced counts. Real `flutter analyze`/`flutter test` still needed on the project
+owner's own machine before merge, same as always - this round's own edit log already caught and
+reverted two in-progress mistakes before finalizing (an over-complicated `user_profile_screen.dart`
+wrap, and a couple of accidental duplicate `app_theme.dart` imports), so treat "balanced parens" as
+a safety net, not proof of correctness, until a real analyze run confirms it.
+
+**Still open**: Association/Product detail's fetch-by-id refactor (so they can get a real route);
+Search's filter row and Page Management's banner, left uncentered on purpose this round; the
+`docs.catholicsa.co.za`/`developer.catholicsa.co.za` custom-domain DNS verification, still pending
+confirmation from the project owner (last left mid-flow: CNAME instructions given, no reply yet
+confirming the registrar edit was made).
+
+
+**Chat delete/permission-denied bug, root-caused and fixed (2026-12-23)** - the project owner
+reported `[cloud_firestore/permission-denied] Missing or insufficient permissions` opening a chat,
+plus "I can't delete a chat." Both traced to one root cause, found by diffing catholicsa's deployed
+`firestore.rules`/`firestore.indexes.json` against the canonical source in
+`C:\eFundaSA\packages\efunda_chat_functions\rules\` (same two-repo-drift pattern already documented
+for `efunda_maps`'s `GeoTravelMode` incident) - requested and was granted read/write access to
+`C:\eFundaSA\packages\efunda_chat` and `C:\eFundaSA\packages\efunda_chat_functions` to investigate,
+since the live Chat screen is `ChatThread`/`ChatInbox` from the separate `efunda_chat` git package
+(`github.com/TebohoTet/efunda_chat`), not `lib/screens/messaging/chat_screen.dart` (confirmed dead
+code - only the old `/messages/:otherUid` redirect handler in `app.dart` still references it, per
+the project's own CHAT.md migration).
+
+`efunda_chat/lib/src/service.dart`'s `deleteForMe(conversationId)` (wired to a real "Delete chat"
+popup-menu item in `efunda_chat/lib/src/ui/thread.dart`, confirmed already fully built, not missing
+UI) writes `clearedAt: FieldValue.serverTimestamp()` + `unread: 0` to the chat's own
+`chats/{id}/members/{uid}` doc. catholicsa's deployed `firestore.rules` only allowed that doc's
+`update` to touch `['lastReadAt', 'muted', 'unread']` - `clearedAt` was never added when
+`efunda_chat_functions` added the "Delete chat" feature upstream, so every delete attempt was
+rejected outright by the rules, as a permission-denied error, exactly matching the report. Fixed by
+re-pasting the current canonical `efunda_chat:begin...end` block from
+`efunda_chat_functions/rules/firestore.rules.snippet` (diffed byte-for-byte after the fix - the
+member-doc update rule's `hasOnly([...])` list and guard clause are the only real change; confirmed
+nothing else in the block had drifted).
+
+Separately, `_clearedTimes()` in `efunda_chat/lib/src/service.dart` (filters cleared chats out of the
+inbox list) runs a `collectionGroup('members').where('chat'==true).where('uid'==me).where('clearedAt'>0)`
+query - a 3-field composite the existing `members` collectionGroup index (`chat, uid, unread`) does
+not cover. Confirmed via the canonical `firestore.indexes.snippet.json` that this index was also never
+added to catholicsa's deployed `firestore.indexes.json`. Without it the query's error handler
+silently falls back to "show every chat" (by design, so a building/missing index never hides chats
+outright) - meaning delete-chat would have *looked* like it still wasn't working even after the
+rules fix, quietly, with no visible error. Added the matching `{chat ASC, uid ASC, clearedAt ASC}`
+composite index entry.
+
+**Needs a `firestore:rules,firestore:indexes` deploy to take effect** - confirm the GitHub Actions
+workflow's `firebase deploy` step on merge covers both (it should, per the existing FIREBASE_SETUP_
+CHECKLIST.md pattern), and that a brand-new composite index has finished building (Firestore console
+shows build progress) before re-testing delete-chat - a freshly-added composite index is not
+instant.
+
+**DeveloperDebugOverlay (`lib/widgets/developer_debug_overlay.dart`) - collapse toggle added** -
+project owner's own report: "I can't send a message on the phone, it sits on top of that." Root
+cause confirmed by reading `lib/screens/messaging/chat_screen.dart`'s structure as a reference (the
+dead file, but structurally representative): a screen with no bottom `NavigationBar` reserving space
+(Chat's real thread screen, via `efunda_chat`'s `ChatThread`) puts its compose bar right at the
+screen's bottom edge, and this overlay's hard-coded `Positioned(right: 12, bottom: 90)` lands
+directly on it regardless of which screen is showing. Rather than chase a position that's safe
+against every current and future screen, added a real `_collapsed` bool + a small collapse/reopen
+toggle (down-chevron above the FAB stack when expanded; a small faded circle in the same corner when
+collapsed). Deliberately NOT persisted via SharedPreferences or a provider - resets to expanded on
+every fresh app launch; simplest fix that actually gives the project owner a way to get at whatever
+is underneath, not a complete solution. A persisted version is a reasonable small follow-up if this
+resets too often to be convenient in practice.
+
+**AppPageHeader (`lib/widgets/app_page_header.dart`) - action icons were invisible, now fixed app-
+wide in one place** - project owner's own report: "This icons are not visible enough" (seen on
+Chat's own header: help/helpdesk/legal/reports/settings icons). Root cause: every caller building an
+`actions` list (confirmed on `chat_home_screen.dart`) uses a plain `IconButton`/`Icon` with no colour
+of its own, so each one fell back to the ambient Material theme's (dark) default icon colour against
+this header's dark `AppColors.stone` background - functionally invisible, not just low-contrast.
+Fixed once, in `AppPageHeader` itself (consistent with this file's own stated "fix it here, not
+per-screen" philosophy), by wrapping the `actions` row in `IconTheme.merge(data:
+IconThemeData(color: Colors.white))` - supplies white as the default without overriding an action
+icon that already sets its own colour explicitly (none currently do, confirmed by reading every
+`actions:` call site this round). This fixes every screen using `AppPageHeader`'s `actions` param at
+once, not just Chat's.
+
+**Known hazard, hit again this round**: this file and PROGRESS.md both silently reverted to their
+pre-edit (round-1) content between being written and the project owner's next `git status` - the
+same reversion behaviour this document's own header has flagged before (`hymns_admin_section.dart`,
+`community_search_service.dart`'s imports). Checked the obvious suspect - an editor window autosaving a stale buffer over the fix - directly with the project owner: confirmed nothing like that was open. So the real cause is still unknown, not an editor autosave as first guessed. Re-applied the append a second time (confirmed it held, by reading the file straight back off disk immediately after). Worth watching for a third occurrence before assuming any particular cause - this project has already seen more than one unexplained-revert incident on other files, not just these two.
+
+**Still open, from the project owner's longer message this round, not yet started**: "even the navs
+be centered" clarified in conversation - NOT a request to width-cap the header/bottom nav on wide
+screens; it means every page's top header (title/description position, profile icon) should be
+visually identical app-wide, varying only by its icons and full-screen state, the same way
+Hymns/Bible already look. This is exactly the pre-existing `AppPageHeader` migration backlog item
+(see this file's own task #52/#69 notes on Church/Parish/Diocese/Province/Readings still hand-rolling
+their own header) - not new scope, just a clearer restatement of an already-tracked gap. Also still
+open: Parish/Province page descriptions + admin-editable banner/logo/icon; a Countries level above
+Provinces (for Lesotho) with admin edit access; and the side-panel/chat/docs/accessibility-settings
+idea, which the project owner asked to see as a short written plan before any code - to be delivered
+separately, not part of this round.
+
+
+**Known hazard, hit three times this round**: this file and PROGRESS.md kept silently reverting to
+their pre-edit (round-1) content between being written and the next check - first caught via
+`git status` showing no changes, then again via a direct re-read off disk, then a third time even
+after the project owner confirmed no editor had either file open. Same reversion behaviour this
+document's own header has already flagged on other files (`hymns_admin_section.dart`,
+`community_search_service.dart`'s imports) - now confirmed real and repeatable, not a stale-read
+artifact on the assistant's side (the project owner's own `git add` found nothing to stage after a
+write that direct `grep` had just confirmed was present on disk moments earlier). Mechanism still
+unknown - editor autosave ruled out. Worth checking, next time this happens: Windows "Controlled
+folder access" / antivirus rollback on `C:\CatholicSA`, any backup or sync tool (OneDrive, Dropbox,
+Google Drive, Acronis, File History) pointed at that folder, and Task Scheduler, before assuming
+it's unexplainable. This time, the project owner pasted the final text into both files directly
+from their own editor rather than through the assistant, to get it to actually stick.
+
+**Accessibility text size + full-screen toggle (2026-12-23)** - first two steps of the
+side-panel/accessibility plan discussed this round (the help/chat rails are still future work).
+
+Text size: added `UserPreferences.textScale` (double, default 1.0) alongside the existing
+language/notifications/autoDetectNearestChurch/privacy fields - round-trips through the same
+`users/{uid}.preferences` map via `getUserPreferences`/`saveUserPreferences` (both actually live in
+`community_search_service.dart`'s `extension ... on FirestoreService`, NOT in firestore_service.dart's
+own class body - not obvious from the file name, cost real time to track down this round, worth
+remembering next time something there needs touching). New
+`lib/providers/appearance_settings_provider.dart` (`textScaleProvider`) is the one LIVE (not
+one-shot-at-startup, unlike designTokensProvider/brandingProvider) provider in the app so far - it
+listens to `authStateProvider` and reloads whenever the signed-in user changes, and SettingsScreen
+calls its `.set()` directly for an instant app-wide update, on top of the normal Firestore save.
+`CatholicSAApp` (app.dart) applies it via a `MediaQuery(textScaler: ...)` wrap inside its existing
+`builder:` (the same builder that wraps DeveloperDebugOverlay). SettingsScreen is now a
+ConsumerStatefulWidget; the new "Accessibility" section is numeral VI, Danger Zone bumped from VI to VII.
+
+Full screen: `CenteredContent` (app_theme.dart) gained a `fullScreen` bool (default false, every
+existing call site unaffected) that skips its max-width wrap entirely when true, plus a new
+`FullScreenToggleButton` header-icon widget. Wired up on Hymns and Readings (3 CenteredContent call
+sites each, all sharing one local `bool _fullScreen` per screen - un-persisted, always starts
+false) and on the PDF viewer, which has no CenteredContent at all (it's already edge-to-edge) -
+there, "full screen" instead hides AppPageHeader entirely, with a small faded reopen circle (same
+visual convention as DeveloperDebugOverlay's own collapse button) as the only way back, since the
+header is where the toggle itself normally lives.
+
+Deliberately NOT done this round: an actual "app colour" setting. The real palette
+(AppColors.stone/paper/brass/etc. in app_theme.dart) is referenced as static consts directly by
+dozens of screens/widgets, not through Flutter's ThemeData - CatholicSAApp's own ThemeData barely
+touches anything visible (colorScheme/cardTheme only). A real colour-theme toggle means converting
+those static constants into something swappable app-wide first - a separate, larger piece of work,
+not bundled into this "quick, safe" round. Flagged to the project owner directly rather than
+shipping a dead/no-op control.
+
+## Browse: Country level added above Province (2026-12-23)
+- browse_screen.dart: _BrowseHierarchy now calls getCountries() first. 0 or 1 country -> skips straight into that country's provinces (same "skip when there's only one option" rule used elsewhere in this file), with includeUntagged:true so provinces with countryId==null still show. 2+ countries -> shows new _CountryListScreen (a country picker using the same _StoneHeader/_FlatListCard styling as the rest of Browse).
+- New _ProvinceGate widget: scopes getProvinces() to one countryId (+ optional includeUntagged), applies the same single-item-skip rule one level down into ProvinceDetailScreen, else renders _BrowseHierarchyBody.
+- _BrowseHierarchyBody: now takes countryId/countryName/includeUntagged instead of hardcoding the title "South Africa"; its own internal getProvinces() FutureBuilder filters by the same scope before rendering the province list.
+- The backend/admin side of this (getCountries/addCountry/updateCountry/deleteCountry, provinces' optional countryId field, CountryManagementSection/ProvinceManagementSection in super_admin_panel_screen.dart) already existed from an earlier round - this is the first time the public Browse screen actually reads it.
+- KNOWN GAP, not fixed this round: the national rollup queries (getNationalNotices/getNationalPrayers/getNationalCourses/getNationalApprovedMedia/getNationalProducts) take no country parameter. Once a second country exists, both countries' Browse pages will show the same national notices/prayers/etc. Needs its own follow-up pass.
+- OPERATIONAL NOTE: any province left with countryId==null disappears from Browse under ALL countries the moment a 2nd country is added, unless explicitly tagged via Super Admin -> Directory -> Provinces' edit-province country dropdown. User needs to tag the 9 existing South African provinces before/when adding Lesotho.
+- Branch: feature/browse-countries.
+
+## Wider content + nav bar alignment (2026-12-23)
+- app_theme.dart: CenteredContent's default maxWidth raised from 960 to 1200. No call site overrides maxWidth (checked via grep across lib/), so this is a single-point, app-wide change.
+- home_screen.dart (_HomeShellState.build): the hymn-player bar + NavigationBar (previously built once and handed to Scaffold.bottomNavigationBar, which always spans the FULL Scaffold width) is now built once as `navAndHymnBar` and placed depending on layout: when context.isWideForRails, it's moved OUT of bottomNavigationBar (set to null there) and into the same Expanded middle Column as widget.child, inside the body Row, so it's exactly as wide as the content column between the two rails. On narrow/phone layouts (no rails), it stays in the normal bottomNavigationBar slot, unchanged.
+- Confirmed CollapsibleSideRail's `_collapsed` field already initializes to false (side_rails.dart) - rails already start expanded, this was never actually broken.
+- Branch: feature/wide-layout-nav.
+
+## Browse header + space fixes (2026-12-23)
+- browse_screen.dart: both live _StoneHeader(...) call sites (_CountryListScreen, _BrowseHierarchyBody) replaced with the shared AppPageHeader widget (widgets/app_page_header.dart) - same widget Readings/Hymns/Map already use. Root cause of "title at the bottom": _StoneHeader put icons in their own Row, then title/subtitle in a separate Row below; AppPageHeader puts title+icons in ONE row (back button, Expanded title column, actions, profile menu) - that's the actual shared convention, not just similar-looking.
+- The private _StoneHeader class itself is left in place (not deleted) - still referenced by the confirmed-dead DioceseListScreen/ParishListScreen in the same file, so removing it would need deleting those too; out of scope for this pass.
+- browse_screen.dart: both live CenteredContent call sites given an explicit `maxWidth: double.infinity` override (not a change to the shared default in app_theme.dart). Reasoning: the shared default (960->1200 last round) exists to protect readability on continuous-text screens (Readings' Bible passages use the same default, unoverridden) - raising it globally again risks stretching that text too. Browse is a list of short rows, not prose, so it gets its own explicit override instead, scoped to just this file.
+- widgets/rail_panels.dart: HelpRailContent's "Nothing to drill into" message and ChatRailContent's shortcut button+text are now wrapped in Center instead of sitting top-aligned in the full-height rail. Cosmetic only - doesn't reduce the actual amount of empty space, just stops it reading as unused. The real fix (richer content in both rails) is still the known, larger follow-up from when the rails first shipped.
+- Branch: fix/browse-header-and-space.
+
+## Real rail content: Chat inbox + Readings jump-to-section (2026-12-23)
+- widgets/rail_panels.dart: ChatRailContent now embeds efunda_chat's own ChatInbox widget directly (same onOpen pattern as chat_home_screen.dart's ChatHomeScreen) instead of a shortcut button. A small "new message" IconButton still pushes /chat for the full person-search sheet (_NewChatSheet, private to chat_home_screen.dart) - not duplicated here.
+- widgets/page_help_content.dart: readingsHelpItems(context, {jumpToFirstReading, jumpToPsalm, jumpToSecondReading, jumpToGospel}) - all four new params optional, so HomeShell's own bare call (_syncHelpMenuForTab, on tab change, before that day's data has loaded) is unaffected and still shows the plain 3-item version.
+- screens/readings_screen.dart: added 4 stable GlobalKeys (_firstReadingAnchorKey/_psalmAnchorKey/_secondReadingAnchorKey/_gospelAnchorKey) wrapping the matching _EditableField(...) call sites via KeyedSubtree; _scrollToAnchor() uses Scrollable.ensureVisible. _load() now attaches a .then() on the loaded Future that re-registers the Help rail's menu with real scroll callbacks for whichever sections that day actually has (guarded against a stale response if the date changes again before it resolves) - this is a SECOND registration on top of the plain one initState/HomeShell already does, same "register early, enrich once real data is in" pattern already used elsewhere in this file.
+- KNOWN GAP, confirmed not a quick fix: hymns' categoryLabel field is only ever set to the literal "Manually Added" by content_courses_service.dart for anything added through hymns_admin_section.dart - there is no admin UI to set a real category/season, so "browse hymns by season" needs that admin editing added first, not just a browse-by-category menu on top of what exists today. Flagged to the project owner rather than built on unreliable data; awaiting their call on whether to build the admin editing now.
+- Branch: feature/rail-content-upgrade.

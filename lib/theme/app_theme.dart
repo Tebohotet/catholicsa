@@ -17,18 +17,50 @@ const appSerif = 'Times New Roman';
 
 /// The same centered, max-width content wrapper used on the church detail
 /// page - one definition, reused on every screen.
+///
+/// [fullScreen] (2026-12-23, project owner's own ask) lets an individual
+/// screen drop this wrapping on demand - the content then fills the whole
+/// width instead of being capped/centered. Defaults to false everywhere,
+/// so every existing call site is completely unaffected; a screen that
+/// wants the toggle holds its own local `bool _fullScreen` (see
+/// FullScreenToggleButton below) and passes it through here. Deliberately
+/// NOT persisted/remembered - the project owner's own call: every screen
+/// always starts normal (not full screen) when you open it again.
 class CenteredContent extends StatelessWidget {
   final Widget child;
   final double maxWidth;
-  const CenteredContent({super.key, required this.child, this.maxWidth = 960});
+  final bool fullScreen;
+  const CenteredContent({super.key, required this.child, this.maxWidth = 1200, this.fullScreen = false});
 
   @override
   Widget build(BuildContext context) {
+    if (fullScreen) return child;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: child,
       ),
+    );
+  }
+}
+
+/// Header icon pairing with [CenteredContent.fullScreen] - a screen drops
+/// this into its own header actions (see hymns_screen.dart/
+/// readings_screen.dart) next to its existing icons, alongside a local
+/// `bool _fullScreen` field it flips and passes to every CenteredContent
+/// on that page.
+class FullScreenToggleButton extends StatelessWidget {
+  final bool isFullScreen;
+  final VoidCallback onToggle;
+  final Color color;
+  const FullScreenToggleButton({super.key, required this.isFullScreen, required this.onToggle, this.color = Colors.white});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: isFullScreen ? 'Exit full screen' : 'Full screen',
+      icon: Icon(isFullScreen ? Icons.fullscreen_exit : Icons.fullscreen, color: color),
+      onPressed: onToggle,
     );
   }
 }
@@ -55,7 +87,21 @@ class SectionLabel extends StatelessWidget {
         children: [
           Text(numeral, style: const TextStyle(color: AppColors.brass, fontStyle: FontStyle.italic, fontFamily: appSerif, fontSize: 14)),
           const SizedBox(width: 12),
-          Text(title, style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark)),
+          // 2026-12-23: a long title (e.g. "Christmas & New Year's Mass
+          // Times") at a narrow window width threw a RenderFlex overflow
+          // error (the yellow/black hazard stripe) instead of truncating,
+          // since this Text had no Flexible wrapper or overflow handling
+          // at all - found via the project owner's own screenshot while
+          // testing the rails layout at a smaller window size, unrelated
+          // to that change. Ellipsizes instead of overflowing now.
+          Flexible(
+            child: Text(
+              title,
+              style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(child: Container(height: 1, color: AppColors.ink.withValues(alpha: 0.13))),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],

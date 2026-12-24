@@ -10,13 +10,22 @@ class Parish {
   final Map<String, bool> featureFlags; // finances, shop, comments, associations
   final String contactPhone; // parish-wide fallback if a church has none of its own
   final String contactEmail;
-  final Map<String, String> socialLinks; // e.g. {"facebook": "...", "whatsapp": "https://wa.me/27..."}
+  final String description; // free-text "about this parish" blurb, shown on its detail screen
+  final Map<String, String> socialLinks; // e.g. {"facebook": "...", "whatsapp": "...", "website": "https://..."}
   // Defaults to true so nothing already public vanishes just from this
   // field being added - same reasoning as Church.isActive. Turned off by
   // hand (Super Admin's parish list) for a parish that doesn't have real
   // data entered yet, so it doesn't show to the public - e.g. every
   // seeded/placeholder parish except the one(s) actually being worked on.
   final bool isActive;
+  // 2026-12-23, project owner's own ask ("I want to be able add the
+  // banner for the parish") - same pair, same meaning, as Church's own
+  // photoUrl/photoOverlayOpacity (see that model's own doc comments):
+  // an admin-uploaded header photo for this parish's own page, plus how
+  // much it's darkened so white title text on top of it stays readable.
+  // Nullable/defaulted the same way - most parishes won't have one set.
+  final String? photoUrl;
+  final double photoOverlayOpacity;
 
   Parish({
     required this.id,
@@ -31,8 +40,11 @@ class Parish {
     },
     this.contactPhone = '',
     this.contactEmail = '',
+    this.description = '',
     this.socialLinks = const {},
     this.isActive = true,
+    this.photoUrl,
+    this.photoOverlayOpacity = 0.35,
   });
 
   factory Parish.fromFirestore(String id, Map<String, dynamic> data) {
@@ -52,8 +64,11 @@ class Parish {
       ),
       contactPhone: data['contactPhone'] as String? ?? '',
       contactEmail: data['contactEmail'] as String? ?? '',
+      description: data['description'] as String? ?? '',
       socialLinks: Map<String, String>.from(data['socialLinks'] ?? {}),
       isActive: data['isActive'] as bool? ?? true,
+      photoUrl: data['photoUrl'] as String?,
+      photoOverlayOpacity: (data['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35,
     );
   }
 
@@ -64,8 +79,11 @@ class Parish {
         'featureFlags': featureFlags,
         'contactPhone': contactPhone,
         'contactEmail': contactEmail,
+        'description': description,
         'socialLinks': socialLinks,
         'isActive': isActive,
+        'photoUrl': photoUrl,
+        'photoOverlayOpacity': photoOverlayOpacity,
       };
 }
 

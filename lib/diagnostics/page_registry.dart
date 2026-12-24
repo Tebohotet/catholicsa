@@ -225,7 +225,18 @@ const _superAdminAccess = 'Super Admin or Developer only - enforced by SuperAdmi
 // 2026-12-14) reached only by Navigator.push, so `route` is left null
 // rather than guessed at.
 final List<PageRegistryEntry> appPages = [
-  const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart'),
+  const PageRegistryEntry(name: 'About Us (landing)', route: '/', sourceFile: 'screens/landing_screen.dart',
+      navBasics: "2026-12-22 (centering audit): hand-rolled header, body already centered via "
+          'Center+ConstrainedBox(960) - confirmed compliant, just undocumented until now. Checked 2026-12-23: '
+          'this one is NOT like the other detail screens - there is no separate stone-background title bar '
+          'at all, the whole thing (logo, "About Us" heading, intro text, "Continue" button) is one single '
+          'SingleChildScrollView. Flagging honestly rather than guessing: this may well be by design, since '
+          "it's the app's own entry/welcome screen with no back arrow and nothing to navigate away from "
+          'until the reader taps Continue - not clearly the same bug as a detail page whose header scrolls '
+          'away mid-use. Left unchanged pending the project owner\'s own call.',
+      hasDescription: 'Yes, in effect - the whole page IS an explanation of what the app does ("About Us" '
+          'heading plus the intro paragraph), just not as a short fixed-header subtitle the way other pages '
+          'have one.'),
   // 'Onboarding' removed from this list 2026-12-21 - this entry's own
   // noRouteReason had already confirmed it as dead code (nothing in
   // app.dart reached it since the carousel was removed 2026-11-28); the
@@ -233,52 +244,93 @@ final List<PageRegistryEntry> appPages = [
   // along with this entry, rather than leaving confirmed-dead code and
   // its own tracking row sitting around indefinitely.
   const PageRegistryEntry(name: 'Map', route: '/map', sourceFile: 'screens/map_screen.dart', diagnostics: mapDiagnostics,
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
+      navBasics: 'Uses the shared AppPageHeader widget. 2026-12-22 (centering audit): the project owner\'s own '
+          'rule is "everything centered except maps" - the FlutterMap canvas itself (a fixed-height '
+          "320px SizedBox, not stretched) correctly stays full-bleed, left untouched. But this screen's "
+          'separate list-view mode (a scrollable list of nearby churches shown alongside/below the map, not '
+          'part of it) was a genuine gap - that list is now wrapped in CenteredContent, matching every other '
+          'list in the app.',
+      accessRoles: 'Public - no sign-in needed.',
+      hasDescription: 'Yes - "Real coordinates, live distance from wherever you are." subtitle, confirmed '
+          '2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23: uses PageHeaderRegistrar (tabIndex 0), header sits outside '
+          'the scrolling body.'),
   const PageRegistryEntry(name: 'Browse', route: '/browse', sourceFile: 'screens/browse_screen.dart', diagnostics: browseDiagnostics,
       navBasics: "Hand-rolled header (_StoneHeader, matches AppPageHeader's look) - body content "
           'centered via CenteredContent.',
       accessRoles: 'Public - no sign-in needed. Admin controls (add church, manage parish) only show for an '
           'account that is this parish\'s own admin, or Super Admin/Developer.',
       hasDescription: 'Yes - "Every province, diocese, and parish in one place." subtitle under the title '
-          '(confirmed live, 2026-12-20).'),
+          '(confirmed live, 2026-12-20).',
+      menuFixed: 'Mixed - confirmed 2026-12-23. The top-level country list (_CountryListScreen) uses the '
+          'real AppPageHeader via PageHeaderRegistrar and is pinned. Two deeper, separately-pushed screens '
+          'further down this same hierarchy - DioceseListScreen (province picked, >1 diocese) and '
+          'ParishListScreen (diocese picked, >1 parish) - still put their own _StoneHeader inside their own '
+          'SingleChildScrollView each, so those two are NOT pinned yet. Not folded into this one Browse row '
+          'as separate registry entries since neither has its own real route (both are Navigator.push-only '
+          'steps inside Browse\'s hierarchy, same as Province/Diocese/Parish detail\'s own single-item skip).'),
   const PageRegistryEntry(name: 'Readings', route: '/readings', sourceFile: 'screens/readings_screen.dart', diagnostics: readingsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'both the title row and the date-nav row below it are now centered to match (previously the '
           'date-nav row reached the true window edges, a confirmed bug).',
       accessRoles: 'Public - no sign-in needed. The pencil "edit this page" icon only shows for a real '
           'Super Admin (isRealSuperAdminProvider).',
-      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
-          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
-          'not done yet.'),
+      hasDescription: 'Yes - "Today\'s Mass readings and reflection." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - ** FIXED, confirmed 2026-12-23 ** now uses PageHeaderRegistrar (tabIndex 2), header '
+          'sits outside the scrolling body.'),
   const PageRegistryEntry(name: 'Hymns', route: '/hymns', sourceFile: 'screens/hymns_screen.dart', diagnostics: hymnsDiagnostics,
       navBasics: '2026-12-20 (round 8): hand-rolled header, not yet migrated to the shared AppPageHeader - '
           'the header was already centered, but the search box and hymn list below it were not (confirmed '
           'from the project owner\'s own screenshot) - fixed this round to match.',
       accessRoles: 'Public - no sign-in needed. Edit mode (hide/show, add/edit a hymn) only shows for an admin.',
       hasDescription: 'Yes - "Lyrics, sheet music, and audio for every hymn." subtitle under the title '
-          '(confirmed live, 2026-12-20).'),
-  const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart'),
+          '(confirmed live, 2026-12-20).',
+      menuFixed: 'Yes - confirmed 2026-12-23: uses PageHeaderRegistrar (tabIndex 3), header sits outside '
+          'the scrolling body.'),
+  const PageRegistryEntry(name: 'Hymn PDF viewer', route: '/hymns/pdf', sourceFile: 'screens/pdf_viewer_screen.dart',
+      navBasics: '2026-12-22 (centering audit): deliberately left full-bleed, same reasoning as Map\'s own '
+          'exception - this is a full-page document viewer that already auto-fits the PDF to the screen, so '
+          'capping its width would just shrink the useful viewing area with no real benefit, not an oversight. '
+          'Confirmed 2026-12-23: uses the real AppPageHeader widget (hidden only in full-screen zoom mode, by '
+          "design) as a sibling of the scrolling Expanded body - pinned.",
+      hasDescription: 'Yes - "Hymn sheet music." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23 (hidden on purpose in full-screen mode, not a bug).'),
   const PageRegistryEntry(name: 'Church detail', route: '/church/:parishId/:churchId', sourceFile: 'screens/church_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960) (reverted back to this in '
-          'round 8, after round 7 briefly removed it by mistake). Round 10: the heart/share/QR/edit icon '
-          'row below the contact buttons was centered too - it used to hug the left edge of its own '
-          '960px-capped area, barely visible on a phone but a big, obvious gap on a wide monitor '
-          '(confirmed from the project owner\'s own screenshot).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title", '
+          'and separately "no need to have the back text, just the top title") - this was the last of the '
+          'originally-flagged 5 hand-rolled-header screens (Church/Parish/Diocese/Province/Readings) still '
+          'putting its header inside the shared body scroll view; migrated onto PageHeaderRegistrar '
+          '(tabIndex null - this screen has no tab-embedding case, unlike Parish/Province/Diocese), same as '
+          'the other 4. "Churches" / "See all the details about this church." title+subtitle replaces the '
+          'old bare back-arrow-plus-breadcrumb row. Still centered via CenteredContent underneath (unchanged '
+          "from round 8/10's own Center+ConstrainedBox(960) fix, just re-homed).",
       accessRoles: 'Public - no sign-in needed. "Manage this church" button only shows for this parish\'s '
           'own admin, or Super Admin/Developer.',
-      hasDescription: 'No - just the church name and address, no one-line explanation of what this page is.',
-      menuFixed: 'No - the whole page (header and body together) sits inside one SingleChildScrollView, '
-          'so the top bar scrolls away. Fixed by migrating onto the shared AppPageHeader (task #52/#69), '
-          'not done yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this church." subtitle '
+          'under the title.',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar, header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(name: 'Parish detail', route: '/:parishSlug', sourceFile: 'screens/parish_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Round 10: contact buttons '
-          '(phone/email/Facebook) moved out of the dark banner into their own row below it, matching '
-          "Church's own styling, with WhatsApp added.",
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title") - '
+          'rebuilt onto the same PageHeaderRegistrar mechanism Map/Browse/Readings/Hymns use (header moved '
+          'outside the scrolling body, instead of the old hand-rolled Center+ConstrainedBox(960) copy), with '
+          'a generic "Parishes" / "See all the details about this parish." title+subtitle and this parish\'s '
+          'own name underneath - same pattern now shared by Province/Diocese below. A banner photo + darken '
+          'overlay (optional, admin-set) was also added to this header, same as Church\'s own banner.',
       accessRoles: 'Public - no sign-in needed. "Manage this parish" button/admin controls only show for '
           "this parish's own admin, or Super Admin/Developer.",
-      hasDescription: 'No - just the parish name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church detail above (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this parish." subtitle under '
+          'the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-parish skip), header sits outside the scrolling body.'),
   const PageRegistryEntry(name: 'Admin Panel', route: '/admin/:parishId', sourceFile: 'screens/admin_panel_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now. Confirmed 2026-12-23: hand-rolled header (Container, stone background) '
+          'is a sibling of the scrolling Expanded body - pinned, same shape as every other page\'s header.',
+      hasDescription: '** FIXED 2026-12-23 ** - added "Add churches, set Mass times, and manage this '
+          'parish\'s notices and settings." subtitle; previously just the bare words "Admin Panel" plus '
+          'a conditional "Signed in as Priest/Secretary" line (real information, kept, now underneath).',
+      menuFixed: 'Yes - confirmed 2026-12-23.',
       accessRoles: '** FIXED 2026-12-21 ** (flagged 2026-12-20) - reached directly by this URL, this '
           "screen used to have NO access check of its own: it fetched the signed-in account's role for "
           'this parish (_role, via AuthService().getAdminProfile) but only ever used that to toggle a '
@@ -292,26 +344,96 @@ final List<PageRegistryEntry> appPages = [
           'authStateChanges-based check so a genuine admin landing here mid-auth-restore isn\'t '
           'incorrectly locked out either (see that same fix on Super Admin\'s own gate, same round). '
           'Firestore rules remain the real security boundary underneath regardless.'),
-  const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics),
+  const PageRegistryEntry(name: 'Bible', route: '/bible', sourceFile: 'screens/bible_screen.dart', diagnostics: bibleDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - this page had been wrongly assumed compliant '
+          "earlier (its only ConstrainedBox usages are maxHeight caps for dropdown/search-result popups, not "
+          'a body-width cap) - on a wide screen the actual verse text ran edge-to-edge. All four real states '
+          '(no book/chapter selected yet, chapter not available for this translation, and the main '
+          'chapter-reading view) are now wrapped in CenteredContent. Confirmed 2026-12-23: hand-rolled header '
+          '(Container, stone background) is a sibling of the scrolling body - pinned.',
+      hasDescription: 'Not a fixed subtitle, but a small-caps "headerLabel" line (e.g. the translation/'
+          'testament) always shows above the book/chapter title (headerTitle) - dynamic, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Account / Sign in', route: '/account', sourceFile: 'screens/account_screen.dart', diagnostics: accountDiagnostics,
-      navBasics: 'Uses the shared AppPageHeader widget.'),
+      navBasics: 'Corrected 2026-12-23: NOT the shared AppPageHeader widget, as this entry previously (and '
+          "wrongly) claimed - it's a hand-rolled header (Container, stone background) matching that widget's "
+          'look, same pattern as Settings/Admin Panel/Quiz/etc. Confirmed a sibling of the scrolling Expanded '
+          'body - pinned.',
+      hasDescription: 'Yes - "Sign in to save favourites and send messages." (signed out) or "Your profile, '
+          'messages, and settings." (signed in) - confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   // 2026-12-22: Messages replaced by Chat everywhere in the UI (CHAT.md
   // section 3) - /messages now just redirects to /chat in app.dart.
   // messages_inbox_screen.dart/chat_screen.dart stay on disk (CHAT.md's
   // own old-conversation migration script may still need them), just no
   // longer reachable as their own pages.
-  const PageRegistryEntry(name: 'Messages inbox (redirects to Chat)', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart'),
+  const PageRegistryEntry(name: 'Messages inbox (redirects to Chat)', route: '/messages', sourceFile: 'screens/messaging/messages_inbox_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the signed-in ListView.separated is now wrapped '
+          'in CenteredContent. The signed-out state (a compact centered message) needed no change.'),
   const PageRegistryEntry(name: 'Chat thread (old link, opens real Chat)', route: '/messages/:otherUid', sourceFile: 'screens/messaging/open_chat_screen.dart'),
+  // 2026-12-23: these 4 real, routed Chat screens (app.dart's own '/chat',
+  // '/chat/reports', '/chat/legal', '/chat/helpdesk') were missing from this
+  // catalog entirely - genuinely in the app, with real URLs, and never
+  // audited at all until now, not a gap the project owner's own pasted
+  // table could have caught either since it's an export of this same file.
+  const PageRegistryEntry(name: 'Chat', route: '/chat', sourceFile: 'screens/messaging/chat_home_screen.dart',
+      navBasics: 'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Your conversations" when signed in, "Sign in to see your conversations." '
+          'when not - confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.',
+      accessRoles: 'Public page - anyone can open it, but the real conversation list only shows once '
+          'signed in (signedIn = FirebaseAuth.instance.currentUser != null, checked directly in this '
+          'screen, confirmed 2026-12-23). "Get help"/"Helpdesk" icons only show when signed in.'),
+  const PageRegistryEntry(name: 'Chat reports', route: '/chat/reports', sourceFile: 'screens/messaging/chat_home_screen.dart',
+      navBasics: 'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Reported messages, with the messages around them" subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.',
+      accessRoles: 'Moderators (reported-message review) - this screen\'s own code (ChatReportsScreen) has '
+          'NO access check of its own; it hands off entirely to ChatReportsView, which lives in the separate '
+          'efunda_chat package (out of scope - see this engagement\'s own standing rule on that package), so '
+          'the real gate, if any, is inside that package, not confirmed from here. main.dart\'s isChatStaff() '
+          '(Super Admin/Developer) is the one app-level definition of "chat staff" that exists, but nothing '
+          'confirms ChatReportsView actually uses it.'),
+  const PageRegistryEntry(name: 'Chat legal', route: '/chat/legal', sourceFile: 'screens/messaging/chat_home_screen.dart',
+      navBasics: 'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Lawful requests, legal holds and the audit trail" subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.',
+      accessRoles: 'This screen\'s own doc comment says "Only security, the CEO office and auditors see '
+          'anything here" - but, same as Chat reports above, ChatLegalScreen itself has no access check; '
+          'that would have to be enforced inside ChatLegalView (efunda_chat package, out of scope), not '
+          'confirmed from here.'),
+  const PageRegistryEntry(name: 'Chat helpdesk', route: '/chat/helpdesk', sourceFile: 'screens/messaging/chat_home_screen.dart',
+      navBasics: 'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Support requests for your parish and CatholicSA" subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Province detail', route: '/province/:provinceId', sourceFile: 'screens/province_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title") - '
+          'same rebuild as Parish detail above: PageHeaderRegistrar (replacing the old hand-rolled '
+          'Center+ConstrainedBox(960) copy), "Provinces" / "See all the details about this province." title+'
+          'subtitle with this province\'s own name underneath, and the same optional banner photo + darken '
+          'overlay. An "Edit this province" button (name + banner, reachable right from this page) was added '
+          'next to the existing "Manage shared content" one - country reassignment deliberately stays '
+          'Super Admin -> Directory\'s own job, not duplicated here.',
       accessRoles: 'Public - no sign-in needed.',
-      hasDescription: 'No - just the province name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this province." subtitle '
+          'under the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-province skip), header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(name: 'Diocese detail', route: '/diocese/:dioceseId', sourceFile: 'screens/diocese_detail_screen.dart',
-      navBasics: 'Hand-rolled header, centered via Center+ConstrainedBox(960). Search icon added 2026-12-20 (round 8).',
+      navBasics: '** FIXED 2026-12-23 ** (project owner\'s own ask: "Center all the pages... add the title", '
+          'and separately "Diocese, provinces, Banner please") - same rebuild as Province detail above: '
+          'PageHeaderRegistrar, "Dioceses" / "See all the details about this diocese." title+subtitle, this '
+          "diocese's own Archdiocese/Diocese type badge and name kept underneath (real information, not just "
+          'decoration), and the same optional banner photo + darken overlay. An "Edit this diocese" button '
+          '(name + banner) was added next to the existing "Manage shared content" one - dioceseType/'
+          "metropolitanSeeId/province reassignment deliberately stay Super Admin -> Directory's own job.",
       accessRoles: 'Public - no sign-in needed.',
-      hasDescription: 'No - just the diocese name, no one-line explanation of what this page is (task #79).',
-      menuFixed: 'No - same reason as Church/Parish detail (one shared SingleChildScrollView), not fixed yet.'),
+      hasDescription: '** FIXED 2026-12-23 ** - yes, "See all the details about this diocese." subtitle '
+          'under the title (task #79).',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, now uses PageHeaderRegistrar (tabIndex null, or 1 when '
+          'embedded as Browse\'s own tab root by the single-diocese skip), header sits outside the '
+          'scrolling body.'),
   const PageRegistryEntry(
     name: 'Association detail',
     sourceFile: 'screens/association_detail_screen.dart',
@@ -319,9 +441,28 @@ final List<PageRegistryEntry> appPages = [
         'carry parishId but has nowhere to carry the rest. Would need a small change to this '
         "screen so it fetches the association by id itself, the way Church detail's screen does, "
         'before it could get a real route.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+        'Confirmed 2026-12-23: hand-rolled header (Container, stone background) is a sibling of the '
+        'scrolling Expanded body - pinned.',
+    hasDescription: 'No fixed subtitle under the title, which is just the association\'s own name - '
+        "but the association's own purpose text, when set, is the very first thing shown in the body "
+        'right below the header, so the page\'s point is still not left unexplained.',
+    menuFixed: 'Yes - confirmed 2026-12-23.',
   ),
-  const PageRegistryEntry(name: 'Course list', route: '/courses/:parishId/:churchId', sourceFile: 'screens/course_list_screen.dart'),
-  const PageRegistryEntry(name: 'Course detail', route: '/course/:parishId/:churchId/:courseId', sourceFile: 'screens/course_detail_screen.dart'),
+  const PageRegistryEntry(name: 'Course list', route: '/courses/:parishId/:churchId', sourceFile: 'screens/course_list_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now. Confirmed 2026-12-23: hand-rolled header (Container, stone background) '
+          'plus a separate sort-chip row are both siblings of the scrolling Expanded body - pinned.',
+      hasDescription: 'Yes - the church\'s own name (widget.churchName) shows under the "Courses" title, '
+          'confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'Course detail', route: '/course/:parishId/:churchId/:courseId', sourceFile: 'screens/course_detail_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses CenteredContent - confirmed compliant, just '
+          'undocumented until now. Confirmed 2026-12-23: hand-rolled header (Container, stone background) '
+          'is a sibling of the scrolling Expanded body - pinned.',
+      hasDescription: 'Yes - "with {catechist name}" shows under the course title (via VerifiedName), '
+          'confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(
     name: 'Lesson editor',
     sourceFile: 'screens/lesson_editor_screen.dart',
@@ -330,33 +471,122 @@ final List<PageRegistryEntry> appPages = [
         'other AdminSectionHost sub-pages (Dev Flags, Saints Database, and the rest) - a scope '
         "choice made when the Super Admin routes were added, see this file's own comment above "
         'and app.dart - not a bug.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+        'Confirmed 2026-12-23: hand-rolled header (Container, stone background) is a sibling of the '
+        'scrolling Expanded body - pinned.',
+    hasDescription: 'No subtitle - just "Edit Lesson" or "Add Lesson", which is self-evident for an '
+        'admin editing form reached from a specific course\'s own lesson list.',
+    menuFixed: 'Yes - confirmed 2026-12-23.',
   ),
-  const PageRegistryEntry(name: 'Know Your Stuff', route: '/know-your-stuff', sourceFile: 'screens/know_your_stuff_screen.dart', diagnostics: knowYourStuffDiagnostics),
+  const PageRegistryEntry(name: 'Know Your Stuff', route: '/know-your-stuff', sourceFile: 'screens/know_your_stuff_screen.dart', diagnostics: knowYourStuffDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling body '
+          '(not inside it), same as every other AppPageHeader page in this file.',
+      hasDescription: 'Yes - "Short lessons and quizzes on the faith, at your own pace." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23: AppPageHeader sits outside the scrolling body (Expanded wraps '
+          'just the list).'),
   const PageRegistryEntry(
     name: 'Quiz',
     sourceFile: 'screens/quiz_screen.dart',
     noRouteReason: 'Needs parishId + churchId + courseId + lessonId - four plain ids. Could get a '
         'route the same safe way as Course detail above, just a longer path. Not yet done.',
+    navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the question view (_buildQuestion) is '
+        'now wrapped in CenteredContent; the result view (_ResultView) needed no change, since it already '
+        'centers itself with Center + Column(mainAxisSize: min) and never stretches full-width. Confirmed '
+        '2026-12-23: hand-rolled header (Container, stone background) is a sibling of the scrolling '
+        'Expanded body - pinned.',
+    hasDescription: 'No subtitle - just "Quiz", self-evident since this screen is always reached from a '
+        'specific lesson the learner was just reading.',
+    menuFixed: 'Yes - confirmed 2026-12-23.',
   ),
-  const PageRegistryEntry(name: 'Events', route: '/events', sourceFile: 'screens/events_screen.dart', diagnostics: eventsDiagnostics),
-  const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart'),
-  const PageRegistryEntry(name: 'Settings', route: '/settings', sourceFile: 'screens/settings_screen.dart'),
-  const PageRegistryEntry(name: 'Priest profile', route: '/priest/:parishId/:priestId', sourceFile: 'screens/priest_profile_screen.dart'),
-  const PageRegistryEntry(name: 'User profile (public)', route: '/user/:uid', sourceFile: 'screens/user_profile_screen.dart'),
-  const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics),
-  const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics),
-  const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics),
-  const PageRegistryEntry(name: 'My Listings', route: '/my-listings', sourceFile: 'screens/my_listings_screen.dart'),
-  const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics),
-  const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics),
+  const PageRegistryEntry(name: 'Events', route: '/events', sourceFile: 'screens/events_screen.dart', diagnostics: eventsDiagnostics,
+      navBasics: 'Confirmed 2026-12-23: uses the real AppPageHeader widget as a sibling of the scrolling '
+          'body (not inside it).',
+      hasDescription: 'Yes - "Upcoming parish and diocese events, nearest first." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23: AppPageHeader sits outside the scrolling body.',
+      accessRoles: 'Public - no sign-in needed.'),
+  const PageRegistryEntry(name: 'Search', route: '/search', sourceFile: 'screens/search_screen.dart',
+      navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the results list is now wrapped in '
+          'CenteredContent. The scope-chip row, tab-chip row, and filter fields above it are NOT yet '
+          'centered - a deliberate, honest partial fix given the scope of this round, not hidden. Confirmed '
+          '2026-12-23: the header (title + search field + those chip/filter rows) is a sibling of the '
+          'scrolling Expanded results list - pinned.',
+      hasDescription: 'No subtitle line under the title - deliberately left alone 2026-12-23: unlike other '
+          'pages, the search field itself sits directly under "Search" and makes the page\'s purpose '
+          'self-evident; a generic subtitle above a literal search box would just be redundant.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'Settings', route: '/settings', sourceFile: 'screens/settings_screen.dart',
+      navBasics: 'Confirmed 2026-12-23: hand-rolled header (Container, stone background) is a sibling of '
+          "the scrolling Expanded body, same pinned shape as every other page's header - just not "
+          'literally AppPageHeader/PageHeaderRegistrar.',
+      hasDescription: '** FIXED 2026-12-23 ** - added "Language, notifications, privacy, and accessibility." '
+          'subtitle under the title; previously just the bare word "Settings" with nothing underneath.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'Priest profile', route: '/priest/:parishId/:priestId', sourceFile: 'screens/priest_profile_screen.dart',
+      navBasics: '2026-12-22 (centering audit): already uses Center+ConstrainedBox - confirmed compliant, '
+          'just undocumented until now. ** FIXED 2026-12-23 ** - the header (back arrow, avatar, name/role/'
+          'Pill) used to be the first item inside the same SingleChildScrollView as the whole rest of the '
+          'page, so it scrolled away - same bug, same fix, as Church/Parish/Province/Diocese detail: pulled '
+          'out as its own `header` local, made a sibling of the scrolling Expanded body instead.',
+      hasDescription: 'Yes - name, role, and a Private/Public Pill all show in the header, confirmed '
+          '2026-12-23.',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, see navBasics.'),
+  const PageRegistryEntry(name: 'User profile (public)', route: '/user/:uid', sourceFile: 'screens/user_profile_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the body (returned from inside the FutureBuilder) '
+          'is now wrapped in CenteredContent. ** FIXED 2026-12-23 ** - the header (back arrow, avatar, name, '
+          'Message button) used to be the first item inside the same scrolling Column as the whole rest of '
+          "the profile, so it scrolled away - same bug, same fix, as Church/Parish/Province/Diocese detail: "
+          'pulled out as its own `header` local, made a sibling of the scrolling Expanded body instead.',
+      hasDescription: 'Yes - the person\'s own name and email show in the header, confirmed 2026-12-23.',
+      menuFixed: '** FIXED 2026-12-23 ** - yes, see navBasics.'),
+  const PageRegistryEntry(name: 'My Bible Bookmarks', route: '/my-bible-bookmarks', sourceFile: 'screens/my_bible_bookmarks_screen.dart', diagnostics: myBibleBookmarksDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Verses you\'ve saved for later." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'My Bible Notes', route: '/my-bible-notes', sourceFile: 'screens/my_bible_notes_screen.dart', diagnostics: myBibleNotesDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Your own notes on verses you\'ve read." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'My Donations', route: '/my-donations', sourceFile: 'screens/my_donations_screen.dart', diagnostics: myDonationsDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Donations you\'ve made through the app." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'My Listings', route: '/my-listings', sourceFile: 'screens/my_listings_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Items you\'re selling in the marketplace." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'My Orders', route: '/my-orders', sourceFile: 'screens/my_orders_screen.dart', diagnostics: myOrdersDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Things you\'ve bought in the marketplace." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'My Sales', route: '/my-sales', sourceFile: 'screens/my_sales_screen.dart', diagnostics: mySalesDiagnostics,
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the AsyncSection body is now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+      hasDescription: 'Yes - "Marketplace sales and buyer messages." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Shop', route: '/shop', sourceFile: 'screens/shop_screen.dart', diagnostics: shopDiagnostics,
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.'),
+      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: 'Public - no sign-in needed.',
+      hasDescription: 'Yes - confirmed 2026-12-23 (see shop_screen.dart\'s own AppPageHeader subtitle).',
+      menuFixed: 'Yes - this is the file page_registry.dart\'s own original reference example for the '
+          'AppPageHeader-stays-pinned pattern.'),
   const PageRegistryEntry(
     name: 'Product detail',
     sourceFile: 'screens/product_detail_screen.dart',
     noRouteReason: 'Needs the whole product record passed in, not just an id - same situation as '
         'Association detail above. Needs a small screen change to fetch by id before it could get '
         'a real route.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+        'Confirmed 2026-12-23: hand-rolled header (Container, stone background) is a sibling of the '
+        'scrolling Expanded body - pinned.',
+    hasDescription: 'No subtitle under the title, which is just the product\'s own name - but price, '
+        'description and seller details are all shown right at the top of the body, so the page\'s '
+        'point is still not left unexplained.',
+    menuFixed: 'Yes - confirmed 2026-12-23.',
   ),
   const PageRegistryEntry(
     name: 'Payment gateway settings',
@@ -365,27 +595,88 @@ final List<PageRegistryEntry> appPages = [
         "it's an AdminSectionHost sub-page and was deliberately left push-only, same scope choice "
         'as Lesson editor above. Worth revisiting if admins ever need to send a direct link to '
         'this one specifically; not a bug today.',
+    navBasics: '** FIXED 2026-12-22 ** (centering audit) - body now wrapped in CenteredContent. Confirmed '
+        '2026-12-23: AppPageHeader is a sibling of the scrolling body.',
+    hasDescription: 'Yes - "How this parish gets paid for marketplace sales." subtitle, confirmed 2026-12-23.',
+    menuFixed: 'Yes - confirmed 2026-12-23.',
   ),
-  const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart'),
-  const PageRegistryEntry(name: 'Server-driven page', route: '/page/:pageId', sourceFile: 'screens/server_driven_page_screen.dart'),
+  const PageRegistryEntry(name: 'Privacy policy', route: '/privacy-policy', sourceFile: 'screens/privacy_policy_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body now wrapped in CenteredContent. Confirmed '
+          '2026-12-23: hand-rolled header (Container, stone background) is a sibling of the scrolling '
+          'Expanded body - pinned.',
+      hasDescription: 'No subtitle - just "Privacy Policy", self-evident for a legal document page.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
+  const PageRegistryEntry(name: 'Server-driven page', route: '/page/:pageId', sourceFile: 'screens/server_driven_page_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the SingleChildScrollView branch is now wrapped '
+          'in CenteredContent. Confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body, with '
+          "this server-driven page's own title/subtitle fields passed straight through as its title/subtitle.",
+      hasDescription: 'Depends on the page\'s own data - renders page[\'subtitle\'] if the Super Admin set one '
+          'when creating this page, otherwise none. Not a fixed yes/no the way a hardcoded screen is.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin hub', route: '/super-admin', sourceFile: 'screens/super_admin_hub_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Tools for managing the whole app." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23: AppPageHeader is a sibling of the scrolling body (this file\'s '
+          'own first confirmed example of the pattern).'),
   const PageRegistryEntry(name: 'Super Admin: parishes', route: '/super-admin/parishes', sourceFile: 'screens/super_admin_parishes_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Every parish and church in one list." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: directory', route: '/super-admin/directory', sourceFile: 'screens/super_admin_directory_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Countries, provinces, and the audit log." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: users', route: '/super-admin/users', sourceFile: 'screens/super_admin_users_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body '
+          '(SingleChildScrollView) now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Every signed-up user and their roles." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: store', route: '/super-admin/store', sourceFile: 'screens/super_admin_store_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "National marketplace fee and settings." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: system', route: '/super-admin/system', sourceFile: 'screens/super_admin_system_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          '(ListView.separated) now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "App-wide settings and system tools." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: designer', route: '/super-admin/designer', sourceFile: 'screens/super_admin_designer_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Branding, colours, and app-wide design tokens." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: development', route: '/super-admin/development', sourceFile: 'screens/super_admin_development_screen.dart',
-      navBasics: 'Uses the shared AppPageHeader widget.', accessRoles: _superAdminAccess),
+      navBasics: 'Uses the shared AppPageHeader widget. ** FIXED 2026-12-22 ** (centering audit) - body list '
+          'now also wrapped in CenteredContent.', accessRoles: _superAdminAccess,
+      hasDescription: 'Yes - "Developer-only tools and flags." subtitle, confirmed 2026-12-23.',
+      menuFixed: 'Yes - confirmed 2026-12-23.'),
   const PageRegistryEntry(name: 'Super Admin: full panel', route: '/super-admin/roles', sourceFile: 'screens/super_admin_panel_screen.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - the top-level SingleChildScrollView body is now '
+          'wrapped in CenteredContent. Confirmed 2026-12-23: hand-rolled header (Container, stone background) '
+          'is a sibling of the scrolling Expanded body - pinned.',
+      hasDescription: 'No fixed subtitle under "Super Admin — Roles" - but the very first line of the body '
+          'is instructional text telling the Super Admin how to search ("The person must have signed in '
+          'with Google at least once already..."), so the page\'s purpose is not left unexplained.',
+      menuFixed: 'Yes - confirmed 2026-12-23.',
       accessRoles: _superAdminAccess),
-  const PageRegistryEntry(name: 'Page Management (this screen)', route: '/page-management', sourceFile: 'screens/page_management_screen.dart'),
-  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', route: '/diagnostics', sourceFile: 'screens/our_item_page.dart'),
+  const PageRegistryEntry(name: 'Page Management (this screen)', route: '/page-management', sourceFile: 'screens/page_management_screen.dart',
+      navBasics: '** PARTIALLY FIXED 2026-12-22 ** (centering audit) - the main page list is now wrapped in '
+          'CenteredContent. The amber banner and the run controls above it are NOT yet centered - a '
+          'deliberate, honest partial fix given the scope of this round, not hidden. Confirmed 2026-12-23: '
+          'uses a real Scaffold appBar (not a hand-rolled Container) - inherently pinned by Flutter itself, '
+          'the body always scrolls underneath it.',
+      hasDescription: 'No subtitle - just "Page Management" in the AppBar title. Lower priority to fix: this '
+          'is the diagnostics tool itself, used by the project owner/developer, not by ordinary app users.',
+      menuFixed: 'Yes - confirmed 2026-12-23 (real AppBar).'),
+  const PageRegistryEntry(name: 'Diagnostics (Our Item Page)', route: '/diagnostics', sourceFile: 'screens/our_item_page.dart',
+      navBasics: '** FIXED 2026-12-22 ** (centering audit) - body list now wrapped in CenteredContent. '
+          'Confirmed 2026-12-23: uses a real Scaffold appBar (not a hand-rolled Container) - inherently '
+          'pinned by Flutter itself.',
+      hasDescription: 'Yes, dynamically - the AppBar title is "Diagnostics — {pageName}", naming whichever '
+          'page\'s checks are currently loaded.',
+      menuFixed: 'Yes - confirmed 2026-12-23 (real AppBar).'),
 ];

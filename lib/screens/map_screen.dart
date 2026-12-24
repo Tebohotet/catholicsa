@@ -12,6 +12,8 @@ import 'church_detail/map_popup.dart';
 import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../providers/page_header.dart';
+import '../widgets/app_logo.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/powered_by_badge.dart';
@@ -549,110 +551,133 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    // 2026-12-23, project owner's own ask ("I want the top nav like the
+    // bottom nav, content inside... full window width") - registered with
+    // HomeShell instead of rendered as this body's own first child, so it
+    // can be shown full width, above the Help/Chat rails, instead of
+    // squeezed into the same narrow middle column as the rest of this
+    // page. Every build re-registers (not just initState) since this
+    // reads live fields (_locationGranted, _mapVisible, _checkingFeasibility)
+    // that change via setState on this same screen - see
+    // page_header.dart's own doc comment for the full reasoning.
+    final header = Container(
+      width: double.infinity,
+      color: _stone,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Brand kicker, centered across the full header width - same
+          // widget/placement as AppPageHeader's own (2026-12-23, project
+          // owner: "I like this the app name on top... please put it on
+          // other pages so I can see how it looks").
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Center(
+              child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
+            ),
+          ),
+          // 2026-12-20, project owner's own ask (item 7 of the big
+          // list): "I need Map to have the same icons as the one
+          // we have on other pages... I do not want the app to
+          // look like pages patched together." Map was the one
+          // screen not yet embedding QuickNavIcons/ProfileMenuButton
+          // in its own header, the shared row Browse/Readings/
+          // Hymns already had - this brings it in line with those.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Font/size matched to AppPageHeader (2026-12-20,
+                    // project owner's own ask: "Use the same format as the
+                    // one in Map, the font and the size, on every page") -
+                    // Map was actually the one page NOT matching that shared
+                    // style (plain sans-serif 17px here vs. appSerif 22px
+                    // everywhere else), so this brings Map in line with the
+                    // standard rather than the other way around; the title+
+                    // description PATTERN itself (this is what the project
+                    // owner pointed at as the example to copy) is unchanged.
+                    const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
+                    const SizedBox(height: 2),
+                    Text('Real coordinates, live distance from wherever you are.',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                  ],
+                ),
+              ),
+              const QuickNavIcons(),
+              const ProfileMenuButton(embedded: true),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              // Granted: nothing left to ask, so this button just
+              // isn't shown. Denied: this is the only button shown
+              // at all, so there's always a way to retry/grant
+              // later. Still-checking (null, the instant right
+              // after this screen opens): shown by default so the
+              // row isn't empty for that first flash of a frame.
+              if (_locationGranted != true)
+                FilledButton.icon(
+                  key: _useLocationKey,
+                  style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
+                  onPressed: _useMyLocation,
+                  icon: const Icon(Icons.my_location, size: 15),
+                  label: const Text('Use my location', style: TextStyle(fontSize: 12)),
+                ),
+              if (_locationGranted != false) ...[
+                if (_mapVisible && _selectedChurchId != null)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
+                    onPressed: _showAll,
+                    icon: const Icon(Icons.zoom_out_map, size: 15),
+                    label: const Text('Show all', style: TextStyle(fontSize: 12)),
+                  ),
+                OutlinedButton.icon(
+                  key: _hideMapKey,
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
+                  onPressed: () {
+                    setState(() => _mapVisible = !_mapVisible);
+                    _mapMessageHideTimer?.cancel();
+                    if (!_mapVisible) {
+                      setState(() => _showMapHiddenMessage = true);
+                      _mapMessageHideTimer = Timer(const Duration(seconds: 10), () {
+                        if (mounted) setState(() => _showMapHiddenMessage = false);
+                      });
+                    }
+                  },
+                  icon: Icon(_mapVisible ? Icons.map_outlined : Icons.map, size: 15),
+                  label: Text(_mapVisible ? 'Hide map' : 'Show map', style: const TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  key: _canIMakeItKey,
+                  style: OutlinedButton.styleFrom(foregroundColor: _brass, side: const BorderSide(color: _brass, width: 1.5), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
+                  onPressed: _checkingFeasibility ? null : _checkCanIStillMakeIt,
+                  icon: _checkingFeasibility
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _brass))
+                      : const Icon(Icons.access_time_filled, size: 15),
+                  label: const Text('Can I make it?', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              color: _stone,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 2026-12-20, project owner's own ask (item 7 of the big
-                  // list): "I need Map to have the same icons as the one
-                  // we have on other pages... I do not want the app to
-                  // look like pages patched together." Map was the one
-                  // screen not yet embedding QuickNavIcons/ProfileMenuButton
-                  // in its own header, the shared row Browse/Readings/
-                  // Hymns already had - this brings it in line with those.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Font/size matched to AppPageHeader (2026-12-20,
-                            // project owner's own ask: "Use the same format as the
-                            // one in Map, the font and the size, on every page") -
-                            // Map was actually the one page NOT matching that shared
-                            // style (plain sans-serif 17px here vs. appSerif 22px
-                            // everywhere else), so this brings Map in line with the
-                            // standard rather than the other way around; the title+
-                            // description PATTERN itself (this is what the project
-                            // owner pointed at as the example to copy) is unchanged.
-                            const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
-                            const SizedBox(height: 2),
-                            Text('Real coordinates, live distance from wherever you are.',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      const QuickNavIcons(),
-                      const ProfileMenuButton(embedded: true),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      // Granted: nothing left to ask, so this button just
-                      // isn't shown. Denied: this is the only button shown
-                      // at all, so there's always a way to retry/grant
-                      // later. Still-checking (null, the instant right
-                      // after this screen opens): shown by default so the
-                      // row isn't empty for that first flash of a frame.
-                      if (_locationGranted != true)
-                        FilledButton.icon(
-                          key: _useLocationKey,
-                          style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
-                          onPressed: _useMyLocation,
-                          icon: const Icon(Icons.my_location, size: 15),
-                          label: const Text('Use my location', style: TextStyle(fontSize: 12)),
-                        ),
-                      if (_locationGranted != false) ...[
-                        if (_mapVisible && _selectedChurchId != null)
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
-                            onPressed: _showAll,
-                            icon: const Icon(Icons.zoom_out_map, size: 15),
-                            label: const Text('Show all', style: TextStyle(fontSize: 12)),
-                          ),
-                        OutlinedButton.icon(
-                          key: _hideMapKey,
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
-                          onPressed: () {
-                            setState(() => _mapVisible = !_mapVisible);
-                            _mapMessageHideTimer?.cancel();
-                            if (!_mapVisible) {
-                              setState(() => _showMapHiddenMessage = true);
-                              _mapMessageHideTimer = Timer(const Duration(seconds: 10), () {
-                                if (mounted) setState(() => _showMapHiddenMessage = false);
-                              });
-                            }
-                          },
-                          icon: Icon(_mapVisible ? Icons.map_outlined : Icons.map, size: 15),
-                          label: Text(_mapVisible ? 'Hide map' : 'Show map', style: const TextStyle(fontSize: 12)),
-                        ),
-                        OutlinedButton.icon(
-                          key: _canIMakeItKey,
-                          style: OutlinedButton.styleFrom(foregroundColor: _brass, side: const BorderSide(color: _brass, width: 1.5), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
-                          onPressed: _checkingFeasibility ? null : _checkCanIStillMakeIt,
-                          icon: _checkingFeasibility
-                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _brass))
-                              : const Icon(Icons.access_time_filled, size: 15),
-                          label: const Text('Can I make it?', style: TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
+            // Registers `header` with HomeShell only while Map (tab index
+            // 0) is the active tab - see PageHeaderRegistrar's own doc
+            // comment in page_header.dart for why a plain one-shot
+            // registerPageHeader call from build() isn't enough here.
+            PageHeaderRegistrar(tabIndex: 0, header: header),
             const _DailyVerseCard(),
 
             if (_feasibleMasses != null)
@@ -964,7 +989,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 ),
 
               Expanded(
-                child: ListView.builder(
+                child: CenteredContent(
+                  child: ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: _sortedChurches.length,
                   itemBuilder: (context, i) {
@@ -1091,7 +1117,12 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                                   Expanded(
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(backgroundColor: _stone),
-                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
+                                      // backTo (2026-12-23, "Back button only
+                                      // takes me to map" report) - this one
+                                      // really is reached from Map, so Map
+                                      // is the correct fallback here; now
+                                      // explicit rather than incidental.
+                                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
                                       child: const Text('More Info'),
                                     ),
                                   ),
@@ -1102,6 +1133,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       ),
                     );
                   },
+                ),
                 ),
               ),
             ],

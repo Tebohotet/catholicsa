@@ -317,6 +317,13 @@ class _SignedInView extends ConsumerWidget {
                 radius: 28,
                 backgroundColor: AppColors.paperDark,
                 backgroundImage: user.photoURL != null ? NetworkImage(user.photoURL!) : null,
+                // 2026-12-23: same Google avatar CDN rate-limit (HTTP 429)
+                // fix as super_admin_users_screen.dart and
+                // user_profile_screen.dart - swallowing the error here
+                // rather than also swapping the fallback initial back in,
+                // since this is a ConsumerWidget with no local state and
+                // only ever shows the signed-in person's own one avatar.
+                onBackgroundImageError: user.photoURL != null ? (exception, stackTrace) {} : null,
                 child: user.photoURL == null
                     ? Text((user.displayName ?? '?').substring(0, 1).toUpperCase(), style: const TextStyle(fontFamily: appSerif, fontSize: 20, color: AppColors.stone))
                     : null,
@@ -524,7 +531,12 @@ class _SignedInView extends ConsumerWidget {
                 leading: const Icon(Icons.favorite, color: Colors.redAccent, size: 20),
                 title: Text(c.name),
                 subtitle: Text(c.address, maxLines: 1, overflow: TextOverflow.ellipsis),
-                onTap: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id),
+                // backTo/backLabel (2026-12-23, project owner's own "Back
+                // button only takes me to map" report) - this list IS
+                // Account's own favourites, so Back from here should return
+                // to Account, not fall through to the church's own parish
+                // (ChurchDetailScreen's own default) or Map.
+                onTap: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Account', backTo: '/account'),
               )).toList(),
             ),
           ),

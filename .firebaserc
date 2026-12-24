@@ -1,5 +1,21 @@
 {
   "projects": {
     "default": "catholicsa-61b87"
-  }
+  },
+  "targets": {
+    "catholicsa-61b87": {
+      "hosting": {
+        "app": [
+          "catholicsa-61b87"
+        ],
+        "docs": [
+          "catholicsa-docs"
+        ],
+        "developer": [
+          "catholicsa-developer"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

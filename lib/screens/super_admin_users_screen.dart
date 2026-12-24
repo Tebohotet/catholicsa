@@ -70,7 +70,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
           children: [
             const AppPageHeader(title: 'Users', subtitle: 'Every signed-up user and their roles.'),
             Expanded(
-              child: SingleChildScrollView(
+              child: CenteredContent(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,6 +112,7 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
                     )),
                   ],
                 ),
+                ),
               ),
             ),
           ],
@@ -135,6 +137,18 @@ class _UserResultTileState extends State<_UserResultTile> {
   late TextEditingController _phoneCtrl;
   bool _saving = false;
   Future<List<Map<String, dynamic>>>? _adminOfFuture;
+  // 2026-12-23: real console errors the project owner flagged - Google's
+  // own avatar CDN (lh3.googleusercontent.com) rate-limits this client
+  // (HTTP 429) when a long Users list asks for many different people's
+  // photos at once; Google's 429 response body is an HTML error page,
+  // not an image, so NetworkImage then also throws its own
+  // ImageCodecException trying to decode HTML as a picture - two errors
+  // from one root cause. Not something fixable here on our side (short
+  // of building our own caching image-proxy, a much bigger feature) -
+  // just making it fail quietly: once a photo fails to load, this tile
+  // falls back to the plain person icon instead of a blank circle and a
+  // loud console exception.
+  bool _avatarFailed = false;
 
   @override
   void initState() {
@@ -211,10 +225,20 @@ class _UserResultTileState extends State<_UserResultTile> {
     final lastSeen = u['lastSeen'] as Timestamp?;
     final online = _isOnline(lastSeen);
     final lastPage = u['lastPage'] as String?;
+    // 2026-12-23: fixing a real console warning the project owner flagged
+    // ("ListTile background color or ink splashes may be invisible") -
+    // this Container's own `color` painted a ColoredBox UNDER the ListTile
+    // below, which is exactly the case Flutter's own assertion warns
+    // about: a ListTile paints its tap ink-splash/highlight on the
+    // nearest Material ancestor, and a plain ColoredBox isn't one, so the
+    // splash was rendering invisibly. Material paints the same flat
+    // background color AND gives the ListTile a real surface to splash
+    // on - visually identical, tap feedback now actually visible.
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      color: AppColors.paperDark,
-      child: Column(
+      child: Material(
+        color: AppColors.paperDark,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
@@ -222,8 +246,13 @@ class _UserResultTileState extends State<_UserResultTile> {
             leading: Stack(
               clipBehavior: Clip.none,
               children: [
-                u['photoUrl'] != null
-                    ? CircleAvatar(backgroundImage: NetworkImage(u['photoUrl']))
+                u['photoUrl'] != null && !_avatarFailed
+                    ? CircleAvatar(
+                        backgroundImage: NetworkImage(u['photoUrl']),
+                        onBackgroundImageError: (exception, stackTrace) {
+                          if (mounted) setState(() => _avatarFailed = true);
+                        },
+                      )
                     : const CircleAvatar(child: Icon(Icons.person, size: 18)),
                 // Small green/grey dot, same "online right now" convention
                 // as most chat apps - deliberately subtle (no label on the
@@ -317,6 +346,7 @@ class _UserResultTileState extends State<_UserResultTile> {
               ),
             ),
         ],
+        ),
       ),
     );
   }

@@ -153,7 +153,8 @@ class _QuizScreenState extends State<QuizScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     final type = q['type'] as String? ?? 'multipleChoice';
-    return Padding(
+    return CenteredContent(
+      child: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,6 +189,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

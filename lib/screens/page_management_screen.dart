@@ -270,7 +270,8 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
               valueListenable: pageRunState,
               builder: (context, snap, _) {
                 final entries = _sorted();
-                return ListView.builder(
+                return CenteredContent(
+                  child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   itemCount: entries.length,
                   itemBuilder: (context, i) => _PageEntryTile(
@@ -278,6 +279,7 @@ class _PageManagementScreenState extends State<PageManagementScreen> {
                     snapshot: snap,
                     selected: _selected.contains(entries[i].name),
                     onSelectedChanged: (v) => _toggleSelected(entries[i].name, v),
+                  ),
                   ),
                 );
               },

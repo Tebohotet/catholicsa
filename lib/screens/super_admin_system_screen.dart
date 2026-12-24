@@ -33,6 +33,7 @@ class SuperAdminSystemScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'System', subtitle: 'App-wide settings and system tools.'),
             Expanded(
+              child: CenteredContent(
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,
@@ -44,6 +45,7 @@ class SuperAdminSystemScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: item.builder)),
                   );
                 },
+              ),
               ),
             ),
           ],

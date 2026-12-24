@@ -262,8 +262,21 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Text('Admin Panel', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
+                        // 2026-12-23 (project owner's own ask: "edit the
+                        // docs to mention what every page does") - a real
+                        // one-line description, same convention as every
+                        // other page's header; "Signed in as..." is real
+                        // information too, so it stays as its own second
+                        // line underneath rather than being replaced.
+                        Text(
+                          'Add churches, set Mass times, and manage this parish\'s notices and settings.',
+                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         if (_role != null) Text('Signed in as ${_role == 'priest' ? 'Priest' : 'Secretary'}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),

@@ -17,6 +17,7 @@ class SuperAdminDevelopmentScreen extends StatelessWidget {
           children: [
             const AppPageHeader(title: 'Development', subtitle: 'Developer-only tools and flags.'),
             Expanded(
+              child: CenteredContent(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -27,6 +28,7 @@ class SuperAdminDevelopmentScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(title: 'Dev Flags', child: DevFlagsSection()))),
                   ),
                 ],
+              ),
               ),
             ),
           ],

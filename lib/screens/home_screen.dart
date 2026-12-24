@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import 'package:efunda_chat/efunda_chat.dart';
+import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
 import '../services/presence_service.dart';
@@ -8,7 +11,12 @@ import '../services/security_log_service.dart';
 import '../theme/app_theme.dart';
 import '../services/hymn_player_service.dart';
 import '../providers/page_diagnostics_provider.dart';
+import '../providers/page_help_menu.dart';
+import '../providers/page_header.dart';
 import '../diagnostics/page_registry.dart';
+import '../widgets/side_rails.dart';
+import '../widgets/rail_panels.dart';
+import '../widgets/page_help_content.dart';
 import '../app.dart';
 
 /// One real Navigator per bottom-nav tab - built and owned by go_router's
@@ -123,6 +131,28 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _lastRealTabIndex = 0; // Map, same sensible default as before.
+  // 2026-12-23 (project owner's own screenshot: the OLD Church detail
+  // header - banner photo and all - still showing above Chat's own real
+  // "Chat" header after navigating there). Used to be tracked as
+  // `int? _lastHeaderRealIndex`, keyed off realIndex alone - that caught
+  // every transition involving a real tab (0-3) fine, but missed the
+  // specific case this bug needs: leaving ONE non-tab page (Church
+  // detail, realIndex null) for ANOTHER non-tab page that doesn't
+  // register its own header (Chat, also realIndex null). realIndex
+  // itself never changes in that case (null -> null), so the old
+  // `realIndex != _lastHeaderRealIndex` check never fired and
+  // currentPageHeader just kept whatever Church detail's own
+  // PageHeaderRegistrar had registered, forever - HomeShell's external
+  // header slot had no reason to know Chat wasn't going to overwrite it.
+  // Tracking the full path instead of just the tab index catches this
+  // too: ANY real navigation now clears the slot first, and whichever
+  // new page DOES use PageHeaderRegistrar (Map/Browse/Readings/Hymns/
+  // Church/Parish/Province/Diocese) simply re-registers its own header a
+  // moment later via its own postFrameCallback, same as before - a page
+  // that doesn't use it (Chat and the rest) now correctly shows nothing
+  // in this external slot instead of a stale leftover from wherever the
+  // person was before.
+  String? _lastHeaderPath;
   String? _lastTrackedPath;
   Timer? _presenceHeartbeat;
 
@@ -212,6 +242,56 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  // Help/drill-down rail content (2026-12-23) - same "HomeShell decides,
+  // driven by the current tab" pattern as _syncDiagnosticsForTab right
+  // above, for the same reason: the 4 tabs stay alive in the background
+  // once built (StatefulShellRoute doesn't dispose a tab just because
+  // you switched away), so a one-time registration from each screen's own
+  // initState would go stale the moment a different tab overwrote the
+  // same shared notifier. Map and Browse don't have anything registered
+  // for them yet, so switching to either clears the rail back to its
+  // empty state rather than showing a leftover Readings/Hymns menu.
+  void _syncHelpMenuForTab(int index, BuildContext context) {
+    switch (index) {
+      case 2:
+        registerPageHelpMenu('Readings', readingsHelpItems(context));
+        break;
+      case 3:
+        registerPageHelpMenu('Hymns', hymnsHelpItems(context));
+        break;
+      default:
+        clearPageHelpMenu();
+    }
+  }
+
+  // Full-width page header (2026-12-23, project owner's own ask: "I want
+  // the top nav like the bottom nav, content inside. help, screen, and
+  // chat, on that space"). Unlike _syncDiagnosticsForTab/_syncHelpMenuForTab
+  // above, there's no single static function this can call per tab -
+  // Map's header alone reads live fields off _MapScreenState (location
+  // permission, whether the map is currently shown) and calls its own
+  // instance methods, so only that screen itself can build it. Each of
+  // the 4 main tabs registers its OWN header directly from its own
+  // build() instead (see page_header.dart's own doc comment on scope).
+  //
+  // 2026-12-23, project owner's own repro: tap from Map over to Browse
+  // (the single-active-parish case, where Browse's own tab root is really
+  // ParishDetailScreen reached through app.dart's '/browse' redirect) and
+  // Map's own header ("Find a Church"/"Use my location") stays stuck on
+  // screen, with Browse's real content underneath it. This used to only
+  // clear the slot when leaving to a NON-tab page (index == null), on the
+  // assumption that switching to any of the 4 real tabs always re-registers
+  // its own header fast enough to simply overwrite the old one - true for
+  // the plain hierarchy view, but ParishDetailScreen's own header sits
+  // behind a FutureBuilder (it waits on its own Firestore fetch before
+  // anything, registrar included, is even in the tree), so there's a real
+  // window where the OLD tab's header is still the last thing registered.
+  // Clearing unconditionally on every real tab change closes that window
+  // instead of relying on a race: worst case a one-frame blank gap while
+  // the new tab's own PageHeaderRegistrar catches up, never a stuck wrong
+  // header.
+  void _syncHeaderForTab(int? index) => clearPageHeader();
+
   // Tapping a destination that's already the real current tab resets that
   // tab's own history back to its root (go_router's documented way to do
   // this - the StatefulShellRoute equivalent of popUntil((r) => r.isFirst)),
@@ -235,10 +315,25 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
     final realIndex = _realTabIndexForPath(path);
+    // Set synchronously, every build (not deferred) - see activeTabIndex's
+    // own doc comment in page_header.dart for why this exists: each of the
+    // 4 tabs' build() can fire even while backgrounded, so they each check
+    // this value before actually registering their header, to make sure
+    // only the genuinely visible one wins.
+    activeTabIndex.value = realIndex;
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncDiagnosticsForTab(realIndex);
+        if (mounted) {
+          _syncDiagnosticsForTab(realIndex);
+          _syncHelpMenuForTab(realIndex, context);
+        }
+      });
+    }
+    if (path != _lastHeaderPath) {
+      _lastHeaderPath = path;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncHeaderForTab(realIndex);
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;
@@ -260,35 +355,245 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) => SecurityLogService.recordPageView(path));
     }
 
-    return Scaffold(
-      body: widget.child,
-      // A Column, not just the NavigationBar directly - the mini
-      // hymn-player bar sits directly above the nav bar whenever a hymn
-      // is loaded, and disappears entirely the instant nothing's playing
-      // (AnimatedBuilder listens to HymnPlayerService.instance, a
-      // ChangeNotifier, so this rebuilds on its own the moment
-      // play/pause/stop happens anywhere in the app). This sits in
-      // HomeShell's own Scaffold, which now stays on screen under every
-      // single page in the app, tab or not.
-      bottomNavigationBar: AnimatedBuilder(
-        animation: HymnPlayerService.instance,
-        builder: (context, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (HymnPlayerService.instance.hasTrack) const _MiniHymnPlayerBar(),
-            NavigationBar(
-              selectedIndex: displayIndex,
-              onDestinationSelected: _onDestinationSelected,
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
-                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
-              ],
-            ),
-          ],
-        ),
+    // A Column, not just the NavigationBar directly - the mini
+    // hymn-player bar sits directly above the nav bar whenever a hymn is
+    // loaded, and disappears entirely the instant nothing's playing
+    // (AnimatedBuilder listens to HymnPlayerService.instance, a
+    // ChangeNotifier, so this rebuilds on its own the moment
+    // play/pause/stop happens anywhere in the app).
+    final navAndHymnBar = AnimatedBuilder(
+      animation: HymnPlayerService.instance,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (HymnPlayerService.instance.hasTrack) const _MiniHymnPlayerBar(),
+          NavigationBar(
+            selectedIndex: displayIndex,
+            onDestinationSelected: _onDestinationSelected,
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+              NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Browse'),
+              NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Readings'),
+              NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music), label: 'Hymns'),
+            ],
+          ),
+        ],
       ),
+    );
+
+    return Scaffold(
+      // Rails-only-in-the-middle-band layout (2026-12-23, project owner's
+      // own ask, 3rd pass on this exact area: "look at the nav bars they
+      // are cutting, I need them full... full window width... I want the
+      // top nav like the bottom nav, content inside. help, screen, and
+      // chat, on that space"). Confirmed via AskUserQuestion: the header
+      // bar and the bottom nav bar should BOTH span the full window width,
+      // edge to edge, with the Help/Chat rails running only in the band
+      // between them - not the full window height like the previous two
+      // rounds had it.
+      //
+      // The real obstacle: a page's own header was always built INLINE,
+      // as the first child of that page's own body - there was no way for
+      // HomeShell to pull it out on its own. Fixed by having each of the
+      // 4 main tabs (Map/Browse/Readings/Hymns - see page_header.dart's
+      // own doc comment on why only these 4 so far, and why it's each
+      // screen's own job to register, not a single function HomeShell can
+      // call per tab the way _syncDiagnosticsForTab/_syncHelpMenuForTab
+      // do) register its own header widget instead of rendering it
+      // in-place; HomeShell renders whatever's registered here, full
+      // width, ABOVE the rails row, and the bottom nav bar goes back in
+      // Scaffold's own bottomNavigationBar slot (which is always full
+      // width by definition - no manual alignment trick needed for it any
+      // more). Every other screen not yet migrated (Parish/Church/Diocese/
+      // Province detail, Account, Settings, etc.) has nothing registered,
+      // so this slot renders nothing and that screen's own inline header
+      // still shows inside the narrower rails row, same as before this
+      // round - see page_header.dart for the honest scope note.
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: ValueListenableBuilder<Widget?>(
+              valueListenable: currentPageHeader,
+              builder: (context, header, _) => header ?? const SizedBox.shrink(),
+            ),
+          ),
+          Expanded(
+            // Side rails (2026-12-23, project owner's own plan: help/
+            // drill-down on the left, chat shortcut on the right, both
+            // collapsible, "so the screen looks clean"). Wide screens get
+            // the persistent rails, now confined to this middle band only;
+            // narrower ones (most phones) get the same content through two
+            // small on-demand buttons instead - see side_rails.dart for why
+            // a permanent rail doesn't work there.
+            // 2026-12-23 fix, project owner's own repro ("full screen then
+            // no going back, nav bar now is faulty" - a fresh screenshot
+            // showed a stale header, a missing bottom nav bar, the works):
+            // the very first version of this fullscreen fix swapped this
+            // whole slot between `Row(...Expanded(child: widget.child)...)`
+            // and plain `widget.child` depending on
+            // fullScreenRailsHiddenForTab. That moves widget.child to a
+            // different depth/parent chain the instant fullscreen toggles -
+            // Flutter can't match that up with the previous frame, so it
+            // tears down and rebuilds the ENTIRE tab/navigation subtree
+            // underneath (every tab's own State, go_router's own
+            // StatefulNavigationShell bookkeeping, all of it) rather than
+            // just resizing a sibling. Fixed by never moving widget.child
+            // at all: it stays the Row's middle Expanded child (or the
+            // Stack's first child) in every single state this slot can be
+            // in - fullscreen only ever swaps a SIBLING for
+            // SizedBox.shrink(), which Flutter can resize around safely.
+            // 2026-12-23, project owner's own ask, verbatim: "I don't like
+            // this moving when the chat is open, can't we use hide and
+            // show, than to move staff around, it is hurting my brain." -
+            // this wide-mode slot used to be a Row with the rails as real
+            // flex siblings of the content, so opening/closing either one
+            // physically reflowed and resized widget.child out from under
+            // whatever the person was reading. Changed to a Stack instead:
+            // widget.child now always gets the FULL width of this slot,
+            // every time, rail state or no - the rails just paint on top of
+            // it, flush to their own edge, the same "floats over, doesn't
+            // push" behaviour the narrow/phone layout below already had via
+            // RailQuickButtons. A rail that's actually expanded will visibly
+            // sit over the outer edge of the content while it's open (by
+            // design - that's what "hide and show" means here, as opposed
+            // to "resize"), but nothing underneath ever shifts position.
+            child: context.isWideForRails
+                ? Stack(
+                    children: [
+                      Positioned.fill(child: widget.child),
+                      // 2026-12-23, project owner's own ask ("no need to
+                      // show empty tile"): Map/Browse have nothing
+                      // registered here (see _syncHelpMenuForTab's own
+                      // default case) - rather than show the rail with its
+                      // "Nothing to drill into on this page yet." empty
+                      // state, skip rendering it at all on those pages.
+                      // Also hidden while this tab wants fullscreen (see
+                      // this Expanded's own doc comment above) - same "no
+                      // going back" fix, same reasoning: swap for
+                      // SizedBox.shrink(), never touch widget.child's own
+                      // position above.
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: fullScreenRailsHiddenForTab,
+                          builder: (context, fsTab, _) {
+                            if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            return ValueListenableBuilder<PageHelpMenu?>(
+                              valueListenable: currentPageHelpMenu,
+                              builder: (context, menu, _) {
+                                if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
+                                return CollapsibleSideRail(
+                                  title: 'Help',
+                                  icon: Icons.help_outline,
+                                  child: const HelpRailContent(),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      // Same ask, the sign-in half of it ("hide it, when
+                      // the user clicks on it prompt them to sign in"): a
+                      // signed-out visitor can't use the conversation list
+                      // anyway, so this rail stays in its collapsed,
+                      // tab-only form for them - tapping it opens Account's
+                      // own sign-in form (same destination every other
+                      // "Sign in" in the app already uses) instead of
+                      // expanding into content they'd just see a
+                      // "sign in to see your messages" placeholder in. Also
+                      // hidden during fullscreen, same reasoning as Help.
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: fullScreenRailsHiddenForTab,
+                          builder: (context, fsTab, _) {
+                            if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            return StreamBuilder<User?>(
+                              stream: AuthService().authStateChanges,
+                              initialData: AuthService().currentUser,
+                              builder: (context, snap) {
+                                final signedIn = snap.data != null;
+                                // 2026-12-23, project owner's own ask ("hide
+                                // the chat on map unless there is a message")
+                                // - this rail used to always start expanded
+                                // for anyone signed in, regardless of whether
+                                // there was anything new to actually look at,
+                                // which is exactly what ate width on every
+                                // page (Map included) for no reason. Starts
+                                // collapsed now unless efunda_chat's own
+                                // unread count says otherwise - see
+                                // CollapsibleSideRail's own initiallyCollapsed
+                                // field for how a later message (arriving
+                                // while this is already mounted) still opens
+                                // it, same as a fresh mount would.
+                                // 2026-12-24, project owner's own ask: a
+                                // signed-out visitor used to still see this
+                                // rail's collapsed tab (locked, "Sign in to
+                                // chat" on tap) - removed entirely for them
+                                // now instead, rather than shown then
+                                // immediately refused. Signed-in behaviour
+                                // (collapsed/expanded by unread count) is
+                                // unchanged.
+                                if (!signedIn) return const SizedBox.shrink();
+                                return StreamBuilder<int>(
+                                  stream: EfundaChat.service.unreadTotal(),
+                                  initialData: 0,
+                                  builder: (context, unreadSnap) {
+                                    final hasUnread = (unreadSnap.data ?? 0) > 0;
+                                    return CollapsibleSideRail(
+                                      title: 'Chat',
+                                      icon: Icons.chat_bubble_outline,
+                                      onRight: true,
+                                      initiallyCollapsed: !hasUnread,
+                                      child: const ChatRailContent(),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      widget.child,
+                      ValueListenableBuilder<int?>(
+                        valueListenable: fullScreenRailsHiddenForTab,
+                        builder: (context, fsTab, _) {
+                          if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                          return ValueListenableBuilder<PageHelpMenu?>(
+                            valueListenable: currentPageHelpMenu,
+                            builder: (context, menu, _) => StreamBuilder<User?>(
+                              stream: AuthService().authStateChanges,
+                              initialData: AuthService().currentUser,
+                              builder: (context, snap) {
+                                final signedIn = snap.data != null;
+                                return RailQuickButtons(
+                                  helpContent: const HelpRailContent(),
+                                  chatContent: const ChatRailContent(),
+                                  showHelp: menu != null && menu.items.isNotEmpty,
+                                  showChat: signedIn,
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+      // Always Scaffold's own slot now, wide or narrow - it's full width by
+      // definition, which is exactly what's wanted on both layouts now.
+      bottomNavigationBar: navAndHymnBar,
     );
   }
 }

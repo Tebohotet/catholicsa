@@ -25,13 +25,18 @@ class PriestProfileScreen extends StatelessWidget {
           final isPrivate = p['isPrivate'] as bool? ?? false;
           final initials = name.split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(2).join();
 
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SafeArea(
-                  bottom: false,
-                  child: Container(
+          // 2026-12-23 (page-audit: "center all the pages, keep the app
+          // constant on every page") - this whole screen, header included,
+          // used to be one SingleChildScrollView, so the header (back
+          // arrow, avatar, name/role/Pill) scrolled away with the body -
+          // same bug, same fix, as Church/Parish/Province/Diocese detail
+          // and User profile just above: header pulled out as its own
+          // `header` local and made a sibling of the scrolling Expanded
+          // body instead. No PageHeaderRegistrar - this screen is never a
+          // HomeShell tab root, always reached by a plain push.
+          final header = SafeArea(
+            bottom: false,
+            child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                     decoration: const BoxDecoration(
@@ -71,11 +76,17 @@ class PriestProfileScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Padding(
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,9 +139,10 @@ class PriestProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                  ),
+                ),
               ],
-            ),
-          );
+            );
         },
       ),
     );
