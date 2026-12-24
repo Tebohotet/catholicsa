@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/share_button.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/variable_sections.dart';
@@ -436,22 +437,6 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          InkWell(
-                                            onTap: () => _openParish(context, parish),
-                                            child: Container(
-                                              margin: const EdgeInsets.only(bottom: 6),
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                              decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(parish.name.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                                                  const SizedBox(width: 3),
-                                                  const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
                                           // Project owner's own ask ("the title for this page is
                                           // church page, and it must be the same so every church,
                                           // with a little description, so as the Parish page") -
@@ -485,6 +470,11 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                               ),
                                         ],
                                       ),
+                                      // 2026-12-24, project owner's own ask - moved
+                                      // below the title/description/address instead
+                                      // of above them (see ParentBreadcrumbBadge's
+                                      // own doc comment).
+                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish)),
                                     ],
                                   ),
                                 ),

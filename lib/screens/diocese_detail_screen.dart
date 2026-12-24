@@ -6,6 +6,7 @@ import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
@@ -158,39 +159,6 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // 2026-12-24, project owner's own ask - same
-                          // parent-badge pattern as Church (-> Parish) and
-                          // Parish (-> Diocese): this diocese's own
-                          // province, one level up. Small scoped fetch of
-                          // its own, same reasoning as Parish's own copy -
-                          // the province isn't known until diocese['provinceId']
-                          // is, so it doesn't block the rest of this page.
-                          if (diocese['provinceId'] != null)
-                            FutureBuilder<Map<String, dynamic>>(
-                              future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
-                              builder: (context, provinceSnap) {
-                                final provinceName = provinceSnap.data?['name'] as String?;
-                                if (provinceName == null) return const SizedBox.shrink();
-                                return InkWell(
-                                  onTap: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (_) => ProvinceDetailScreen(provinceId: diocese['provinceId'] as String),
-                                  )),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(bottom: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(provinceName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                                        const SizedBox(width: 3),
-                                        const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
                           const Text(
                             'Dioceses',
                             style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
@@ -218,6 +186,30 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          // 2026-12-24, project owner's own ask - same
+                          // parent-badge pattern as Church (-> Parish) and
+                          // Parish (-> Diocese): this diocese's own
+                          // province, one level up. Small scoped fetch of
+                          // its own, same reasoning as Parish's own copy -
+                          // the province isn't known until diocese['provinceId']
+                          // is, so it doesn't block the rest of this page.
+                          // Moved below the title/description/type/own-name
+                          // block instead of above it (see
+                          // ParentBreadcrumbBadge's own doc comment).
+                          if (diocese['provinceId'] != null)
+                            FutureBuilder<Map<String, dynamic>>(
+                              future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
+                              builder: (context, provinceSnap) {
+                                final provinceName = provinceSnap.data?['name'] as String?;
+                                if (provinceName == null) return const SizedBox.shrink();
+                                return ParentBreadcrumbBadge(
+                                  label: provinceName,
+                                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                                    builder: (_) => ProvinceDetailScreen(provinceId: diocese['provinceId'] as String),
+                                  )),
+                                );
+                              },
+                            ),
                         ],
                       ),
                     ),

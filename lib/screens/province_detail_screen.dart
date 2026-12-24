@@ -10,6 +10,7 @@ import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
+import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/province_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
@@ -157,45 +158,6 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // 2026-12-24, project owner's own ask - same
-                          // parent-badge pattern as Church/Parish/Diocese,
-                          // one more level up: this province's own country.
-                          // No dedicated country detail screen exists (see
-                          // FirestoreService.setCountryPhoto's own doc
-                          // comment - a country's own "page" is just its row
-                          // on Browse's own root list), so this goes to
-                          // '/browse' itself rather than pushing a specific
-                          // screen. Filtered out of the full country list
-                          // (there's no getCountryById - small, rarely-
-                          // changing list, same tradeoff _ProvinceGate's own
-                          // per-country filter already makes) rather than
-                          // adding a new service method for one lookup.
-                          if (province['countryId'] != null)
-                            FutureBuilder<List<Map<String, dynamic>>>(
-                              future: FirestoreService().getCountries(),
-                              builder: (context, countriesSnap) {
-                                final countryName = countriesSnap.data
-                                    ?.firstWhere((c) => c['id'] == province['countryId'], orElse: () => const {})['name']
-                                    as String?;
-                                if (countryName == null) return const SizedBox.shrink();
-                                return InkWell(
-                                  onTap: () => context.go('/browse'),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(bottom: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(countryName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                                        const SizedBox(width: 3),
-                                        const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
                           const Text(
                             'Provinces',
                             style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
@@ -217,6 +179,36 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          // 2026-12-24, project owner's own ask - same
+                          // parent-badge pattern as Church/Parish/Diocese,
+                          // one more level up: this province's own country.
+                          // No dedicated country detail screen exists (see
+                          // FirestoreService.setCountryPhoto's own doc
+                          // comment - a country's own "page" is just its row
+                          // on Browse's own root list), so this goes to
+                          // '/browse' itself rather than pushing a specific
+                          // screen. Filtered out of the full country list
+                          // (there's no getCountryById - small, rarely-
+                          // changing list, same tradeoff _ProvinceGate's own
+                          // per-country filter already makes) rather than
+                          // adding a new service method for one lookup.
+                          // Moved below the title/description/own-name
+                          // block instead of above it (see
+                          // ParentBreadcrumbBadge's own doc comment).
+                          if (province['countryId'] != null)
+                            FutureBuilder<List<Map<String, dynamic>>>(
+                              future: FirestoreService().getCountries(),
+                              builder: (context, countriesSnap) {
+                                final countryName = countriesSnap.data
+                                    ?.firstWhere((c) => c['id'] == province['countryId'], orElse: () => const {})['name']
+                                    as String?;
+                                if (countryName == null) return const SizedBox.shrink();
+                                return ParentBreadcrumbBadge(
+                                  label: countryName,
+                                  onTap: () => context.go('/browse'),
+                                );
+                              },
+                            ),
                         ],
                       ),
                     ),
