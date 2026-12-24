@@ -4,31 +4,44 @@ import 'package:image_picker/image_picker.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 
-/// "Edit this province" - 2026-12-23, project owner's own ask ("I want to
-/// be able add the banner for the parish, So please have that option even
-/// on parish page. Province, country also have a[n] open to add a banner
-/// like a church"). Province already has a full rename/country-reassign
-/// edit flow (ProvinceManagementSection._editProvince, reached via Super
-/// Admin -> Directory), but nothing reachable from the province's own
-/// page - same gap Parish had before showParishFormDialog was pulled out
-/// of the Admin Panel into its own standalone, page-reachable dialog (see
-/// that file's own doc comment). This is the same move one level up:
-/// name + the same photo-picker/live-preview/darken-slider block
-/// showParishFormDialog/showChurchFormDialog already have, reachable
-/// directly from ProvinceDetailScreen's own "Edit this province" button
-/// instead of only from the separate Directory screen. Deliberately
-/// doesn't touch countryId - that reassignment stays the Directory
-/// screen's own job, not duplicated here.
+/// "Add" / "Edit this province" - 2026-12-23, project owner's own ask ("I
+/// want to be able add the banner for the parish, So please have that
+/// option even on parish page. Province, country also have a[n] open to
+/// add a banner like a church"). Province already has a full rename/
+/// country-reassign edit flow (ProvinceManagementSection._editProvince,
+/// reached via Super Admin -> Directory), but nothing reachable from the
+/// province's own page - same gap Parish had before showParishFormDialog
+/// was pulled out of the Admin Panel into its own standalone, page-
+/// reachable dialog (see that file's own doc comment). This is the same
+/// move one level up: name + the same photo-picker/live-preview/darken-
+/// slider block showParishFormDialog/showChurchFormDialog already have,
+/// reachable directly from ProvinceDetailScreen's own "Edit this
+/// province" button instead of only from the separate Directory screen.
+/// Deliberately doesn't touch countryId on an EDIT - that reassignment
+/// stays the Directory screen's own job, not duplicated here.
+///
+/// 2026-12-24, project owner's own report: there was no way to add a
+/// NEW province from the app itself either, only from Super Admin ->
+/// Directory. [province] null is the add case (same nullable pattern
+/// showCountryFormDialog/showChurchFormDialog already use) - reached from
+/// _BrowseHierarchyBody's own "Ecclesiastical Provinces" section, which is
+/// already scoped to one specific country, so [countryId] (required only
+/// for add - an edit never changes it, per the doc comment above) is
+/// simply that screen's own widget.countryId, no country-picker dialog
+/// needed the way Super Admin's own Add Province flow needs one.
 Future<void> showProvinceFormDialog(
   BuildContext context, {
-  required Map<String, dynamic> province,
+  Map<String, dynamic>? province,
+  String? countryId,
   required VoidCallback onSaved,
 }) async {
-  final nameCtrl = TextEditingController(text: province['name'] ?? '');
+  final isEdit = province != null;
+  assert(isEdit || countryId != null, 'countryId is required when adding a new province');
+  final nameCtrl = TextEditingController(text: province?['name'] ?? '');
   XFile? pickedPhoto;
   Uint8List? pickedPhotoBytes;
-  final existingPhotoUrl = province['photoUrl'] as String?;
-  double overlayOpacity = (province['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
+  final existingPhotoUrl = province?['photoUrl'] as String?;
+  double overlayOpacity = (province?['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
   bool saving = false;
 
   await showDialog(
@@ -36,7 +49,7 @@ Future<void> showProvinceFormDialog(
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: const Text('Edit Province', style: TextStyle(fontFamily: appSerif, fontSize: 18)),
+        title: Text(isEdit ? 'Edit Province' : 'Add Province', style: const TextStyle(fontFamily: appSerif, fontSize: 18)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -89,13 +102,17 @@ Future<void> showProvinceFormDialog(
                 const SizedBox(height: 6),
               ],
               TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Province name')),
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text(
-                  'To move this province to a different country, use Super Admin -> Directory -> Provinces instead.',
-                  style: TextStyle(fontSize: 11, color: Colors.black45, fontStyle: FontStyle.italic),
+              // Only a real statement when editing - a brand new province
+              // is already created scoped to the right country (see this
+              // file's own doc comment), nothing to "move" yet.
+              if (isEdit)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'To move this province to a different country, use Super Admin -> Directory -> Provinces instead.',
+                    style: TextStyle(fontSize: 11, color: Colors.black45, fontStyle: FontStyle.italic),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -107,14 +124,23 @@ Future<void> showProvinceFormDialog(
               if (nameCtrl.text.trim().isEmpty) return;
               setDialogState(() => saving = true);
               try {
+                final provinceId = isEdit
+                    ? province['id'] as String
+                    : await FirestoreService().addProvince(nameCtrl.text.trim(), countryId: countryId);
+                // addProvince (above) already sets the name and countryId
+                // on a brand new province, but not the overlay opacity -
+                // calling this either way (same reasoning as
+                // showCountryFormDialog's own add path) keeps a custom
+                // slider value on a new province from being silently
+                // dropped.
                 await FirestoreService().updateProvince(
-                  province['id'] as String,
+                  provinceId,
                   nameCtrl.text.trim(),
-                  countryId: province['countryId'] as String?,
+                  countryId: isEdit ? province['countryId'] as String? : countryId,
                   photoOverlayOpacity: overlayOpacity,
                 );
                 if (pickedPhoto != null) {
-                  await FirestoreService().setProvincePhoto(provinceId: province['id'] as String, file: pickedPhoto!);
+                  await FirestoreService().setProvincePhoto(provinceId: provinceId, file: pickedPhoto!);
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 onSaved();

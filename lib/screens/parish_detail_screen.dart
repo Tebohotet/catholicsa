@@ -15,6 +15,7 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
+import 'diocese_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
@@ -130,15 +131,39 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
           // in one, so this would just double up.
           final header = Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]),
+            // No padding on this outer Container (2026-12-23) - same fix
+            // already applied to church_detail_screen.dart's own header,
+            // same reason: padding here would shrink the banner photo
+            // below in on every side instead of letting it reach the
+            // actual edges. Moved onto just the foreground content
+            // (the CenteredContent's own child) instead.
+            decoration: BoxDecoration(
+              gradient: parish.photoUrl == null ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.stone, AppColors.stoneDark]) : null,
             ),
-            child: CenteredContent(
-              fullScreen: _fullScreen,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            child: Stack(
+              children: [
+                // 2026-12-23, project owner's own ask ("I want to be able
+                // add the banner for the parish") - same photo/darken-
+                // overlay treatment as ChurchDetailScreen's own header
+                // banner (see showParishFormDialog for where it's set).
+                if (parish.photoUrl != null)
+                  Positioned.fill(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(parish.photoUrl!, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        Container(color: Colors.black.withValues(alpha: parish.photoOverlayOpacity)),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  child: CenteredContent(
+                    fullScreen: _fullScreen,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                     // Brand kicker, centered across the full header width -
                     // same widget/placement as AppPageHeader's own and
                     // Map/Readings/Hymns' own headers (2026-12-23, project
@@ -166,6 +191,16 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                         // always reachable from, whenever there's
                         // genuinely nothing to pop to (e.g. this exact
                         // URL was opened fresh/bookmarked).
+                        // 2026-12-24, project owner's own ask: that
+                        // '/browse' fallback only makes sense for a
+                        // signed-in visitor who actually has a Browse tab
+                        // of their own to land on - a signed-out visitor
+                        // who lands here cold has nowhere real for "back"
+                        // to mean, so the button is dropped entirely
+                        // rather than shown pointing somewhere that isn't
+                        // really "back". Still shown (and still pops,
+                        // same as ever) whenever there's genuinely
+                        // something to pop to, signed in or not.
                         if (Navigator.canPop(context))
                           IconButton(
                             padding: EdgeInsets.zero,
@@ -173,7 +208,7 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => Navigator.pop(context),
                           )
-                        else
+                        else if (AuthService().currentUser != null)
                           IconButton(
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
@@ -200,6 +235,46 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              // 2026-12-24, project owner's own ask - the
+                              // same "which [parent] does this belong to"
+                              // badge Church detail already shows above its
+                              // own title (linking back to its parish), one
+                              // level up: this parish's own diocese. Same
+                              // InkWell/bordered-pill look, same plain
+                              // Navigator.push (not .open()/context.go()) so
+                              // it stays poppable, same as every other real
+                              // step in this hierarchy - see this file's own
+                              // back-arrow comment above for why that
+                              // matters. A small scoped fetch of its own
+                              // (not threaded through the outer FutureBuilder
+                              // above) since the diocese isn't known until
+                              // parish.dioceseId is - the rest of the page
+                              // doesn't wait on it.
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getDioceseById(parish.dioceseId),
+                                builder: (context, dioceseSnap) {
+                                  final dioceseName = dioceseSnap.data?['name'] as String?;
+                                  if (dioceseName == null) return const SizedBox.shrink();
+                                  return InkWell(
+                                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
+                                    )),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(dioceseName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
+                                          const SizedBox(width: 3),
+                                          const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                               const Text(
                                 'Parishes',
                                 style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
@@ -278,9 +353,12 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                     // Wrap further down), with WhatsApp added to
                     // match. Nothing contact-related left in the
                     // banner itself any more, same as Church.
-                  ],
-                ),
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
 
           return SingleChildScrollView(

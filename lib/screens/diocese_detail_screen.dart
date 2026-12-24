@@ -14,6 +14,7 @@ import '../widgets/variable_sections.dart';
 import '../widgets/diocese_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'parish_detail_screen.dart';
+import 'province_detail_screen.dart';
 
 /// Same concept as ParishDetailScreen, one level up - header, quick actions,
 /// children list (Parishes here, Churches there), and the same four
@@ -157,6 +158,39 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // 2026-12-24, project owner's own ask - same
+                          // parent-badge pattern as Church (-> Parish) and
+                          // Parish (-> Diocese): this diocese's own
+                          // province, one level up. Small scoped fetch of
+                          // its own, same reasoning as Parish's own copy -
+                          // the province isn't known until diocese['provinceId']
+                          // is, so it doesn't block the rest of this page.
+                          if (diocese['provinceId'] != null)
+                            FutureBuilder<Map<String, dynamic>>(
+                              future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
+                              builder: (context, provinceSnap) {
+                                final provinceName = provinceSnap.data?['name'] as String?;
+                                if (provinceName == null) return const SizedBox.shrink();
+                                return InkWell(
+                                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                                    builder: (_) => ProvinceDetailScreen(provinceId: diocese['provinceId'] as String),
+                                  )),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(provinceName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
+                                        const SizedBox(width: 3),
+                                        const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           const Text(
                             'Dioceses',
                             style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),

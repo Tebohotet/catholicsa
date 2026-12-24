@@ -4,25 +4,32 @@ import 'package:image_picker/image_picker.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 
-/// "Edit this country" - same reasoning as showProvinceFormDialog one
-/// level down (see that file's own doc comment): the same photo-picker/
-/// live-preview/darken-slider block showChurchFormDialog/
+/// "Add" / "Edit this country" - same reasoning as showProvinceFormDialog
+/// one level down (see that file's own doc comment): the same photo-
+/// picker/live-preview/darken-slider block showChurchFormDialog/
 /// showParishFormDialog/showProvinceFormDialog already have, for the top
 /// of the whole hierarchy. Reached from browse_screen.dart's own
 /// _CountryListScreen - a country has no detail page of its own (see
 /// FirestoreService.setCountryPhoto's own doc comment), so this photo
 /// shows as that row's own thumbnail there rather than a full header
 /// banner.
+///
+/// 2026-12-24, project owner's own report: there was no way to add a
+/// NEW country at all, only edit an existing one - [country] null (the
+/// "Add Country" call site) is the same nullable-[existing] pattern
+/// showChurchFormDialog already uses, just with the field named for what
+/// it holds here.
 Future<void> showCountryFormDialog(
   BuildContext context, {
-  required Map<String, dynamic> country,
+  Map<String, dynamic>? country,
   required VoidCallback onSaved,
 }) async {
-  final nameCtrl = TextEditingController(text: country['name'] ?? '');
+  final isEdit = country != null;
+  final nameCtrl = TextEditingController(text: country?['name'] ?? '');
   XFile? pickedPhoto;
   Uint8List? pickedPhotoBytes;
-  final existingPhotoUrl = country['photoUrl'] as String?;
-  double overlayOpacity = (country['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
+  final existingPhotoUrl = country?['photoUrl'] as String?;
+  double overlayOpacity = (country?['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35;
   bool saving = false;
 
   await showDialog(
@@ -30,7 +37,7 @@ Future<void> showCountryFormDialog(
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: const Text('Edit Country', style: TextStyle(fontFamily: appSerif, fontSize: 18)),
+        title: Text(isEdit ? 'Edit Country' : 'Add Country', style: const TextStyle(fontFamily: appSerif, fontSize: 18)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -94,13 +101,21 @@ Future<void> showCountryFormDialog(
               if (nameCtrl.text.trim().isEmpty) return;
               setDialogState(() => saving = true);
               try {
+                final countryId = isEdit
+                    ? country['id'] as String
+                    : await FirestoreService().addCountry(nameCtrl.text.trim());
+                // addCountry (above) already sets the name on a brand new
+                // country, but not the overlay opacity - calling this either
+                // way, instead of only when isEdit, keeps a custom slider
+                // value on a new country (one picked a photo for) from
+                // being silently dropped.
                 await FirestoreService().updateCountry(
-                  country['id'] as String,
+                  countryId,
                   nameCtrl.text.trim(),
                   photoOverlayOpacity: overlayOpacity,
                 );
                 if (pickedPhoto != null) {
-                  await FirestoreService().setCountryPhoto(countryId: country['id'] as String, file: pickedPhoto!);
+                  await FirestoreService().setCountryPhoto(countryId: countryId, file: pickedPhoto!);
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 onSaved();

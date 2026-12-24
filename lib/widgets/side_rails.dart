@@ -189,23 +189,22 @@ class _CollapsibleSideRailState extends State<CollapsibleSideRail> {
 class RailQuickButtons extends StatelessWidget {
   final Widget helpContent;
   final Widget chatContent;
-  // Same two conditions as the wide-screen rails (see HomeShell) applied
-  // to these small corner buttons instead: [showHelp] false removes the
-  // Help button entirely (nothing registered for this page - project
-  // owner's own ask: "no need to show empty tile"); [chatSignedIn] false
-  // swaps the Chat button's tap for [onChatSignInTap] (prompts sign-in)
-  // instead of opening the conversations sheet a signed-out visitor
-  // couldn't use anyway.
+  // Same condition as the wide-screen rails (see HomeShell) applied to
+  // these small corner buttons instead: [showHelp] false removes the Help
+  // button entirely (nothing registered for this page - project owner's
+  // own ask: "no need to show empty tile"); [showChat] false removes the
+  // Chat button entirely too (2026-12-24, project owner's own ask - this
+  // used to stay visible for a signed-out visitor in a locked, "Sign in to
+  // chat" form via [chatSignedIn]/[onChatSignInTap] instead; dropped the
+  // same way Help already was, rather than shown then immediately refused).
   final bool showHelp;
-  final bool chatSignedIn;
-  final VoidCallback? onChatSignInTap;
+  final bool showChat;
   const RailQuickButtons({
     super.key,
     required this.helpContent,
     required this.chatContent,
     this.showHelp = true,
-    this.chatSignedIn = true,
-    this.onChatSignInTap,
+    this.showChat = true,
   });
 
   void _open(BuildContext context, String title, Widget content) {
@@ -249,11 +248,12 @@ class RailQuickButtons extends StatelessWidget {
             _QuickButton(icon: Icons.help_outline, tooltip: 'Help', onTap: () => _open(context, 'Help', helpContent)),
             const SizedBox(height: 10),
           ],
-          _QuickButton(
-            icon: Icons.chat_bubble_outline,
-            tooltip: chatSignedIn ? 'Chat' : 'Sign in to chat',
-            onTap: chatSignedIn ? () => _open(context, 'Chat', chatContent) : (onChatSignInTap ?? () {}),
-          ),
+          if (showChat)
+            _QuickButton(
+              icon: Icons.chat_bubble_outline,
+              tooltip: 'Chat',
+              onTap: () => _open(context, 'Chat', chatContent),
+            ),
         ],
       ),
     );

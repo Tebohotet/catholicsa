@@ -531,8 +531,17 @@ class _HomeShellState extends State<HomeShell> {
                                 // field for how a later message (arriving
                                 // while this is already mounted) still opens
                                 // it, same as a fresh mount would.
+                                // 2026-12-24, project owner's own ask: a
+                                // signed-out visitor used to still see this
+                                // rail's collapsed tab (locked, "Sign in to
+                                // chat" on tap) - removed entirely for them
+                                // now instead, rather than shown then
+                                // immediately refused. Signed-in behaviour
+                                // (collapsed/expanded by unread count) is
+                                // unchanged.
+                                if (!signedIn) return const SizedBox.shrink();
                                 return StreamBuilder<int>(
-                                  stream: signedIn ? EfundaChat.service.unreadTotal() : Stream.value(0),
+                                  stream: EfundaChat.service.unreadTotal(),
                                   initialData: 0,
                                   builder: (context, unreadSnap) {
                                     final hasUnread = (unreadSnap.data ?? 0) > 0;
@@ -540,8 +549,6 @@ class _HomeShellState extends State<HomeShell> {
                                       title: 'Chat',
                                       icon: Icons.chat_bubble_outline,
                                       onRight: true,
-                                      locked: !signedIn,
-                                      onLockedTap: signedIn ? null : () => context.push('/account'),
                                       initiallyCollapsed: !hasUnread,
                                       child: const ChatRailContent(),
                                     );
@@ -572,8 +579,7 @@ class _HomeShellState extends State<HomeShell> {
                                   helpContent: const HelpRailContent(),
                                   chatContent: const ChatRailContent(),
                                   showHelp: menu != null && menu.items.isNotEmpty,
-                                  chatSignedIn: signedIn,
-                                  onChatSignInTap: signedIn ? null : () => context.push('/account'),
+                                  showChat: signedIn,
                                 );
                               },
                             ),

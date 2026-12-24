@@ -157,6 +157,45 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // 2026-12-24, project owner's own ask - same
+                          // parent-badge pattern as Church/Parish/Diocese,
+                          // one more level up: this province's own country.
+                          // No dedicated country detail screen exists (see
+                          // FirestoreService.setCountryPhoto's own doc
+                          // comment - a country's own "page" is just its row
+                          // on Browse's own root list), so this goes to
+                          // '/browse' itself rather than pushing a specific
+                          // screen. Filtered out of the full country list
+                          // (there's no getCountryById - small, rarely-
+                          // changing list, same tradeoff _ProvinceGate's own
+                          // per-country filter already makes) rather than
+                          // adding a new service method for one lookup.
+                          if (province['countryId'] != null)
+                            FutureBuilder<List<Map<String, dynamic>>>(
+                              future: FirestoreService().getCountries(),
+                              builder: (context, countriesSnap) {
+                                final countryName = countriesSnap.data
+                                    ?.firstWhere((c) => c['id'] == province['countryId'], orElse: () => const {})['name']
+                                    as String?;
+                                if (countryName == null) return const SizedBox.shrink();
+                                return InkWell(
+                                  onTap: () => context.go('/browse'),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(countryName.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
+                                        const SizedBox(width: 3),
+                                        const Icon(Icons.chevron_right, size: 11, color: Colors.white54),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           const Text(
                             'Provinces',
                             style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
