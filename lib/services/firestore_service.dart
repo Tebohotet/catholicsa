@@ -470,7 +470,7 @@ class FirestoreService {
     String? facebookUrl,
     String? whatsappUrl,
   }) async {
-    await _db.collection('parishes').doc(parishId).collection('churches').doc(churchId).update({
+    final data = {
       'name': name,
       'address': address,
       if (geopoint != null) 'geopoint': geopoint,
@@ -483,7 +483,35 @@ class FirestoreService {
       if (history != null) 'history': history,
       if (facebookUrl != null) 'socialLinks.facebook': facebookUrl.trim().isEmpty ? FieldValue.delete() : facebookUrl.trim(),
       if (whatsappUrl != null) 'socialLinks.whatsapp': whatsappUrl.trim().isEmpty ? FieldValue.delete() : whatsappUrl.trim(),
-    });
+    };
+    // TEMP diagnostic 2026-12-24 - project owner's own ask ("put the logs
+    // for this, to see what is skipped"): several of this method's own
+    // params (geopoint/seatingCapacity/photoOverlayOpacity/history/
+    // facebookUrl/whatsappUrl) only make it into `data` - and so only ever
+    // get written to Firestore - when the caller passed something non-null;
+    // a null one is silently left exactly as it already was, which can
+    // look from the UI like "I edited this and it didn't save." This
+    // prints which of those optional fields actually went into the write
+    // and which were skipped (left untouched) for this specific save, so a
+    // "my edit didn't take" report can be matched against what the app
+    // actually sent instead of guessed at. Safe no-op otherwise - remove
+    // once this isn't needed for diagnosis anymore, same as
+    // page_header.dart's own [header-debug] prints.
+    // ignore: avoid_print
+    print('[church-edit-debug] updateChurch($churchId) sending: ${data.keys.toList()}');
+    // ignore: avoid_print
+    print('[church-edit-debug] updateChurch($churchId) skipped (left unchanged): '
+        '${[
+          if (geopoint == null) 'geopoint',
+          if (seatingCapacity == null) 'seatingCapacity',
+          if (photoOverlayOpacity == null) 'photoOverlayOpacity',
+          if (history == null) 'history',
+          if (facebookUrl == null) 'facebookUrl',
+          if (whatsappUrl == null) 'whatsappUrl',
+        ]}');
+    await _db.collection('parishes').doc(parishId).collection('churches').doc(churchId).update(data);
+    // ignore: avoid_print
+    print('[church-edit-debug] updateChurch($churchId) write completed.');
   }
 
   /// Display photo for a church's own page / Browse thumbnail - a single

@@ -235,6 +235,11 @@ class _BrowseHierarchy extends StatelessWidget {
           countryId: country?['id'] as String?,
           countryName: (country?['name'] as String?) ?? 'South Africa',
           includeUntagged: true,
+          // This IS Browse's own tab root here (no routing involved at
+          // all) - see _ProvinceGate's own doc comment for why that needs
+          // false, same as every other "skip straight past this screen"
+          // branch in this hierarchy.
+          showOwnBottomNav: false,
         );
       },
     );
@@ -290,20 +295,38 @@ class CountryProvincesScreen extends StatelessWidget {
 }
 
 /// One country's own provinces list, reached either directly (zero/one
-/// country total) or after picking one from _CountryListScreen below.
+/// country total), after picking one from _CountryListScreen below (the
+/// old raw-push way), or now via CountryProvincesScreen's own real
+/// '/country/:countryId' route.
 /// [includeUntagged] is only ever true in the zero/one-country case
 /// above - once a second country exists, a province has to be explicitly
 /// tagged to show up under either one, rather than guessing.
+///
+/// 2026-12-24, added alongside CountryProvincesScreen: same reasoning,
+/// same name, as ProvinceDetailScreen/DioceseDetailScreen/
+/// ParishDetailScreen's own showOwnBottomNav - true (the new default,
+/// matching theirs) means this is reached as a genuine routed/pushed page
+/// of its own and should register its own header unconditionally; false
+/// means it's living as the Browse tab's own embedded root content
+/// (_BrowseHierarchy's zero/one-country skip, the one remaining caller
+/// that still passes it explicitly) and should only register while
+/// Browse is the active tab. Threaded down into _BrowseHierarchyBody and
+/// the single-province skip below - before this, both were hardcoded for
+/// the embedded case only, which is what silently dropped the header
+/// ("navbar is gone") the moment a second, real way to reach this widget
+/// (the new route) existed.
 class _ProvinceGate extends StatelessWidget {
   final bool isAdmin;
   final String? countryId;
   final String countryName;
   final bool includeUntagged;
+  final bool showOwnBottomNav;
   const _ProvinceGate({
     required this.isAdmin,
     required this.countryId,
     required this.countryName,
     this.includeUntagged = false,
+    this.showOwnBottomNav = true,
   });
 
   List<Map<String, dynamic>> _forThisCountry(List<Map<String, dynamic>> all) {
@@ -345,13 +368,23 @@ class _ProvinceGate extends StatelessWidget {
           // leave this defaulted since Province registered no header at
           // all; now that it does, this one was the one remaining call
           // site still relying on the default.
-          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: false);
+          //
+          // 2026-12-24 fix: this used to hardcode false unconditionally,
+          // which was only ever correct for the one caller that existed
+          // back then (_BrowseHierarchy's own embedded skip). Now that
+          // CountryProvincesScreen can reach this same gate as a genuine
+          // routed page, passing this widget's own showOwnBottomNav
+          // straight through keeps both reachability paths honest, same
+          // fix as _BrowseHierarchyBody's own PageHeaderRegistrar just
+          // below.
+          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: showOwnBottomNav);
         }
         return _BrowseHierarchyBody(
           isAdmin: isAdmin,
           countryId: countryId,
           countryName: countryName,
           includeUntagged: includeUntagged,
+          showOwnBottomNav: showOwnBottomNav,
         );
       },
     );
@@ -559,11 +592,16 @@ class _BrowseHierarchyBody extends StatefulWidget {
   final String? countryId;
   final String countryName;
   final bool includeUntagged;
+  // 2026-12-24, added alongside _ProvinceGate's own copy - see that
+  // widget's doc comment for the full story. Threaded straight through
+  // from there into this PageHeaderRegistrar below.
+  final bool showOwnBottomNav;
   const _BrowseHierarchyBody({
     required this.isAdmin,
     required this.countryId,
     required this.countryName,
     this.includeUntagged = false,
+    required this.showOwnBottomNav,
   });
 
   @override
@@ -631,7 +669,9 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
     // matter how deep this screen was actually pushed. Fixed by computing
     // it eagerly, right here, in this screen's own real context (this
     // widget IS reached by a genuine Navigator.push from the Country list,
-    // so this is correctly true whenever there's more than one country).
+    // or now, via CountryProvincesScreen, a genuine go_router page of its
+    // own - either way Navigator.canPop(context) is correctly true
+    // whenever there's somewhere real to go back to).
     final header = AppPageHeader(
       title: widget.countryName,
       subtitle: 'Every province, diocese, and parish in one place.',
@@ -656,7 +696,22 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
             // index 1) is the active tab - see PageHeaderRegistrar's own
             // doc comment in page_header.dart for why a plain one-shot
             // registerPageHeader call from build() isn't enough here.
-            PageHeaderRegistrar(tabIndex: 1, header: header),
+            //
+            // 2026-12-24 fix - project owner's own report ("Navbar is gone
+            // for provinces"): this used to hardcode tabIndex: 1
+            // unconditionally, which was only ever correct back when this
+            // widget had exactly one way to be reached (embedded as
+            // Browse's own tab root via _BrowseHierarchy's zero/one-country
+            // skip). Now that CountryProvincesScreen's own real
+            // '/country/:countryId' route can ALSO land here, tabIndex: 1
+            // silently never matched (this isn't "the Browse tab" from
+            // HomeShell's point of view when reached that way, it's a
+            // genuinely routed page sitting on top of it) - so the header
+            // just never registered at all. null - same as
+            // ProvinceDetailScreen/DioceseDetailScreen/ParishDetailScreen's
+            // own showOwnBottomNav-gated copy of this exact line - means
+            // "register unconditionally, this is a real page of its own."
+            PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // 2026-12-24: reverted the maxWidth: double.infinity override
