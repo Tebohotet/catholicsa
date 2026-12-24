@@ -17,7 +17,6 @@ import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/variable_sections.dart';
-import 'parish_detail_screen.dart';
 import 'admin_panel_screen.dart' show AdminPanelScreen, ChurchVisibilitySection;
 import 'course_list_screen.dart';
 import 'church_detail/map_popup.dart';

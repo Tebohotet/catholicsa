@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
-import '../services/mass_schedule_service.dart';
 import '../models/parish.dart';
 import '../models/church.dart';
 import '../providers/page_header.dart';
@@ -17,7 +16,6 @@ import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
-import 'diocese_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
@@ -217,26 +215,6 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                             onPressed: () => context.go('/browse'),
                           ),
-                        // 2026-12-24, project owner's own ask ("Add a Image
-                        // round for the parish to country like the church
-                        // to make it look the same... make it clickable fo
-                        // users to see and admin to change, if different
-                        // to the banner") - same RoundEntityIcon used on
-                        // Diocese/Province/Country's own headers and
-                        // Browse's own Country row.
-                        Padding(
-                          padding: const EdgeInsets.only(right: 10),
-                          child: RoundEntityIcon(
-                            iconUrl: parish.iconUrl,
-                            bannerUrl: parish.photoUrl,
-                            fallbackIcon: Icons.church,
-                            canManage: _canManage,
-                            onPicked: (file) async {
-                              await FirestoreService().setParishIcon(parishId: widget.parishId, file: file);
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                        ),
                         // 2026-12-23: this used to be a bare Spacer(), then
                         // (same day, first pass) just parish.name inline at
                         // title size - project owner's follow-up screenshot
@@ -269,13 +247,39 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              // 2026-12-24 (moved here from up by the back
+                              // arrow/generic "Parishes" title): project
+                              // owner's own follow-up ask - "I need it near
+                              // the name of the church under the title, like
+                              // on church," so it sits right next to this
+                              // parish's own name instead.
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  parish.name,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: Row(
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: RoundEntityIcon(
+                                        size: 26,
+                                        iconUrl: parish.iconUrl,
+                                        bannerUrl: parish.photoUrl,
+                                        fallbackIcon: Icons.church,
+                                        canManage: _canManage,
+                                        onPicked: (file) async {
+                                          await FirestoreService().setParishIcon(parishId: widget.parishId, file: file);
+                                          if (mounted) setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        parish.name,
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               // 2026-12-24, project owner's own ask - the

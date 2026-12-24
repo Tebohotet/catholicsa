@@ -15,8 +15,6 @@ import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/diocese_form_dialogs.dart';
 import '../services/auth_service.dart';
-import 'parish_detail_screen.dart';
-import 'province_detail_screen.dart';
 
 /// Same concept as ParishDetailScreen, one level up - header, quick actions,
 /// children list (Parishes here, Churches there), and the same four
@@ -180,26 +178,6 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                           ? context.go('/province/${diocese['provinceId']}')
                           : context.go('/browse'),
                     ),
-                    // 2026-12-24, project owner's own ask ("Add a Image
-                    // round for the parish to country like the church to
-                    // make it look the same... make it clickable fo users
-                    // to see and admin to change, if different to the
-                    // banner") - same RoundEntityIcon used on Parish/
-                    // Province/Country's own headers and Browse's own
-                    // Country row.
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: RoundEntityIcon(
-                        iconUrl: diocese['iconUrl'] as String?,
-                        bannerUrl: photoUrl,
-                        fallbackIcon: Icons.location_city,
-                        canManage: isAdmin,
-                        onPicked: (file) async {
-                          await FirestoreService().setDioceseIcon(dioceseId: widget.dioceseId, file: file);
-                          if (mounted) setState(() {});
-                        },
-                      ),
-                    ),
                     // 2026-12-23, same move as Parish/Province's own
                     // header: a generic section title/subtitle (matching
                     // AppPageHeader/Map/Readings/Hymns/Parish/Church/
@@ -232,11 +210,37 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                               child: Text((diocese['type'] ?? 'Diocese').toString().toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
                             ),
                           ),
-                          Text(
-                            diocese['name'] ?? '',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          // 2026-12-24 (moved here from up by the back
+                          // arrow/generic "Dioceses" title): project
+                          // owner's own follow-up ask - "I need it near
+                          // the name of the church under the title, like
+                          // on church," so it sits right next to this
+                          // diocese's own name instead.
+                          Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: RoundEntityIcon(
+                                  size: 26,
+                                  iconUrl: diocese['iconUrl'] as String?,
+                                  bannerUrl: photoUrl,
+                                  fallbackIcon: Icons.location_city,
+                                  canManage: isAdmin,
+                                  onPicked: (file) async {
+                                    await FirestoreService().setDioceseIcon(dioceseId: widget.dioceseId, file: file);
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  diocese['name'] ?? '',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                           // 2026-12-24, project owner's own ask - same
                           // parent-badge pattern as Church (-> Parish) and
