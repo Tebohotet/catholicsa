@@ -372,14 +372,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     return _statusMessage;
   }
 
-  // Google-Maps-style horizontal "suggestions" strip at the bottom of the
-  // map (project owner's own screenshot ask) - swiping it pans the map
-  // from church to church without committing to a selection; tapping a
-  // card opens its full bottom sheet via the same _selectChurch the map's
-  // own pins use. viewportFraction < 1 so the next/previous card always
-  // peeks in at the edges, same as Google's own cards.
-  final _carouselController = PageController(viewportFraction: 0.88);
-
   List<LatLng>? _routePoints;
   List<Map<String, dynamic>>? _feasibleMasses; // null = not checked yet
   List<Map<String, dynamic>>? _tomorrowFallback; // only populated if today has nothing feasible
@@ -404,7 +396,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     _feasibilityHideTimer?.cancel();
     _mapMessageHideTimer?.cancel();
     _searchController.dispose();
-    _carouselController.dispose();
     super.dispose();
   }
 
@@ -596,19 +587,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     } else {
       setState(() => _routePoints = null);
     }
-  }
-
-  // Project owner's own screenshot ask: "show the list of churches at the
-  // bottom tile like maps shows suggestions" - swiping Google's own
-  // suggestion strip pans the map to each card as it passes, without
-  // committing to a full selection (that only happens on an actual tap,
-  // via _selectChurch above, same as tapping a pin). A plain camera pan,
-  // deliberately NOT setState'd/selected and NOT fetching a route -
-  // there's no sheet open yet to draw one into, and re-fetching a route
-  // on every card that scrolls past would be wasteful.
-  void _panToChurch(Church c) {
-    if (!_mapReady) return;
-    _mapController.move(LatLng(c.geopoint.latitude, c.geopoint.longitude), 14);
   }
 
   // Project owner's own screenshot, 2026-12-25: "Fix the map to show full
@@ -1365,8 +1343,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // by both of them and by the floating round button/attribution badge
   // above, so none of those three ever overlap whichever one is showing.
   double get _bottomChromeHeight {
-    if (_selectedChurch != null) return 210;
-    if (_visibleChurches.isNotEmpty) return 140;
+    if (_selectedChurch != null) return 200;
+    if (_visibleChurches.isNotEmpty) return 110;
     return 0;
   }
 
@@ -1464,108 +1442,128 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // the bottom, like Google's own place card). Same information, same
   // "Get Directions"/"More Info" actions the list view's own expanded
   // card already uses, just in the new shape.
+  //
+  // Project owner's own screenshot ask, 2026-12-25: "make this smaller
+  // and centered, so that it looks nice" - edge-to-edge full width reads
+  // fine on an actual phone, but on this wide a browser window it
+  // stretched the card absurdly wide. Centered via a max-width cap
+  // (Center + ConstrainedBox) rather than a fixed width - on a real phone
+  // (narrower than the cap) it still fills the available width exactly
+  // as before, only a wide desktop window sees it shrink and centre.
+  // Also genuinely smaller, not just narrower: tighter padding, a
+  // shorter photo, a smaller avatar/name, and floats with a small gap off
+  // the bottom edge with all four corners rounded instead of sitting
+  // flush like a true mobile bottom sheet.
   Widget _buildBottomSheet(Church c) {
     final dist = _distanceKm(c);
     final next = _nextFor(c.id);
     return Positioned(
-      left: 0, right: 0, bottom: 0,
-      child: Material(
-        elevation: 12,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.paper,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          ),
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2))),
-              // Project owner's own screenshot ask: "pictures if the church
-              // has ones" - reuses the same admin-uploaded photoUrl the
-              // church's own detail page already shows; most churches won't
-              // have one yet (it's optional - see church.dart's own doc
-              // comment), so this whole block simply isn't there for those,
-              // rather than a broken-image placeholder.
-              if (c.photoUrl != null && c.photoUrl!.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.network(
-                    c.photoUrl!,
-                    width: double.infinity,
-                    height: 120,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      left: 0, right: 0, bottom: 10,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Material(
+            elevation: 12,
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.paper,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 48, height: 48,
-                    decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle, border: Border.all(color: _brass, width: 2)),
-                    child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 18, color: AppColors.stoneDark, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 3),
-                        Row(
+                  Container(width: 32, height: 4, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2))),
+                  // Project owner's own screenshot ask: "pictures if the
+                  // church has ones" - reuses the same admin-uploaded
+                  // photoUrl the church's own detail page already shows;
+                  // most churches won't have one yet (it's optional - see
+                  // church.dart's own doc comment), so this whole block
+                  // simply isn't there for those, rather than a
+                  // broken-image placeholder.
+                  if (c.photoUrl != null && c.photoUrl!.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        c.photoUrl!,
+                        width: double.infinity,
+                        height: 84,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40, height: 40,
+                        decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle, border: Border.all(color: _brass, width: 2)),
+                        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.location_on, size: 12, color: Colors.black54),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                dist != null ? '${c.address} · ${dist.toStringAsFixed(1)} km' : c.address,
-                                style: const TextStyle(fontSize: 12, color: Colors.black54),
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                              ),
+                            Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 15, color: AppColors.stoneDark, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on, size: 11, color: Colors.black54),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    dist != null ? '${c.address} · ${dist.toStringAsFixed(1)} km' : c.address,
+                                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              next != null ? _formatNext(next) : 'No upcoming service listed',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          next != null ? _formatNext(next) : 'No upcoming service listed',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => setState(() { _selectedChurchId = null; _routePoints = null; }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: _stone, padding: const EdgeInsets.symmetric(vertical: 9)),
+                          onPressed: () => _showRouteFor(c),
+                          icon: const Icon(Icons.directions, size: 15),
+                          label: const Text('Get Directions', style: TextStyle(fontSize: 12.5)),
                         ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => setState(() { _selectedChurchId = null; _routePoints = null; }),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: _stone, padding: const EdgeInsets.symmetric(vertical: 12)),
-                      onPressed: () => _showRouteFor(c),
-                      icon: const Icon(Icons.directions, size: 16),
-                      label: const Text('Get Directions'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(side: const BorderSide(color: _brass, width: 1.4), padding: const EdgeInsets.symmetric(vertical: 12)),
-                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
-                      child: const Text('More Info'),
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(side: const BorderSide(color: _brass, width: 1.4), padding: const EdgeInsets.symmetric(vertical: 9)),
+                          onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
+                          child: const Text('More Info', style: TextStyle(fontSize: 12.5)),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1614,13 +1612,21 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   // Project owner's own screenshot ask: "show the list of churches at the
   // bottom tile like maps shows suggestions" - Google's own horizontally
-  // swipeable strip of result cards. Shown instead of (never alongside)
+  // scrollable strip of result cards. Shown instead of (never alongside)
   // the full bottom sheet - see `_bottomChromeHeight`/the `if
   // (_selectedChurch != null) ... else if` switch in `build` above -
-  // since nothing is selected while this is showing. Swiping settles on
-  // a card and pans the map there (_panToChurch) without yet opening its
-  // sheet; tapping a card opens it right away (_selectChurch), same as
-  // tapping that church's own pin would.
+  // since nothing is selected while this is showing. Tapping a card opens
+  // its full bottom sheet right away (_selectChurch), same as tapping
+  // that church's own pin would.
+  //
+  // Follow-up screenshot, 2026-12-25: "make them small so that more can
+  // fit on the screen" - each card used to size itself to almost the
+  // full browser width (a PageView, one card filling nearly the whole
+  // viewport at a time, built for a phone-width screen) - fine on an
+  // actual phone, but on a wide desktop window it showed one giant card
+  // with barely a sliver of the next one peeking in. Fixed-width cards in
+  // a plain horizontal list instead - several fit side by side no matter
+  // how wide the window is, same as Google's own result cards do.
   Widget _buildChurchCarousel() {
     final churches = _visibleChurches;
     return Positioned(
@@ -1628,69 +1634,63 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 128,
-          child: PageView.builder(
-            controller: _carouselController,
+          height: 92,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             itemCount: churches.length,
-            onPageChanged: (i) => _panToChurch(churches[i]),
             itemBuilder: (context, i) {
               final c = churches[i];
               final dist = _distanceKm(c);
               final next = _nextFor(c.id);
               return Padding(
-                padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
-                child: Material(
-                  elevation: 6,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _selectChurch(c),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(16)),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (c.photoUrl != null && c.photoUrl!.isNotEmpty)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(c.photoUrl!, width: 64, height: 64, fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _carouselPlaceholderIcon(c)),
-                            )
-                          else
-                            _carouselPlaceholderIcon(c),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 3),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.location_on, size: 11, color: Colors.black45),
-                                    const SizedBox(width: 2),
-                                    Expanded(
-                                      child: Text(
-                                        dist != null ? '${c.address} · ${dist.toStringAsFixed(1)} km' : c.address,
-                                        style: const TextStyle(fontSize: 11, color: Colors.black54),
-                                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  next != null ? _formatNext(next) : 'No upcoming service listed',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                padding: const EdgeInsets.only(right: 8),
+                child: SizedBox(
+                  width: 200,
+                  child: Material(
+                    elevation: 5,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _selectChurch(c),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(14)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (c.photoUrl != null && c.photoUrl!.isNotEmpty)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(c.photoUrl!, width: 44, height: 44, fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _carouselPlaceholderIcon(c)),
+                              )
+                            else
+                              _carouselPlaceholderIcon(c),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    dist != null ? '${dist.toStringAsFixed(1)} km away' : c.address,
+                                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    next != null ? _formatNext(next) : 'No upcoming service',
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const Icon(Icons.chevron_right, color: _brass),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1704,9 +1704,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Widget _carouselPlaceholderIcon(Church c) => Container(
-        width: 64, height: 64,
+        width: 44, height: 44,
         decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle),
-        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 28),
+        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 20),
       );
 }
 

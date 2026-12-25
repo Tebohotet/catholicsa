@@ -45,6 +45,7 @@ export default defineConfig({
           { text: 'Adding a church', link: '/admin/adding-a-church' },
           { text: 'GPS location & photos', link: '/admin/gps-and-photos' },
           { text: 'Mass times & events', link: '/admin/mass-times-and-events' },
+          { text: 'Your church on the Map tab', link: '/admin/church-on-the-map' },
           { text: 'Hiding a church while you check it', link: '/admin/hiding-a-church' },
           { text: 'Verifying a church', link: '/admin/verifying-a-church' },
         ],

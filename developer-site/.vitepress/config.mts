@@ -17,6 +17,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Overview', link: '/overview/architecture' },
+      { text: 'Features', link: '/features/map' },
       { text: 'Design', link: '/design/brand-and-logo' },
       { text: 'API Integrations', link: '/integrations/overview' },
       { text: 'Project Setup', link: '/setup/firebase-project-setup' },
@@ -30,6 +31,15 @@ export default defineConfig({
         items: [
           { text: 'Architecture', link: '/overview/architecture' },
           { text: 'Environments (production vs staging)', link: '/overview/environments' },
+        ],
+      },
+      {
+        // First entry, 2026-12-25 (Map) - the start of documenting
+        // individual app features/screens in depth, separate from the
+        // broad app-wide topics under Overview.
+        text: 'Features',
+        items: [
+          { text: 'Map (Find a Church)', link: '/features/map' },
         ],
       },
       {
