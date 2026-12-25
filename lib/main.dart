@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,11 +8,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:efunda_maps/efunda_maps.dart';
 import 'package:efunda_chat/efunda_chat.dart';
+import 'package:go_router/go_router.dart';
 import 'firebase_options.dart' as prod_firebase_options;
 import 'firebase_options_dev.dart' as dev_firebase_options;
 import 'config/app_environment.dart';
 import 'services/log_service.dart';
 import 'services/public_profile_service.dart' show startPublicProfileSync;
+import 'theme/app_theme.dart';
 import 'app.dart';
 
 Future<void> main() async {
@@ -38,28 +41,94 @@ Future<void> main() async {
           ? dev_firebase_options.DefaultFirebaseOptions.currentPlatform
           : prod_firebase_options.DefaultFirebaseOptions.currentPlatform,
     );
-    // Shared chat (efunda_chat). Must match functions/chat.js: region, root, location rule, consent version.
-    EfundaChat.init(const ChatConfig(
-      app: 'catholicsa',
-      location: LocationRule.optional,
-      features: ChatFeatures(photos: true, voice: true, video: true, files: true),
-      isStaff: isChatStaff,
-    ));
-    // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
-    // open plays the alert sound and shows a banner with "Open".
-    ChatAlerts.start(messenger: rootScaffoldMessengerKey, open: (id) => appRouter.push('/chat/$id'));
-    // Keeps the signed-in person's public card (publicProfiles/{uid}: name, photo) current.
-    startPublicProfileSync();
 
     // Web has offline persistence OFF by default (mobile already has it ON
     // by default, so this is a no-op there but harmless to set explicitly).
     // Matters here specifically because data cost is a real constraint for
     // our users - once something's been read once, it's cached locally and
     // doesn't need a fresh network round-trip every time the app reopens.
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true,
-      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-    );
+    //
+    // 2026-12-25, project owner's own report ("If I have two tabs open I
+    // don't see my admin functions... can't I have a way to check if two
+    // tabs are open... so I don't just lose admin rights") - root cause:
+    // plain `Settings(persistenceEnabled: true)` on Flutter Web enables
+    // SINGLE-TAB IndexedDB persistence. Firestore's web SDK hands that
+    // local cache lock to whichever tab claims it first; every other tab
+    // of the same site that tries to enable it too gets refused the lock
+    // (this is a documented Firestore Web behaviour, not specific to this
+    // app) - that tab is left without a working local cache, so its own
+    // reads (including the users/{uid} lookup isSuperAdminOrDeveloper/
+    // canManageParish depend on - see auth_service.dart) can come back
+    // empty or stale instead of the real admin flags, which looks exactly
+    // like "admin functions missing, but only sometimes, with two tabs
+    // open". The fix is Firestore's own multi-tab mode: every tab shares
+    // ONE cache instead of fighting over a single-tab lock. This is the
+    // one Firestore setting that's genuinely web-only (unlike the rest of
+    // this block, which is simply a no-op elsewhere) - mobile already has
+    // real persistence on by default and has no "tabs" to synchronize, so
+    // it keeps the plain Settings() path below.
+    //
+    // Placed here, immediately after Firebase.initializeApp and before
+    // EfundaChat.init/ChatAlerts.start/startPublicProfileSync below -
+    // enablePersistence() must run before ANYTHING else touches Firestore
+    // or it throws; none of those three do an immediate read (chat init
+    // only registers callbacks, startPublicProfileSync only subscribes to
+    // an auth-state stream - see that function's own doc comment), but
+    // this is the one Firestore call in this whole file where getting the
+    // order wrong would actually break app startup, not just this fix, so
+    // it goes first rather than relying on that being true forever.
+    //
+    // There's no way to verify this live from here (no browser/multi-tab
+    // environment in this session, and admin sign-in is off-limits per
+    // the project's own rule) - please retest with two tabs open side by
+    // side and let me know if admin functions now stay visible in both.
+    if (kIsWeb) {
+      await FirebaseFirestore.instance.enablePersistence(
+        const PersistenceSettings(synchronizeTabs: true),
+      );
+    } else {
+      FirebaseFirestore.instance.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      );
+    }
+
+    // Shared chat (efunda_chat). Must match functions/chat.js: region, root, location rule, consent version.
+    //
+    // 2026-12-25: efunda_chat 0.2.0 (look-0.2 branch, see pubspec.yaml) adds a
+    // real theme + routing hook instead of each app hand-theming/hand-routing
+    // around it. `theme:` is this app's own stone/paper/brass look, taken
+    // from theme/app_theme.dart (the same colours every other screen uses) -
+    // the package itself auto-darkens brass-on-paper for the 4.5:1 text
+    // contrast it needs (plain brass measures 2.75:1 there), so the raw
+    // AppColors.brass is passed as-is and the package adjusts it, not this
+    // app. `onNavigate:` lets the package's own internal links (its "get
+    // help"/"more" menu, a release link, etc.) open through this app's own
+    // go_router instead of a bare Navigator.push, so they get a real address
+    // and back button like every other page - see openChatPage below. This
+    // doesn't change any of this app's OWN existing `context.push('/chat/$id')`
+    // call sites; those still work exactly as before.
+    EfundaChat.init(const ChatConfig(
+      app: 'catholicsa',
+      location: LocationRule.optional,
+      features: ChatFeatures(photos: true, voice: true, video: true, files: true),
+      isStaff: isChatStaff,
+      theme: ChatTheme(
+        primary: AppColors.stone,
+        onPrimary: Colors.white,
+        background: AppColors.paper,
+        text: AppColors.ink,
+        headingFont: appSerif,
+        header: ChatHeaderStyle(background: AppColors.stone, foreground: Colors.white),
+        style: ChatStyle(accent: AppColors.brass),
+      ),
+      onNavigate: openChatPage,
+    ));
+    // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
+    // open plays the alert sound and shows a banner with "Open".
+    ChatAlerts.start(messenger: rootScaffoldMessengerKey, open: (id) => appRouter.push('/chat/$id'));
+    // Keeps the signed-in person's public card (publicProfiles/{uid}: name, photo) current.
+    startPublicProfileSync();
 
     FlutterError.onError = (details) {
       FlutterError.presentError(details); // still prints to the browser/IDE console as before
@@ -90,4 +159,16 @@ Future<bool> isChatStaff() async {
   if (uid == null) return false;
   final d = (await FirebaseFirestore.instance.collection('users').doc(uid).get()).data();
   return d?['isSuperAdmin'] == true || d?['isDeveloper'] == true;
+}
+
+/// How efunda_chat's own internal links (its "get help"/"more" menu, a release link, a notification
+/// tap) open a chat address - through this app's own go_router, same as every other page, instead of a
+/// bare Navigator.push with no address bar entry. The app must register ChatRoutes.paths as real routes
+/// too (see app.dart) or a path this opens would 404. Mirrors the README's own go_router example.
+Future<Object?>? openChatPage(BuildContext context, String path, {bool replace = false}) {
+  if (replace) {
+    context.pushReplacement(path);
+    return null;
+  }
+  return context.push(path);
 }

@@ -622,7 +622,18 @@ class _HomeShellState extends State<HomeShell> {
                                       icon: Icons.chat_bubble_outline,
                                       onRight: true,
                                       initiallyCollapsed: !hasUnread,
-                                      child: const ChatRailContent(),
+                                      // 2026-12-25: efunda_chat 0.2.0's own
+                                      // ChatShortcut - belt-and-braces
+                                      // alongside onChatRoute above (which
+                                      // already hides this whole rail on any
+                                      // /chat/* route by address): this also
+                                      // hides it the moment efunda_chat
+                                      // itself reports a full chat page open
+                                      // ANYWHERE (e.g. one pushed from a
+                                      // place this app's own path-check
+                                      // doesn't know about), without needing
+                                      // every such place to be listed here.
+                                      child: const ChatShortcut(child: ChatRailContent()),
                                     );
                                   },
                                 );
@@ -663,8 +674,23 @@ class _HomeShellState extends State<HomeShell> {
                                       // conversation here should close the
                                       // sheet and hand off to the real page
                                       // instead of swapping content inside
-                                      // an already-open sheet.
-                                      chatContent: const ChatRailContent(closesOnOpen: true),
+                                      // an already-open sheet. Also wrapped
+                                      // in ChatShortcut (efunda_chat 0.2.0):
+                                      // if some OTHER full chat page opens
+                                      // while this sheet happens to be open
+                                      // (e.g. a chat notification tapped
+                                      // behind it), onFullPage closes the
+                                      // sheet the same way closesOnOpen does
+                                      // - Navigator.of(context) here is the
+                                      // HomeShell's own long-lived context,
+                                      // not the sheet's, which is fine: this
+                                      // app has one Navigator, and .pop()
+                                      // always closes whatever is currently
+                                      // on top of it (the sheet, if showing).
+                                      chatContent: ChatShortcut(
+                                        onFullPage: () => Navigator.of(context).pop(),
+                                        child: const ChatRailContent(closesOnOpen: true),
+                                      ),
                                       showHelp: helpAllowed && menu != null && menu.hasContent,
                                       // 2026-12-25 - see onChatRoute's own
                                       // doc comment above: same "don't
