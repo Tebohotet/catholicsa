@@ -40,7 +40,7 @@ Future<void> showChurchFormDialog(
   // screen.dart's fallback), so there's nothing useful to type here on
   // Add.
   final facebookCtrl = TextEditingController(text: existing?.socialLinks['facebook'] ?? '');
-  final whatsappCtrl = TextEditingController(text: existing?.socialLinks['whatsapp'] ?? '');
+  final whatsappCtrl = TextEditingController(text: waNumberFromStored(existing?.socialLinks['whatsapp'] ?? ''));
   final capacityCtrl = TextEditingController(text: existing?.seatingCapacity?.toString() ?? '');
   final historyCtrl = TextEditingController(text: existing?.history ?? '');
   String buildingType = existing?.buildingType ?? 'Church';
@@ -174,7 +174,7 @@ Future<void> showChurchFormDialog(
               TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email (optional)')),
               if (isEdit) ...[
                 TextField(controller: facebookCtrl, decoration: const InputDecoration(labelText: 'Facebook page link (optional)', hintText: 'https://facebook.com/...')),
-                TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp link (optional)', hintText: 'https://wa.me/27...')),
+                TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp number (optional)', hintText: 'e.g. 082 123 4567 - can differ from the contact phone above')),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 6),
                   child: Text(
@@ -299,7 +299,7 @@ Future<void> showChurchFormDialog(
                     photoOverlayOpacity: overlayOpacity,
                     history: historyCtrl.text.trim(),
                     facebookUrl: facebookCtrl.text.trim(),
-                    whatsappUrl: whatsappCtrl.text.trim(),
+                    whatsappUrl: waLinkFromInput(whatsappCtrl.text),
                   );
                   if (pickedPhoto != null) {
                     await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);

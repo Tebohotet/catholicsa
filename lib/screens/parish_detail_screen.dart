@@ -488,35 +488,47 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             ),
                             const SizedBox(height: 16),
                           ],
+                          // 2026-12-25, project owner's own ask ("Make the
+                          // icons small so that it doesn't use 3 lines for
+                          // socials, may be 2") - every button here already
+                          // only shows up when its own field is actually
+                          // set (if parish.contactPhone.isNotEmpty, etc.) -
+                          // that part was already in place; what wasn't was
+                          // small enough to fit 5 possible buttons (phone,
+                          // email, WhatsApp, Facebook, Website) into 2 rows
+                          // on a narrow phone screen. Smaller icon, tighter
+                          // padding, and a smaller label matching this same
+                          // shrink on church_detail_screen.dart's own copy
+                          // of this row, so the two stay visually uniform.
                           Wrap(
-                            spacing: 10, runSpacing: 10,
+                            spacing: 8, runSpacing: 8,
                             children: [
                               if (parish.contactPhone.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('tel:${parish.contactPhone}')),
-                                  icon: const Icon(Icons.phone, size: 17),
+                                  icon: const Icon(Icons.phone, size: 14),
                                   label: Text(parish.contactPhone),
                                 ),
                               if (parish.contactEmail.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('mailto:${parish.contactEmail}')),
-                                  icon: const Icon(Icons.email_outlined, size: 17),
+                                  icon: const Icon(Icons.email_outlined, size: 14),
                                   label: const Text('Email'),
                                 ),
                               if (parish.socialLinks['whatsapp'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['whatsapp']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.chat, size: 17),
+                                  icon: const Icon(Icons.chat, size: 14),
                                   label: const Text('WhatsApp'),
                                 ),
                               if (parish.socialLinks['facebook'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.facebook, size: 17),
+                                  icon: const Icon(Icons.facebook, size: 14),
                                   label: const Text('Facebook'),
                                 ),
                               // Round 10, project owner's own ask ("Description
@@ -528,9 +540,9 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                               // external link in the same shape.
                               if (parish.socialLinks['website'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['website']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.language, size: 17),
+                                  icon: const Icon(Icons.language, size: 14),
                                   label: const Text('Website'),
                                 ),
                             ],
@@ -655,9 +667,47 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'II', title: "Christmas & New Year's Mass Times"),
-                          _ChristmasServicesSection(parishId: widget.parishId),
+                          // 2026-12-25, project owner's own question ("The
+                          // Christmas mass will hide after christmas? Do I
+                          // have an option to hide it?") - each individual
+                          // Dec 24/25/31/Jan 1 entry already drops off this
+                          // section on its own once its own date/time has
+                          // passed (see _ChristmasServicesSection's own
+                          // _load(), hidePast: true) - but there was no way
+                          // to hide the WHOLE section by hand, unlike
+                          // Notices/Prayers/Courses/Gallery/Marketplace
+                          // below, which already hide themselves when
+                          // empty. parish.hideChristmasSection is that
+                          // manual switch - hidden from everyone else once
+                          // turned on, but an admin still sees it (with a
+                          // note saying so) and the toggle to turn it back
+                          // on, same "hidden means admin-only" convention
+                          // as those other sections' own includeHidden flag.
+                          if (!parish.hideChristmasSection || _canManage) ...[
+                            const SizedBox(height: 28),
+                            SectionLabel(
+                              numeral: 'II',
+                              title: "Christmas & New Year's Mass Times",
+                              trailing: _canManage
+                                  ? IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      tooltip: parish.hideChristmasSection ? 'Show to visitors again' : 'Hide from visitors',
+                                      icon: Icon(parish.hideChristmasSection ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18, color: AppColors.brass),
+                                      onPressed: () async {
+                                        await FirestoreService().setParishHideChristmasSection(widget.parishId, !parish.hideChristmasSection);
+                                        if (mounted) setState(() {});
+                                      },
+                                    )
+                                  : null,
+                            ),
+                            if (_canManage && parish.hideChristmasSection)
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 8),
+                                child: Text('Hidden from visitors - only you can see this section.', style: TextStyle(fontSize: 11, color: Colors.black45, fontStyle: FontStyle.italic)),
+                              ),
+                            _ChristmasServicesSection(parishId: widget.parishId),
+                          ],
 
                           // 2026-12-20, project owner's own ask (item 10):
                           // "Can we hide all the empty items, the

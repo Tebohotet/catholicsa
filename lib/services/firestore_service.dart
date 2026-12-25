@@ -674,6 +674,13 @@ class FirestoreService {
     await _db.collection('parishes').doc(parishId).update({'isActive': isActive});
   }
 
+  // 2026-12-25, project owner's own ask ("Do I have an option to hide
+  // it?" re: the Christmas & New Year's Mass Times section) - same
+  // single-field toggle shape as setParishActive just above.
+  Future<void> setParishHideChristmasSection(String parishId, bool hide) async {
+    await _db.collection('parishes').doc(parishId).update({'hideChristmasSection': hide});
+  }
+
   /// Public-facing only, across every diocese/province at once - what lets
   /// Browse skip straight to the one parish that actually has real data
   /// while the rest are still placeholders, instead of making a visitor

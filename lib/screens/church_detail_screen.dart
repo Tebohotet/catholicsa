@@ -554,32 +554,45 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                 label: const Text('Get Directions'),
                               ),
                               CheckInButton(parishId: parishId, parishName: parish.name, churchId: church.id, churchName: church.name, churchGeopoint: church.geopoint),
+                              // 2026-12-25, project owner's own ask ("Make
+                              // the icons small so that it doesn't use 3
+                              // lines for socials, may be 2") - these 4 were
+                              // already hidden whenever their own field is
+                              // empty/unset (if phone.isNotEmpty, if
+                              // whatsapp != null, etc.); what was missing was
+                              // small enough sizing to actually fit that in
+                              // 2 rows on a narrow phone next to Get
+                              // Directions/Check-in above, which keep their
+                              // own original size since they're not "socials".
+                              // Same shrink applied to parish_detail_screen.
+                              // dart's own copy of this row, so they stay
+                              // visually uniform.
                               if (phone.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('tel:$phone')),
-                                  icon: const Icon(Icons.phone, size: 17),
+                                  icon: const Icon(Icons.phone, size: 14),
                                   label: Text(phone),
                                 ),
                               if (email.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('mailto:$email')),
-                                  icon: const Icon(Icons.email_outlined, size: 17),
+                                  icon: const Icon(Icons.email_outlined, size: 14),
                                   label: const Text('Email'),
                                 ),
                               if (whatsapp != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(whatsapp), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.chat, size: 17),
+                                  icon: const Icon(Icons.chat, size: 14),
                                   label: const Text('WhatsApp'),
                                 ),
                               if (facebook != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(facebook), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.facebook, size: 17),
+                                  icon: const Icon(Icons.facebook, size: 14),
                                   label: const Text('Facebook'),
                                 ),
                             ],
