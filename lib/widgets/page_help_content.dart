@@ -66,11 +66,19 @@ List<HelpMenuItem> accountHelpItems(BuildContext context) => [
     ];
 
 /// 2026-12-25, same round - Chat's own header already has its own "Get
-/// help" icon (opens a real support request, see chat_home_screen.dart),
-/// so this stays to the same thin, navigation-only style Hymns uses rather
-/// than duplicating that.
+/// help" icon (opens a real support request, see chat_home_screen.dart).
+/// 2025-12-26, project owner's own follow-up ("I need the help desk links
+/// to those page, so the user can click and it takes them there") - a
+/// single "View Readings" link wasn't enough: someone who landed in Chat
+/// (often from a support conversation) needs real one-tap links back to
+/// the rest of the app, the same way Account's own help items already
+/// work, not just the one destination.
 List<HelpMenuItem> chatHelpItems(BuildContext context) => [
+      HelpMenuItem(label: 'Find a Church', icon: Icons.map_outlined, onTap: () => context.go('/map')),
+      HelpMenuItem(label: 'Browse all churches', icon: Icons.explore_outlined, onTap: () => context.go('/browse')),
       HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
+      HelpMenuItem(label: 'View Hymns', icon: Icons.library_music_outlined, onTap: () => context.go('/hymns')),
+      HelpMenuItem(label: 'My Account', icon: Icons.person_outline, onTap: () => context.go('/account')),
     ];
 
 /// 2026-12-25, "every page should have real documentation on the side"

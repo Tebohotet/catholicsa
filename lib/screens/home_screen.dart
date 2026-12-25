@@ -17,6 +17,7 @@ import '../diagnostics/page_registry.dart';
 import '../widgets/side_rails.dart';
 import '../widgets/rail_panels.dart';
 import '../widgets/page_help_content.dart';
+import 'map_screen.dart' show mapIsShowingMapNotifier;
 import '../app.dart';
 
 /// One real Navigator per bottom-nav tab - built and owned by go_router's
@@ -248,9 +249,10 @@ class _HomeShellState extends State<HomeShell> {
   // once built (StatefulShellRoute doesn't dispose a tab just because
   // you switched away), so a one-time registration from each screen's own
   // initState would go stale the moment a different tab overwrote the
-  // same shared notifier. Map and Browse don't have anything registered
-  // for them yet, so switching to either clears the rail back to its
-  // empty state rather than showing a leftover Readings/Hymns menu.
+  // same shared notifier. Map and Browse register their own real content
+  // now too (2026-12-25, see below) - until then they had nothing
+  // registered at all, so switching to either just cleared the rail back
+  // to its empty state instead of showing a leftover Readings/Hymns menu.
   //
   // 2026-12-25 fix - [index] is now `int?` and this is called from the
   // unconditional path-change block below (same one _syncHeaderForTab
@@ -268,11 +270,17 @@ class _HomeShellState extends State<HomeShell> {
   // already does for headers.
   void _syncHelpMenuForTab(int? index, BuildContext context) {
     switch (index) {
+      case 0:
+        registerPageHelpMenu('Map', mapHelpItems(context), summary: mapHelpSummary, docsUrl: mapHelpDocsUrl);
+        break;
+      case 1:
+        registerPageHelpMenu('Browse', browseHelpItems(context), summary: browseHelpSummary, docsUrl: browseHelpDocsUrl);
+        break;
       case 2:
-        registerPageHelpMenu('Readings', readingsHelpItems(context));
+        registerPageHelpMenu('Readings', readingsHelpItems(context), summary: readingsHelpSummary, docsUrl: readingsHelpDocsUrl);
         break;
       case 3:
-        registerPageHelpMenu('Hymns', hymnsHelpItems(context));
+        registerPageHelpMenu('Hymns', hymnsHelpItems(context), summary: hymnsHelpSummary, docsUrl: hymnsHelpDocsUrl);
         break;
       default:
         clearPageHelpMenu();
@@ -501,14 +509,39 @@ class _HomeShellState extends State<HomeShell> {
                           valueListenable: fullScreenRailsHiddenForTab,
                           builder: (context, fsTab, _) {
                             if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                            return ValueListenableBuilder<PageHelpMenu?>(
-                              valueListenable: currentPageHelpMenu,
-                              builder: (context, menu, _) {
-                                if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
-                                return CollapsibleSideRail(
-                                  title: 'Help',
-                                  icon: Icons.help_outline,
-                                  child: const HelpRailContent(),
+                            return ValueListenableBuilder<bool>(
+                              // 2025-12-26, project owner's own ask: no
+                              // room for this while the actual map is on
+                              // screen - only once "Hide map" switches to
+                              // the plain list view is there real space for
+                              // it. Only matters when realIndex == 0 (Map);
+                              // every other tab/page ignores this value
+                              // entirely, so a stale reading from Map never
+                              // hides Help anywhere else.
+                              valueListenable: mapIsShowingMapNotifier,
+                              builder: (context, mapShown, _) {
+                                if (realIndex == 0 && mapShown) return const SizedBox.shrink();
+                                return ValueListenableBuilder<PageHelpMenu?>(
+                                  valueListenable: currentPageHelpMenu,
+                                  builder: (context, menu, _) {
+                                    // 2026-12-25 - was menu.items.isEmpty; see
+                                    // PageHelpMenu.hasContent's own doc
+                                    // comment (page_help_menu.dart) for why a
+                                    // summary-only page (Map/Browse) needs to
+                                    // count too.
+                                    if (menu == null || !menu.hasContent) return const SizedBox.shrink();
+                                    // 2025-12-26, project owner's own ask
+                                    // ("hide the help on load") - starts
+                                    // collapsed now, same as Chat already
+                                    // did by unread count; opens only once
+                                    // the person taps the tab themselves.
+                                    return const CollapsibleSideRail(
+                                      title: 'Help',
+                                      icon: Icons.help_outline,
+                                      initiallyCollapsed: true,
+                                      child: HelpRailContent(),
+                                    );
+                                  },
                                 );
                               },
                             );
@@ -588,21 +621,30 @@ class _HomeShellState extends State<HomeShell> {
                         valueListenable: fullScreenRailsHiddenForTab,
                         builder: (context, fsTab, _) {
                           if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                          return ValueListenableBuilder<PageHelpMenu?>(
-                            valueListenable: currentPageHelpMenu,
-                            builder: (context, menu, _) => StreamBuilder<User?>(
-                              stream: AuthService().authStateChanges,
-                              initialData: AuthService().currentUser,
-                              builder: (context, snap) {
-                                final signedIn = snap.data != null;
-                                return RailQuickButtons(
-                                  helpContent: const HelpRailContent(),
-                                  chatContent: const ChatRailContent(),
-                                  showHelp: menu != null && menu.items.isNotEmpty,
-                                  showChat: signedIn,
-                                );
-                              },
-                            ),
+                          return ValueListenableBuilder<bool>(
+                            valueListenable: mapIsShowingMapNotifier,
+                            builder: (context, mapShown, _) {
+                              return ValueListenableBuilder<PageHelpMenu?>(
+                                valueListenable: currentPageHelpMenu,
+                                builder: (context, menu, _) => StreamBuilder<User?>(
+                                  stream: AuthService().authStateChanges,
+                                  initialData: AuthService().currentUser,
+                                  builder: (context, snap) {
+                                    final signedIn = snap.data != null;
+                                    // Same Map-only "no room while the map
+                                    // itself is on screen" rule as the
+                                    // wide-screen rail above.
+                                    final helpAllowed = !(realIndex == 0 && mapShown);
+                                    return RailQuickButtons(
+                                      helpContent: const HelpRailContent(),
+                                      chatContent: const ChatRailContent(),
+                                      showHelp: helpAllowed && menu != null && menu.hasContent,
+                                      showChat: signedIn,
+                                    );
+                                  },
+                                ),
+                              );
+                            },
                           );
                         },
                       ),

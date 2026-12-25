@@ -19,7 +19,12 @@ class HelpRailContent extends StatelessWidget {
     return ValueListenableBuilder<PageHelpMenu?>(
       valueListenable: currentPageHelpMenu,
       builder: (context, menu, _) {
-        if (menu == null || menu.items.isEmpty) {
+        // 2026-12-25 - was `menu.items.isEmpty`, which is now the wrong
+        // question: a page can have a real summary and no items at all
+        // (Map/Browse, see page_help_content.dart) and still have plenty
+        // worth showing here. See PageHelpMenu.hasContent's own doc
+        // comment for why this moved to one shared definition.
+        if (menu == null || !menu.hasContent) {
           // Centered, not top-aligned (2026-12-23, project owner's own
           // report, twice now, with a screenshot each time: a big red box
           // drawn around the rest of this rail's own height, "I need it
@@ -29,9 +34,11 @@ class HelpRailContent extends StatelessWidget {
           // like dead, unused space rather than a deliberate empty state.
           // Centering it in the space that's actually there reads as "on
           // purpose" instead - the real bigger fix (richer per-page help
-          // content so there's less empty state to begin with) is still
-          // the known, larger follow-up flagged when this rail first
-          // shipped, not something this quick pass claims to solve.
+          // content so there's less empty state to begin with) was the
+          // known, larger follow-up flagged when this rail first shipped,
+          // and 2026-12-25's summary field is that fix, for the 6 pages
+          // that have one so far - this empty state is still exactly
+          // right for everything else, not a regression to chase away.
           return const Center(
             child: Padding(
               padding: EdgeInsets.all(16),
@@ -46,18 +53,62 @@ class HelpRailContent extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
-            ...menu.items.map((item) => ListTile(
-                  dense: true,
-                  leading: Icon(item.icon, size: 18, color: AppColors.stone),
-                  title: Text(item.label, style: const TextStyle(fontSize: 13)),
+            // 2026-12-25, project owner's own voice note ("I need help,
+            // on that help we have documentation... something the user
+            // can read") - the plain-language paragraph itself, read
+            // right here with no tap needed. Left out entirely (rather
+            // than an empty Padding) when a page hasn't had one written
+            // yet, so the items/docs-link list below still sits flush to
+            // the top exactly as it did before this field existed.
+            //
+            // 2025-12-26, project owner's own ask ("centered") - was
+            // left-aligned body text in a narrow (280px) column, which
+            // read ragged against the centered title bar above it.
+            if (menu.summary.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text(
+                  menu.summary,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, height: 1.4, color: Colors.black87),
+                ),
+              ),
+              if (menu.items.isNotEmpty) const Divider(height: 24) else const SizedBox(height: 8),
+            ],
+            // 2025-12-26, same round - swapped ListTile (always left-
+            // aligns its leading icon/title against the tile's own edge,
+            // no built-in way to center that) for a plain centered Row in
+            // an InkWell, so every link in this rail - the items below and
+            // "About this page" underneath - reads centered, matching the
+            // summary paragraph above it.
+            ...menu.items.map((item) => InkWell(
                   onTap: item.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(item.icon, size: 18, color: AppColors.stone),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(item.label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13))),
+                      ],
+                    ),
+                  ),
                 )),
             const Divider(height: 24),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.menu_book_outlined, size: 18, color: AppColors.brass),
-              title: const Text('About this page (docs)', style: TextStyle(fontSize: 13)),
+            InkWell(
               onTap: () => launchUrl(Uri.parse(menu.docsUrl), mode: LaunchMode.externalApplication),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.menu_book_outlined, size: 18, color: AppColors.brass),
+                    SizedBox(width: 8),
+                    Flexible(child: Text('About this page (docs)', textAlign: TextAlign.center, style: TextStyle(fontSize: 13))),
+                  ],
+                ),
+              ),
             ),
           ],
         );

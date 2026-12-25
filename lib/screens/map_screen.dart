@@ -27,6 +27,18 @@ const _paperDark = Color(0xFFDDD3BA);
 const _cathedralPurple = Color(0xFF6B4C9A);
 const _basilicaGold = Color(0xFFB8860B);
 
+/// 2026-12-25, project owner's own ask: the Help rail shouldn't show while
+/// the actual map is on screen - there's no spare room for it there, and
+/// nothing in it that the map's own floating buttons ("Use my location",
+/// "Can I make it?") don't already cover. Only once "Hide map"/the list
+/// view toggle switches to plain text - where there's real space for it -
+/// should it appear. A plain top-level ValueNotifier, same pattern as
+/// activeTabIndex/fullScreenRailsHiddenForTab (page_header.dart) -
+/// HomeShell (home_screen.dart) reads this directly since it has no access
+/// to Map's own State. Mirrors `_mapVisible` below exactly; kept in sync at
+/// both of this screen's own toggle sites.
+final mapIsShowingMapNotifier = ValueNotifier<bool>(true);
+
 IconData _iconForBuildingType(String type) {
   switch (type) {
     case 'Cathedral':
@@ -745,6 +757,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
                   onPressed: () {
                     setState(() => _mapVisible = !_mapVisible);
+                    mapIsShowingMapNotifier.value = _mapVisible;
                     _mapMessageHideTimer?.cancel();
                     if (!_mapVisible) {
                       setState(() => _showMapHiddenMessage = true);
@@ -1427,6 +1440,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             borderRadius: BorderRadius.circular(14),
             onTap: () {
               setState(() => _mapVisible = !_mapVisible);
+              mapIsShowingMapNotifier.value = _mapVisible;
               _mapMessageHideTimer?.cancel();
               if (!_mapVisible) {
                 setState(() => _showMapHiddenMessage = true);
