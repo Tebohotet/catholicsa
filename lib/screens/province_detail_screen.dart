@@ -6,7 +6,6 @@ import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/profile_menu_button.dart';
-import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
@@ -135,7 +134,27 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 2026-12-25, project owner's own report ("The back
+                      // button and search looks out of place") - this used
+                      // to be CrossAxisAlignment.start, which lines up the
+                      // TOP of each icon's box with the top of the title+
+                      // subtitle Column below - but an Icon fills its box
+                      // edge-to-edge while text has its own whitespace above
+                      // the glyph (ascent), so the icons ended up sitting
+                      // visibly higher than the title's own letters, looking
+                      // disconnected. Restructured instead of re-guessing a
+                      // pixel offset: this row now holds ONLY the back
+                      // arrow, the title, and the search/fullscreen/profile
+                      // icons - all single-line siblings, so the ordinary
+                      // CrossAxisAlignment.center lines them up correctly,
+                      // same as it always does for a single line. The
+                      // subtitle and the icon+name+breadcrumb row (previously
+                      // nested in the same Expanded as the title, which is
+                      // what forced this row to span their combined height)
+                      // now follow as their own full-width rows below,
+                      // indented to line up under the title.
                       Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // 2026-12-20: guarded with Navigator.canPop,
                     // same fix as parish_detail_screen.dart's own
@@ -166,126 +185,19 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                     // this specific province's own name kept as a
                     // smaller line underneath.
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Provinces',
-                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            'See all the details about this province.',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          // 2026-12-24 (moved here from up by the back
-                          // arrow/generic "Provinces" title, then widened
-                          // again the same day): project owner's own asks,
-                          // in order - "I need it near the name of the
-                          // church under the title, like on church," then
-                          // "it should look like that, covering both church
-                          // name and breadcrumb on the left" (pointing at
-                          // ChurchDetailScreen's own icon, which spans its
-                          // whole name/address/breadcrumb block). This Row
-                          // now does the same: one icon, vertically
-                          // spanning the name AND the country breadcrumb
-                          // below it.
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8, top: 1),
-                                  child: RoundEntityIcon(
-                                    size: 36,
-                                    iconUrl: province['iconUrl'] as String?,
-                                    bannerUrl: photoUrl,
-                                    fallbackIcon: Icons.account_balance,
-                                    canManage: isAdmin,
-                                    onPicked: (file) async {
-                                      await FirestoreService().setProvinceIcon(provinceId: widget.provinceId, file: file);
-                                      if (mounted) setState(() {});
-                                    },
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        province['name'] ?? '',
-                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      // 2026-12-24, project owner's own ask - same
-                                      // parent-badge pattern as Church/Parish/Diocese,
-                                      // one more level up: this province's own country.
-                                      //
-                                      // 2026-12-24 fix - this used to go to '/browse'
-                                      // itself (no dedicated country route existed yet
-                                      // - see FirestoreService.setCountryPhoto's own
-                                      // doc comment for why a country never had its own
-                                      // detail screen), filtered out of the full country
-                                      // list rather than a dedicated lookup. Both of
-                                      // those gaps are gone now that
-                                      // CountryProvincesScreen/getCountryById exist
-                                      // (added the same day the Country row's own raw
-                                      // Navigator.push was fixed - see
-                                      // CountryProvincesScreen's own doc comment in
-                                      // browse_screen.dart), so this links straight to
-                                      // this province's own country now, same
-                                      // push-vs-go split as the Diocese/Parish badges
-                                      // right below it in the hierarchy.
-                                      // 2026-12-24 fix - same "pointless, confusing
-                                      // click for a signed-out visitor" fix as Church's/
-                                      // Parish's/Diocese's own copies of this comment:
-                                      // with today's real data (one province), landing
-                                      // back on the country's own provinces list just
-                                      // sends a signed-out visitor straight back to
-                                      // this exact province anyway. Uses the same
-                                      // isAdmin value this screen's own diocese-skip
-                                      // above already fetched. First attempt hid this
-                                      // badge entirely for non-admins; project owner
-                                      // corrected that same day ("Not hide it but make
-                                      // it not clickable") - it should stay visible (it
-                                      // still tells a visitor which country this
-                                      // province belongs to), just inert.
-                                      // 2026-12-24, second correction - this was
-                                      // isAdmin-gated; project owner's own words when
-                                      // first asked about this ("keep it there without
-                                      // a link if a user is not logged in") say ANY
-                                      // signed-in visitor, not just an admin, should be
-                                      // able to use it - only a signed-OUT visitor
-                                      // gets the inert version.
-                                      if (province['countryId'] != null)
-                                        FutureBuilder<Map<String, dynamic>>(
-                                          future: FirestoreService().getCountryById(province['countryId'] as String),
-                                          builder: (context, countrySnap) {
-                                            final countryName = countrySnap.data?['name'] as String?;
-                                            if (countryName == null) return const SizedBox.shrink();
-                                            return ParentBreadcrumbBadge(
-                                              label: countryName,
-                                              onTap: () => widget.showOwnBottomNav
-                                                  ? context.push('/country/${province['countryId']}')
-                                                  : context.go('/country/${province['countryId']}'),
-                                              enabled: AuthService().currentUser != null,
-                                            );
-                                          },
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      // 2026-12-25, project owner's own ask ("The
+                      // Description does not show the full text") -
+                      // these two were cut off ("Provi...", "See all
+                      // the de...") mainly because QuickNavIcons used
+                      // to crowd this same header row (now removed -
+                      // see that widget's own doc comment) - but
+                      // dropping the line-limit here too, same as
+                      // SectionLabel's own fix this round, means
+                      // neither can ever truncate again even on a
+                      // very narrow phone.
+                      child: const Text(
+                        'Provinces',
+                        style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                       ),
                     ),
                     IconButton(
@@ -312,9 +224,133 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                         }
                       }),
                     ),
-                    const QuickNavIcons(),
                     const ProfileMenuButton(embedded: true),
                   ],
+                ),
+                // 2026-12-25: moved out of the row above (see its own doc
+                // comment) - indent (20) matches the back arrow's own
+                // rendered width (zero padding/constraints, icon size 20),
+                // so this lines up under the title the same way it did
+                // nested inside that row's Expanded.
+                Padding(
+                  padding: const EdgeInsets.only(left: 20, top: 2),
+                  child: Text(
+                    'See all the details about this province.',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                  ),
+                ),
+                // 2026-12-24 (moved here from up by the back
+                // arrow/generic "Provinces" title, then widened
+                // again the same day): project owner's own asks,
+                // in order - "I need it near the name of the
+                // church under the title, like on church," then
+                // "it should look like that, covering both church
+                // name and breadcrumb on the left" (pointing at
+                // ChurchDetailScreen's own icon, which spans its
+                // whole name/address/breadcrumb block). This Row
+                // now does the same: one icon, vertically
+                // spanning the name AND the country breadcrumb
+                // below it.
+                Padding(
+                  padding: const EdgeInsets.only(left: 20, top: 2),
+                  child: Row(
+                    // 2026-12-25, project owner's own report ("The
+                    // icons looks a bit down") - this used to be
+                    // CrossAxisAlignment.start plus an extra top:1
+                    // nudge on the icon, pinning it to the exact
+                    // top edge of the name text instead of the
+                    // whole name+breadcrumb block. Church's own
+                    // icon (church_detail_screen.dart) centers
+                    // against that whole block instead - matching
+                    // that here too, same as every other part of
+                    // "make it look like church" this round.
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: RoundEntityIcon(
+                          size: 36,
+                          iconUrl: province['iconUrl'] as String?,
+                          bannerUrl: photoUrl,
+                          fallbackIcon: Icons.account_balance,
+                          canManage: isAdmin,
+                          onPicked: (file) async {
+                            await FirestoreService().setProvinceIcon(provinceId: widget.provinceId, file: file);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              province['name'] ?? '',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            // 2026-12-24, project owner's own ask - same
+                            // parent-badge pattern as Church/Parish/Diocese,
+                            // one more level up: this province's own country.
+                            //
+                            // 2026-12-24 fix - this used to go to '/browse'
+                            // itself (no dedicated country route existed yet
+                            // - see FirestoreService.setCountryPhoto's own
+                            // doc comment for why a country never had its own
+                            // detail screen), filtered out of the full country
+                            // list rather than a dedicated lookup. Both of
+                            // those gaps are gone now that
+                            // CountryProvincesScreen/getCountryById exist
+                            // (added the same day the Country row's own raw
+                            // Navigator.push was fixed - see
+                            // CountryProvincesScreen's own doc comment in
+                            // browse_screen.dart), so this links straight to
+                            // this province's own country now, same
+                            // push-vs-go split as the Diocese/Parish badges
+                            // right below it in the hierarchy.
+                            // 2026-12-24 fix - same "pointless, confusing
+                            // click for a signed-out visitor" fix as Church's/
+                            // Parish's/Diocese's own copies of this comment:
+                            // with today's real data (one province), landing
+                            // back on the country's own provinces list just
+                            // sends a signed-out visitor straight back to
+                            // this exact province anyway. Uses the same
+                            // isAdmin value this screen's own diocese-skip
+                            // above already fetched. First attempt hid this
+                            // badge entirely for non-admins; project owner
+                            // corrected that same day ("Not hide it but make
+                            // it not clickable") - it should stay visible (it
+                            // still tells a visitor which country this
+                            // province belongs to), just inert.
+                            // 2026-12-24, second correction - this was
+                            // isAdmin-gated; project owner's own words when
+                            // first asked about this ("keep it there without
+                            // a link if a user is not logged in") say ANY
+                            // signed-in visitor, not just an admin, should be
+                            // able to use it - only a signed-OUT visitor
+                            // gets the inert version.
+                            if (province['countryId'] != null)
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getCountryById(province['countryId'] as String),
+                                builder: (context, countrySnap) {
+                                  final countryName = countrySnap.data?['name'] as String?;
+                                  if (countryName == null) return const SizedBox.shrink();
+                                  return ParentBreadcrumbBadge(
+                                    label: countryName,
+                                    onTap: () => widget.showOwnBottomNav
+                                        ? context.push('/country/${province['countryId']}')
+                                        : context.go('/country/${province['countryId']}'),
+                                    enabled: AuthService().currentUser != null,
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
