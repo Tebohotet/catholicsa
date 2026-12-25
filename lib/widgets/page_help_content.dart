@@ -53,3 +53,22 @@ List<HelpMenuItem> readingsHelpItems(
 List<HelpMenuItem> hymnsHelpItems(BuildContext context) => [
       HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
     ];
+
+/// 2026-12-25, part of the "help on every page but Map" round - Account's
+/// own screen already has direct buttons for My Bible Notes/Chats/Hymns/
+/// Settings (see account_screen.dart's _SignedInView), so repeating those
+/// here would just be noise. Map and the Bible aren't one tap away from
+/// Account though, so those are the two genuinely useful shortcuts left to
+/// offer in the rail.
+List<HelpMenuItem> accountHelpItems(BuildContext context) => [
+      HelpMenuItem(label: 'Find a Church', icon: Icons.map_outlined, onTap: () => context.go('/map')),
+      HelpMenuItem(label: 'Browse the Bible', icon: Icons.menu_book_outlined, onTap: () => context.push('/bible')),
+    ];
+
+/// 2026-12-25, same round - Chat's own header already has its own "Get
+/// help" icon (opens a real support request, see chat_home_screen.dart),
+/// so this stays to the same thin, navigation-only style Hymns uses rather
+/// than duplicating that.
+List<HelpMenuItem> chatHelpItems(BuildContext context) => [
+      HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
+    ];

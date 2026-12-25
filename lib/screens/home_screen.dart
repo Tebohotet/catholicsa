@@ -251,7 +251,22 @@ class _HomeShellState extends State<HomeShell> {
   // same shared notifier. Map and Browse don't have anything registered
   // for them yet, so switching to either clears the rail back to its
   // empty state rather than showing a leftover Readings/Hymns menu.
-  void _syncHelpMenuForTab(int index, BuildContext context) {
+  //
+  // 2026-12-25 fix - [index] is now `int?` and this is called from the
+  // unconditional path-change block below (same one _syncHeaderForTab
+  // uses), not just the "realIndex changed" block _syncDiagnosticsForTab
+  // still uses. Found via the project owner's own screenshots: Chat and
+  // Account both showed the exact same leftover Hymns item, because this
+  // function used to only ever run for the 4 real tabs - navigating to
+  // ANY non-tab page (null index: Account, Chat, Settings, a Church, ...)
+  // never called it at all, so whichever tab you'd visited last just
+  // stayed registered forever. Running it on every real path change means
+  // the `default` case below now actually fires the moment you leave the
+  // 4 tabs, clearing the rail immediately - PageHelpMenuRegistrar
+  // (page_help_menu.dart) is what lets a non-tab screen then re-register
+  // its own real content a frame later, exactly as PageHeaderRegistrar
+  // already does for headers.
+  void _syncHelpMenuForTab(int? index, BuildContext context) {
     switch (index) {
       case 2:
         registerPageHelpMenu('Readings', readingsHelpItems(context));
@@ -324,16 +339,21 @@ class _HomeShellState extends State<HomeShell> {
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _syncDiagnosticsForTab(realIndex);
-          _syncHelpMenuForTab(realIndex, context);
-        }
+        if (mounted) _syncDiagnosticsForTab(realIndex);
       });
     }
     if (path != _lastHeaderPath) {
       _lastHeaderPath = path;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncHeaderForTab(realIndex);
+        if (mounted) {
+          _syncHeaderForTab(realIndex);
+          // 2026-12-25 - moved here from the realIndex-gated block above
+          // (see _syncHelpMenuForTab's own doc comment on why): this now
+          // runs on every real path change, tab or not, so leaving the 4
+          // tabs for any non-tab page clears the rail immediately instead
+          // of leaving that tab's help menu stuck on screen forever.
+          _syncHelpMenuForTab(realIndex, context);
+        }
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_page_header.dart';
+import '../../providers/page_header.dart';
+import '../../providers/page_help_menu.dart';
+import '../../widgets/page_help_content.dart';
 
 /// The new chat (efunda_chat, phase 1) at /chat. Lives beside the old /messages screen until phase 1
 /// is tested; then old conversations are copied over and /messages points here.
@@ -14,6 +17,77 @@ class ChatHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final signedIn = FirebaseAuth.instance.currentUser != null;
+    // 2026-12-25 ("Fix Chat Nav") - this used to render its header inline,
+    // as the first child of its own body, instead of through
+    // PageHeaderRegistrar/currentPageHeader like Map/Browse/Readings/Hymns
+    // and Account already do (see page_header.dart) - so it sat squeezed
+    // into the same narrow middle column as the rest of the page instead
+    // of spanning the full window width like every other migrated
+    // screen's header, and it never replaced HomeShell's shared header
+    // slot at all (same root cause as the header-stuck-on-the-previous-
+    // page bug Account itself had, see account_screen.dart's own comment
+    // on that). Registering here too, the same way Account does.
+    final header = AppPageHeader(
+      title: 'Chat',
+      subtitle: signedIn ? 'Your conversations' : 'Sign in to see your conversations.',
+      actions: [
+              // Get help: anyone signed in opens a support request (it goes to their parish office first).
+              if (signedIn)
+                IconButton(
+                  tooltip: 'Get help',
+                  icon: const Icon(Icons.help_outline),
+                  onPressed: () async {
+                    final id = await openSupportRequest(context);
+                    if (id != null && context.mounted) context.push('/chat/$id');
+                  },
+                ),
+              // Helpdesk inbox: parish offices and CatholicSA support only (asked once per sign-in).
+              if (signedIn)
+                FutureBuilder<SupportMe>(
+                  future: EfundaChat.service.supportMe(),
+                  builder: (context, snap) => snap.data?.isAgent == true
+                      ? IconButton(
+                          tooltip: 'Helpdesk',
+                          icon: const Icon(Icons.support_agent),
+                          onPressed: () => context.push('/chat/helpdesk'),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              // Legal page: only people with a legal role (asked once per sign-in; the server checks every call).
+              if (signedIn)
+                FutureBuilder<LegalMe>(
+                  future: EfundaChat.service.legalMe(),
+                  builder: (context, snap) => snap.data?.any == true
+                      ? IconButton(
+                          tooltip: 'Legal requests, holds and audit',
+                          icon: const Icon(Icons.gavel_outlined),
+                          onPressed: () => context.push('/chat/legal'),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              // Reports inbox: staff only (the server checks again; group admins moderate inside their groups).
+              if (signedIn)
+                FutureBuilder<bool>(
+                  future: EfundaChat.service.amStaff(),
+                  builder: (context, snap) => snap.data == true
+                      ? IconButton(
+                          tooltip: 'Reports (moderators)',
+                          icon: const Icon(Icons.flag_outlined),
+                          onPressed: () => context.push('/chat/reports'),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              if (signedIn)
+                IconButton(
+                  tooltip: 'Chat settings',
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => showModalBottomSheet(
+                    context: context,
+                    builder: (_) => const SafeArea(child: ChatSettingsSection()),
+                  ),
+                ),
+      ],
+    );
     return Scaffold(
       backgroundColor: AppColors.paper,
       floatingActionButton: signedIn
@@ -33,67 +107,12 @@ class ChatHomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppPageHeader(
-              title: 'Chat',
-              subtitle: signedIn ? 'Your conversations' : 'Sign in to see your conversations.',
-              actions: [
-                // Get help: anyone signed in opens a support request (it goes to their parish office first).
-                if (signedIn)
-                  IconButton(
-                    tooltip: 'Get help',
-                    icon: const Icon(Icons.help_outline),
-                    onPressed: () async {
-                      final id = await openSupportRequest(context);
-                      if (id != null && context.mounted) context.push('/chat/$id');
-                    },
-                  ),
-                // Helpdesk inbox: parish offices and CatholicSA support only (asked once per sign-in).
-                if (signedIn)
-                  FutureBuilder<SupportMe>(
-                    future: EfundaChat.service.supportMe(),
-                    builder: (context, snap) => snap.data?.isAgent == true
-                        ? IconButton(
-                            tooltip: 'Helpdesk',
-                            icon: const Icon(Icons.support_agent),
-                            onPressed: () => context.push('/chat/helpdesk'),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                // Legal page: only people with a legal role (asked once per sign-in; the server checks every call).
-                if (signedIn)
-                  FutureBuilder<LegalMe>(
-                    future: EfundaChat.service.legalMe(),
-                    builder: (context, snap) => snap.data?.any == true
-                        ? IconButton(
-                            tooltip: 'Legal requests, holds and audit',
-                            icon: const Icon(Icons.gavel_outlined),
-                            onPressed: () => context.push('/chat/legal'),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                // Reports inbox: staff only (the server checks again; group admins moderate inside their groups).
-                if (signedIn)
-                  FutureBuilder<bool>(
-                    future: EfundaChat.service.amStaff(),
-                    builder: (context, snap) => snap.data == true
-                        ? IconButton(
-                            tooltip: 'Reports (moderators)',
-                            icon: const Icon(Icons.flag_outlined),
-                            onPressed: () => context.push('/chat/reports'),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                if (signedIn)
-                  IconButton(
-                    tooltip: 'Chat settings',
-                    icon: const Icon(Icons.tune),
-                    onPressed: () => showModalBottomSheet(
-                      context: context,
-                      builder: (_) => const SafeArea(child: ChatSettingsSection()),
-                    ),
-                  ),
-              ],
-            ),
+            PageHeaderRegistrar(tabIndex: null, header: header),
+            // 2026-12-25 ("Fix the help to match the screen the user is
+            // on") - same fix as Account's own: register real content
+            // here instead of leaving whatever the last-visited bottom-
+            // nav tab had registered stuck on screen.
+            PageHelpMenuRegistrar(tabIndex: null, pageName: 'Chat', items: chatHelpItems(context)),
             // Opened through the app's own /chat/{id} address, like every other page.
             Expanded(child: CenteredContent(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id')))),
           ],

@@ -1147,7 +1147,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             initialCenter: _churches!.isNotEmpty
                 ? LatLng(_churches!.first.geopoint.latitude, _churches!.first.geopoint.longitude)
                 : const LatLng(-30.5595, 22.9375),
-            initialZoom: 10,
+            // 2026-12-25, project owner's own screenshot feedback ("zoom
+            // map in a bit it looks far") - 10 is regional/province scale,
+            // which left the two nearest churches looking like small dots
+            // with a lot of empty map around them on first load. 12 is
+            // what _fitSelectedChurchView used to treat as "close enough"
+            // to centre on a single church before its own 2026-12-25 fix
+            // (see that method's comment just above it) - reusing the same
+            // number here for the same reason, not fitting any bounds.
+            initialZoom: 12,
             onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
             // flutter_map's own signal that the MapController is now
             // actually safe to use - see the long comment on `_mapReady`
