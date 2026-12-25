@@ -44,6 +44,7 @@ export default defineConfig({
           { text: 'Readings', link: '/features/readings' },
           { text: 'Hymns', link: '/features/hymns' },
           { text: 'Chat', link: '/features/chat' },
+          { text: 'Account', link: '/features/account' },
         ],
       },
       {
