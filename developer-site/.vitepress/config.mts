@@ -40,6 +40,7 @@ export default defineConfig({
         text: 'Features',
         items: [
           { text: 'Map (Find a Church)', link: '/features/map' },
+          { text: 'Browse (Province → Diocese → Parish → Church)', link: '/features/browse' },
         ],
       },
       {

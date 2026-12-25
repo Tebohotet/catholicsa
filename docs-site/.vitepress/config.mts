@@ -55,6 +55,7 @@ export default defineConfig({
         items: [
           { text: 'The sign-in log', link: '/security/sign-in-log' },
           { text: 'Active sessions', link: '/security/active-sessions' },
+          { text: 'Roles & permissions, province to church', link: '/security/roles-and-permissions' },
         ],
       },
     ],
