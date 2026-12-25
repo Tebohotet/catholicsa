@@ -15,11 +15,30 @@ class PageHelpMenu {
   final String pageName;
   final List<HelpMenuItem> items;
   // Pulled from the docs site (project owner's own call, 2026-12-23: "docs
-  // link about this page... pulled from the docs site"). A single docs
-  // home link for now, not yet a true per-page deep link - see this
-  // file's own doc comment below for why.
+  // link about this page... pulled from the docs site"). Was a single
+  // generic docs-home link for every page at first - see defaultDocsUrl's
+  // own doc comment for why, and 2026-12-25's fix for the real per-page
+  // URLs that replaced it on the 6 pages that have one so far.
   final String docsUrl;
-  PageHelpMenu({required this.pageName, required this.items, required this.docsUrl});
+  // 2026-12-25, project owner's own voice note ("I need help, on that
+  // help we have documentation... something that the user can read") - a
+  // short, plain-language paragraph about THIS page, shown inline in the
+  // rail itself above [items] and the docsUrl link, so someone who isn't
+  // technical gets a real answer without needing to leave the app at all.
+  // Empty string (the default) means "nothing written for this page yet"
+  // - HelpRailContent (rail_panels.dart) treats that the same as no items:
+  // see [hasContent] below.
+  final String summary;
+  PageHelpMenu({required this.pageName, required this.items, required this.docsUrl, this.summary = ''});
+
+  /// Whichever rail-visibility check reads this (HomeShell's wide-screen
+  /// rail and its RailQuickButtons fallback, home_screen.dart) used to
+  /// just check items.isNotEmpty - which hid the rail entirely on a page
+  /// that only had a summary and no jump-to links, e.g. Map/Browse once
+  /// 2026-12-25's content was registered for them. One shared definition
+  /// of "is there actually anything to show" instead of two separate
+  /// checks that would otherwise need to agree by hand.
+  bool get hasContent => items.isNotEmpty || summary.isNotEmpty;
 }
 
 /// A plain global ValueNotifier, deliberately not a Riverpod provider -
@@ -53,16 +72,18 @@ class PageHelpMenu {
 /// already does for headers.
 final currentPageHelpMenu = ValueNotifier<PageHelpMenu?>(null);
 
-/// NOTE on docsUrl: the actual docs site (docs.catholicsa.co.za) only just
-/// went live this round, and its real per-page URL structure isn't known
-/// yet from here - rather than guess at slugs and risk a dead link, every
-/// page currently points at the docs site's home page. Worth revisiting
-/// once the docs site has real per-page articles to link - the project
-/// owner would need to say what the Readings/Hymns/etc. article URLs are.
+/// NOTE on docsUrl: this was the only option for every page until
+/// 2026-12-25 - the docs site had only just gone live, and its real
+/// per-page URL structure wasn't known from here yet, so every page
+/// pointed at the docs site's home page rather than guess at a slug and
+/// risk a dead link. Still the right default for any page that hasn't
+/// had a real docs-site article written for it yet - see
+/// page_help_content.dart's own *HelpDocsUrl constants for the 6 pages
+/// that now have one.
 const defaultDocsUrl = 'https://docs.catholicsa.co.za/';
 
-void registerPageHelpMenu(String pageName, List<HelpMenuItem> items, {String docsUrl = defaultDocsUrl}) {
-  currentPageHelpMenu.value = PageHelpMenu(pageName: pageName, items: items, docsUrl: docsUrl);
+void registerPageHelpMenu(String pageName, List<HelpMenuItem> items, {String docsUrl = defaultDocsUrl, String summary = ''}) {
+  currentPageHelpMenu.value = PageHelpMenu(pageName: pageName, items: items, docsUrl: docsUrl, summary: summary);
 }
 
 void clearPageHelpMenu() => currentPageHelpMenu.value = null;
@@ -84,12 +105,14 @@ class PageHelpMenuRegistrar extends StatelessWidget {
   final String pageName;
   final List<HelpMenuItem> items;
   final String docsUrl;
+  final String summary;
   const PageHelpMenuRegistrar({
     super.key,
     this.tabIndex,
     required this.pageName,
     required this.items,
     this.docsUrl = defaultDocsUrl,
+    this.summary = '',
   });
 
   @override
@@ -97,7 +120,7 @@ class PageHelpMenuRegistrar extends StatelessWidget {
     if (tabIndex == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-          registerPageHelpMenu(pageName, items, docsUrl: docsUrl);
+          registerPageHelpMenu(pageName, items, docsUrl: docsUrl, summary: summary);
         }
       });
       return const SizedBox.shrink();
@@ -106,7 +129,7 @@ class PageHelpMenuRegistrar extends StatelessWidget {
       valueListenable: activeTabIndex,
       builder: (context, _, __) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (activeTabIndex.value == tabIndex) registerPageHelpMenu(pageName, items, docsUrl: docsUrl);
+          if (activeTabIndex.value == tabIndex) registerPageHelpMenu(pageName, items, docsUrl: docsUrl, summary: summary);
         });
         return const SizedBox.shrink();
       },
