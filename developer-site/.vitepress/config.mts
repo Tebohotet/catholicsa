@@ -42,6 +42,8 @@ export default defineConfig({
           { text: 'Map (Find a Church)', link: '/features/map' },
           { text: 'Browse (Province → Diocese → Parish → Church)', link: '/features/browse' },
           { text: 'Readings', link: '/features/readings' },
+          { text: 'Hymns', link: '/features/hymns' },
+          { text: 'Chat', link: '/features/chat' },
         ],
       },
       {
