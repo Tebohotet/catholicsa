@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// This is a genuine draft, written against what the app actually does -
 /// not a placeholder, and not a legally-reviewed document either. POPIA
@@ -19,6 +21,13 @@ class PrivacyPolicyScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Privacy Policy',
+              items: [],
+              summary: privacyPolicyHelpSummary,
+              docsUrl: privacyPolicyHelpDocsUrl,
+            ),
             Container(
               width: double.infinity,
               color: AppColors.stone,

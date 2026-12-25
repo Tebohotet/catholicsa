@@ -11,7 +11,8 @@ import '../utils/bible_citation_parser.dart';
 import '../utils/psalm_numbering.dart';
 import '../widgets/share_button.dart';
 import '../widgets/profile_menu_button.dart';
-import '../widgets/quick_nav_icons.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Works two ways now - opened from a reading citation (book/chapter
 /// parsed automatically, verses highlighted), or opened directly with no
@@ -642,6 +643,13 @@ class _BibleScreenState extends State<BibleScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Bible',
+              items: [],
+              summary: bibleHelpSummary,
+              docsUrl: bibleHelpDocsUrl,
+            ),
             Container(
               width: double.infinity,
               color: AppColors.stone,
@@ -676,7 +684,6 @@ class _BibleScreenState extends State<BibleScreen> {
                   // fresh one this icon pushes won't either, and needs its
                   // own bar too; if HomeShell is already there, so is the
                   // new push, same as this one.
-                  QuickNavIcons(bibleShowsOwnBottomNav: widget.showBottomNav),
                   const ProfileMenuButton(embedded: true),
                 ],
               ),
