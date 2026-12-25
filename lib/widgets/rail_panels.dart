@@ -164,7 +164,20 @@ class HelpRailContent extends StatelessWidget {
 /// elsewhere, e.g. a chat notification) is untouched - this only changes
 /// how the rail on this screen behaves.
 class ChatRailContent extends StatefulWidget {
-  const ChatRailContent({super.key});
+  // 2026-12-25, project owner's own report ("the chat pop up doesn't close
+  // when an action is made, like when the chat is open") - the swap-in-
+  // place behaviour this whole widget is built around (see the doc comment
+  // above) is right for the PERMANENT desktop rail it was built for, but
+  // wrong for RailQuickButtons' on-demand bottom sheet (phone/narrow
+  // screens): that's a temporary modal, not a rail with a collapsed state
+  // to fall back to, so swapping its body in place just traps the person
+  // inside a 75%-height sheet over an already-open conversation, with
+  // nothing telling them it's done its job. True only from RailQuickButtons
+  // (see home_screen.dart's narrow-mode wiring): closes this sheet and
+  // hands off to the real full /chat/:id page the moment a conversation is
+  // opened or started, instead of swapping this rail's own body.
+  final bool closesOnOpen;
+  const ChatRailContent({super.key, this.closesOnOpen = false});
 
   @override
   State<ChatRailContent> createState() => _ChatRailContentState();
@@ -172,6 +185,25 @@ class ChatRailContent extends StatefulWidget {
 
 class _ChatRailContentState extends State<ChatRailContent> {
   String? _openId;
+
+  // Single funnel for both ways a conversation can start here (tapping one
+  // in the list, or finding someone new via _RailNewChatSheet) - see
+  // [ChatRailContent.closesOnOpen]'s own doc comment for why this can't
+  // just always be the same setState as before.
+  void _openConversation(String id) {
+    if (!mounted) return;
+    if (widget.closesOnOpen) {
+      // Same "capture the Navigator before popping, use its own .context
+      // afterwards" pattern _RailNewChatSheetState uses just below for its
+      // own nested sheet - a BuildContext already mid-pop isn't safe to
+      // push through.
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      navigator.context.push('/chat/$id');
+    } else {
+      setState(() => _openId = id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +248,7 @@ class _ChatRailContentState extends State<ChatRailContent> {
                 onPressed: () => showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) => _RailNewChatSheet(onOpened: (id) => setState(() => _openId = id)),
+                  builder: (_) => _RailNewChatSheet(onOpened: _openConversation),
                 ),
               ),
             ],
@@ -226,7 +258,7 @@ class _ChatRailContentState extends State<ChatRailContent> {
         // same reasoning ChatHomeScreen's own body already relies on (it
         // renders this unconditionally too, only the header/FAB actions
         // around it are gated on signedIn).
-        Expanded(child: ChatInbox(onOpen: (c, id) => setState(() => _openId = id))),
+        Expanded(child: ChatInbox(onOpen: (c, id) => _openConversation(id))),
       ],
     );
   }

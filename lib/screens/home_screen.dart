@@ -656,7 +656,15 @@ class _HomeShellState extends State<HomeShell> {
                                     final helpAllowed = !(realIndex == 0 && mapShown);
                                     return RailQuickButtons(
                                       helpContent: const HelpRailContent(),
-                                      chatContent: const ChatRailContent(),
+                                      // 2026-12-25 - see ChatRailContent.
+                                      // closesOnOpen's own doc comment: this
+                                      // is the on-demand bottom sheet, not
+                                      // the permanent rail, so opening a
+                                      // conversation here should close the
+                                      // sheet and hand off to the real page
+                                      // instead of swapping content inside
+                                      // an already-open sheet.
+                                      chatContent: const ChatRailContent(closesOnOpen: true),
                                       showHelp: helpAllowed && menu != null && menu.hasContent,
                                       // 2026-12-25 - see onChatRoute's own
                                       // doc comment above: same "don't
