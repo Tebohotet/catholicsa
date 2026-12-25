@@ -1344,7 +1344,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // above, so none of those three ever overlap whichever one is showing.
   double get _bottomChromeHeight {
     if (_selectedChurch != null) return 200;
-    if (_visibleChurches.isNotEmpty) return 110;
+    if (_visibleChurches.isNotEmpty) return 148;
     return 0;
   }
 
@@ -1634,56 +1634,56 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 92,
+          height: 128,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             itemCount: churches.length,
             itemBuilder: (context, i) {
               final c = churches[i];
               final dist = _distanceKm(c);
               final next = _nextFor(c.id);
               return Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 10),
                 child: SizedBox(
-                  width: 200,
+                  width: 250,
                   child: Material(
                     elevation: 5,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => _selectChurch(c),
                       child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(16)),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (c.photoUrl != null && c.photoUrl!.isNotEmpty)
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(c.photoUrl!, width: 44, height: 44, fit: BoxFit.cover,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(c.photoUrl!, width: 60, height: 60, fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => _carouselPlaceholderIcon(c)),
                               )
                             else
                               _carouselPlaceholderIcon(c),
-                            const SizedBox(width: 7),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  const SizedBox(height: 2),
+                                  Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 4),
                                   Text(
                                     dist != null ? '${dist.toStringAsFixed(1)} km away' : c.address,
-                                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                                    style: const TextStyle(fontSize: 12, color: Colors.black54),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     next != null ? _formatNext(next) : 'No upcoming service',
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
@@ -1704,9 +1704,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Widget _carouselPlaceholderIcon(Church c) => Container(
-        width: 44, height: 44,
+        width: 60, height: 60,
         decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle),
-        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 20),
+        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 26),
       );
 }
 
