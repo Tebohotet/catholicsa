@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:efunda_chat/efunda_chat.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_help_menu.dart';
 
@@ -95,6 +96,29 @@ class HelpRailContent extends StatelessWidget {
                     ),
                   ),
                 )),
+            // 2026-12-25, project owner's own ask ("put account on every
+            // help screen, for easy access") - was only on Chat's own item
+            // list (and, before that, Account's own shortcut list pointed
+            // the other way, to Map/Bible) - one shared link here instead,
+            // so it shows up on every page's rail without each page's own
+            // *HelpItems() function needing to remember to add it. Hidden
+            // on Account itself - a link to the page you're already on
+            // isn't a shortcut.
+            if (menu.pageName != 'Account')
+              InkWell(
+                onTap: () => context.go('/account'),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.person_outline, size: 18, color: AppColors.stone),
+                      SizedBox(width: 8),
+                      Flexible(child: Text('My Account', textAlign: TextAlign.center, style: TextStyle(fontSize: 13))),
+                    ],
+                  ),
+                ),
+              ),
             const Divider(height: 24),
             InkWell(
               onTap: () => launchUrl(Uri.parse(menu.docsUrl), mode: LaunchMode.externalApplication),

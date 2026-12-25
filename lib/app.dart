@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/map_screen.dart';
@@ -307,9 +308,33 @@ GoRouter _buildAppRouter() {
         // Helpdesk inbox for parish offices and CatholicSA support (phase 4).
         GoRoute(path: '/chat/helpdesk', builder: (context, state) => const ChatHelpdeskScreen()),
         // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
+        //
+        // 2026-12-25, project owner's own screenshot ("Chat does not have
+        // a header") - ChatThread (efunda_chat) really does draw its own
+        // AppBar (see rail_panels.dart's own doc comment on ChatRailContent
+        // for confirmation it's "a full Scaffold with its own AppBar"), but
+        // this app has no global AppBarTheme (every other screen builds its
+        // own AppPageHeader instead, see app_page_header.dart) - so that
+        // AppBar was rendering in Flutter's own plain default (white, black
+        // text), which next to every other screen's stone/brass banner
+        // reads as "no header" even though one's genuinely there. This
+        // retheme only covers this one route - nothing in efunda_chat
+        // itself is touched (a different repo, not this one), just how its
+        // widget's AppBar happens to look when CatholicSA is the one
+        // hosting it.
         GoRoute(
           path: '/chat/:conversationId',
-          builder: (context, state) => ChatThread(conversationId: state.pathParameters['conversationId']!),
+          builder: (context, state) => Theme(
+            data: Theme.of(context).copyWith(
+              appBarTheme: const AppBarTheme(
+                backgroundColor: AppColors.stone,
+                foregroundColor: Colors.white,
+                titleTextStyle: TextStyle(fontFamily: appSerif, fontSize: 18, color: Colors.white),
+                iconTheme: IconThemeData(color: Colors.white),
+              ),
+            ),
+            child: ChatThread(conversationId: state.pathParameters['conversationId']!),
+          ),
         ),
         // 2026-12-21, project owner's own ask ("Please fix all of this.. And
         // add what's next") - real links for pages the Page Management

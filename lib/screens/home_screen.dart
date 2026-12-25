@@ -337,6 +337,20 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
+    // 2026-12-25, project owner's own screenshots (two chat panes open at
+    // once, the same conversation in both): the Chat rail is HomeShell's
+    // own persistent chrome, so it stays mounted - and open, by its own
+    // unread-count rule - no matter what page you're actually on,
+    // including the real Chat pages themselves. Opening a conversation
+    // through chat_home_screen.dart's own inbox (or "Get help") pushes the
+    // real /chat/:id page full-width; the rail's own ChatRailContent keeps
+    // whatever conversation IT last had open entirely separately (its own
+    // local State, see rail_panels.dart), so the two have no way to know
+    // they're showing the same thread and nothing stops both happening at
+    // once. Same fix shape as mapIsShowingMapNotifier for Map just below -
+    // there's never a good reason to show a shortcut to the very screen
+    // that's already open full-width.
+    final onChatRoute = path == '/chat' || path.startsWith('/chat/');
     final realIndex = _realTabIndexForPath(path);
     // Set synchronously, every build (not deferred) - see activeTabIndex's
     // own doc comment in page_header.dart for why this exists: each of the
@@ -566,6 +580,11 @@ class _HomeShellState extends State<HomeShell> {
                           valueListenable: fullScreenRailsHiddenForTab,
                           builder: (context, fsTab, _) {
                             if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            // 2026-12-25 - see onChatRoute's own doc comment
+                            // above: never show this shortcut to Chat while
+                            // a real Chat page is already the thing on
+                            // screen.
+                            if (onChatRoute) return const SizedBox.shrink();
                             return StreamBuilder<User?>(
                               stream: AuthService().authStateChanges,
                               initialData: AuthService().currentUser,
@@ -639,7 +658,11 @@ class _HomeShellState extends State<HomeShell> {
                                       helpContent: const HelpRailContent(),
                                       chatContent: const ChatRailContent(),
                                       showHelp: helpAllowed && menu != null && menu.hasContent,
-                                      showChat: signedIn,
+                                      // 2026-12-25 - see onChatRoute's own
+                                      // doc comment above: same "don't
+                                      // shortcut to the page you're already
+                                      // on" rule as Help gets for Map.
+                                      showChat: signedIn && !onChatRoute,
                                     );
                                   },
                                 ),
