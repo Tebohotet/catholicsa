@@ -112,7 +112,36 @@ class ChatHomeScreen extends StatelessWidget {
             // on") - same fix as Account's own: register real content
             // here instead of leaving whatever the last-visited bottom-
             // nav tab had registered stuck on screen.
-            PageHelpMenuRegistrar(tabIndex: null, pageName: 'Chat', items: chatHelpItems(context)),
+            //
+            // 2026-12-25 (second follow-up) - "Get help"/"Helpdesk"/
+            // "Reports"/"Chat settings" now also show as rail items (see
+            // chatHelpItems' own doc comment), gated the same role-aware
+            // way as this screen's own header icons just above. Signed-out
+            // skips the lookups entirely (there's no agent/staff status to
+            // resolve for someone who isn't signed in) and chatHelpItems
+            // itself hides all 4 account-specific items via signedIn:false.
+            if (signedIn)
+              FutureBuilder<List<bool>>(
+                future: Future.wait([
+                  EfundaChat.service.supportMe().then((s) => s.isAgent),
+                  EfundaChat.service.amStaff(),
+                ]),
+                builder: (context, snap) => PageHelpMenuRegistrar(
+                  tabIndex: null,
+                  pageName: 'Chat',
+                  items: chatHelpItems(context, isAgent: snap.data?[0] ?? false, isStaff: snap.data?[1] ?? false),
+                  summary: chatHelpSummary,
+                  docsUrl: chatHelpDocsUrl,
+                ),
+              )
+            else
+              PageHelpMenuRegistrar(
+                tabIndex: null,
+                pageName: 'Chat',
+                items: chatHelpItems(context, signedIn: false),
+                summary: chatHelpSummary,
+                docsUrl: chatHelpDocsUrl,
+              ),
             // Opened through the app's own /chat/{id} address, like every other page.
             Expanded(child: CenteredContent(child: ChatInbox(onOpen: (c, id) => c.push('/chat/$id')))),
           ],

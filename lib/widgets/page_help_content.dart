@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:efunda_chat/efunda_chat.dart';
 import '../providers/page_help_menu.dart';
 
 /// What the help/drill-down rail shows for each of the 4 bottom-nav tabs
@@ -73,7 +74,52 @@ List<HelpMenuItem> accountHelpItems(BuildContext context) => [
 /// (often from a support conversation) needs real one-tap links back to
 /// the rest of the app, the same way Account's own help items already
 /// work, not just the one destination.
-List<HelpMenuItem> chatHelpItems(BuildContext context) => [
+///
+/// 2026-12-25 (second follow-up, same day) - the project owner pointed at
+/// Chat's own header row ("Chat page should show, get help, helpdesk,
+/// Reports and chat settings... on the left, under help than talk about
+/// the bible and readings") - those 4 actions already exist as icons in
+/// ChatHomeScreen's own AppPageHeader (get-help/support request, the
+/// /chat/helpdesk and /chat/reports inboxes, and the chat-settings bottom
+/// sheet), gated there the same way the header gates them: "Get help" and
+/// "Chat settings" for anyone signed in, "Helpdesk" only for someone
+/// supportMe() says is an agent, "Reports" only for someone amStaff()
+/// says is staff. [isAgent]/[isStaff] let the caller (chat_home_screen.dart)
+/// pass in whatever it already resolved for its own header icons, rather
+/// than this function running its own duplicate server round-trip; see
+/// that file's own FutureBuilder around its PageHelpMenuRegistrar for how
+/// those get resolved. [signedIn] hides all 4 account-specific actions at
+/// once when nobody's signed in - the plain navigation links below still
+/// make sense either way, same as before.
+List<HelpMenuItem> chatHelpItems(
+  BuildContext context, {
+  bool signedIn = true,
+  bool isAgent = false,
+  bool isStaff = false,
+}) =>
+    [
+      if (signedIn)
+        HelpMenuItem(
+          label: 'Get help',
+          icon: Icons.help_outline,
+          onTap: () async {
+            final id = await openSupportRequest(context);
+            if (id != null && context.mounted) context.push('/chat/$id');
+          },
+        ),
+      if (signedIn && isAgent)
+        HelpMenuItem(label: 'Helpdesk', icon: Icons.support_agent, onTap: () => context.push('/chat/helpdesk')),
+      if (signedIn && isStaff)
+        HelpMenuItem(label: 'Reports', icon: Icons.flag_outlined, onTap: () => context.push('/chat/reports')),
+      if (signedIn)
+        HelpMenuItem(
+          label: 'Chat settings',
+          icon: Icons.tune,
+          onTap: () => showModalBottomSheet(
+            context: context,
+            builder: (_) => const SafeArea(child: ChatSettingsSection()),
+          ),
+        ),
       HelpMenuItem(label: 'Find a Church', icon: Icons.map_outlined, onTap: () => context.go('/map')),
       HelpMenuItem(label: 'Browse all churches', icon: Icons.explore_outlined, onTap: () => context.go('/browse')),
       HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
