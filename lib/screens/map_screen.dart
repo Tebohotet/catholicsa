@@ -27,6 +27,18 @@ const _paperDark = Color(0xFFDDD3BA);
 const _cathedralPurple = Color(0xFF6B4C9A);
 const _basilicaGold = Color(0xFFB8860B);
 
+/// 2026-12-25, project owner's own ask: the Help rail shouldn't show while
+/// the actual map is on screen - there's no spare room for it there, and
+/// nothing in it that the map's own floating buttons ("Use my location",
+/// "Can I make it?") don't already cover. Only once "Hide map"/the list
+/// view toggle switches to plain text - where there's real space for it -
+/// should it appear. A plain top-level ValueNotifier, same pattern as
+/// activeTabIndex/fullScreenRailsHiddenForTab (page_header.dart) -
+/// HomeShell (home_screen.dart) reads this directly since it has no access
+/// to Map's own State. Mirrors `_mapVisible` below exactly; kept in sync at
+/// both of this screen's own toggle sites.
+final mapIsShowingMapNotifier = ValueNotifier<bool>(true);
+
 IconData _iconForBuildingType(String type) {
   switch (type) {
     case 'Cathedral':
@@ -745,6 +757,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
                   onPressed: () {
                     setState(() => _mapVisible = !_mapVisible);
+                    mapIsShowingMapNotifier.value = _mapVisible;
                     _mapMessageHideTimer?.cancel();
                     if (!_mapVisible) {
                       setState(() => _showMapHiddenMessage = true);
@@ -1147,7 +1160,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             initialCenter: _churches!.isNotEmpty
                 ? LatLng(_churches!.first.geopoint.latitude, _churches!.first.geopoint.longitude)
                 : const LatLng(-30.5595, 22.9375),
-            initialZoom: 10,
+            // 2026-12-25, project owner's own screenshot feedback ("zoom
+            // map in a bit it looks far") - 10 is regional/province scale,
+            // which left the two nearest churches looking like small dots
+            // with a lot of empty map around them on first load. 12 is
+            // what _fitSelectedChurchView used to treat as "close enough"
+            // to centre on a single church before its own 2026-12-25 fix
+            // (see that method's comment just above it) - reusing the same
+            // number here for the same reason, not fitting any bounds.
+            initialZoom: 12,
             onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
             // flutter_map's own signal that the MapController is now
             // actually safe to use - see the long comment on `_mapReady`
@@ -1344,7 +1365,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // above, so none of those three ever overlap whichever one is showing.
   double get _bottomChromeHeight {
     if (_selectedChurch != null) return 200;
-    if (_visibleChurches.isNotEmpty) return 110;
+    if (_visibleChurches.isNotEmpty) return 148;
     return 0;
   }
 
@@ -1419,6 +1440,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             borderRadius: BorderRadius.circular(14),
             onTap: () {
               setState(() => _mapVisible = !_mapVisible);
+              mapIsShowingMapNotifier.value = _mapVisible;
               _mapMessageHideTimer?.cancel();
               if (!_mapVisible) {
                 setState(() => _showMapHiddenMessage = true);
@@ -1634,56 +1656,56 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 92,
+          height: 128,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             itemCount: churches.length,
             itemBuilder: (context, i) {
               final c = churches[i];
               final dist = _distanceKm(c);
               final next = _nextFor(c.id);
               return Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 10),
                 child: SizedBox(
-                  width: 200,
+                  width: 250,
                   child: Material(
                     elevation: 5,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => _selectChurch(c),
                       child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(16)),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (c.photoUrl != null && c.photoUrl!.isNotEmpty)
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(c.photoUrl!, width: 44, height: 44, fit: BoxFit.cover,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(c.photoUrl!, width: 60, height: 60, fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => _carouselPlaceholderIcon(c)),
                               )
                             else
                               _carouselPlaceholderIcon(c),
-                            const SizedBox(width: 7),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  const SizedBox(height: 2),
+                                  Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 4),
                                   Text(
                                     dist != null ? '${dist.toStringAsFixed(1)} km away' : c.address,
-                                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                                    style: const TextStyle(fontSize: 12, color: Colors.black54),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     next != null ? _formatNext(next) : 'No upcoming service',
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
@@ -1704,9 +1726,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Widget _carouselPlaceholderIcon(Church c) => Container(
-        width: 44, height: 44,
+        width: 60, height: 60,
         decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle),
-        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 20),
+        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 26),
       );
 }
 

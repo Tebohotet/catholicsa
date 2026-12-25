@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 class PriestProfileScreen extends StatelessWidget {
   final String parishId;
@@ -80,6 +82,13 @@ class PriestProfileScreen extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const PageHelpMenuRegistrar(
+                tabIndex: null,
+                pageName: 'Priest Profile',
+                items: [],
+                summary: priestProfileHelpSummary,
+                docsUrl: profilesHelpDocsUrl,
+              ),
               header,
               Expanded(
                 child: SingleChildScrollView(

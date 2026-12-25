@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import 'church_detail_screen.dart';
 import 'course_detail_screen.dart';
 
@@ -81,6 +83,13 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Search',
+              items: [],
+              summary: searchHelpSummary,
+              docsUrl: searchHelpDocsUrl,
+            ),
             Container(
               width: double.infinity,
               color: AppColors.stone,

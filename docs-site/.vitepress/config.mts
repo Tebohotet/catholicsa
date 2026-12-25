@@ -17,6 +17,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Getting Started', link: '/getting-started/signing-in' },
+      { text: 'App Features', link: '/features/map' },
       { text: 'Your Account', link: '/account/profile' },
       { text: 'Parish Admins', link: '/admin/becoming-an-admin' },
       { text: 'Security & Audit Log', link: '/security/sign-in-log' },
@@ -29,6 +30,33 @@ export default defineConfig({
         items: [
           { text: 'Signing in', link: '/getting-started/signing-in' },
           { text: 'Finding your way around', link: '/getting-started/finding-your-way-around' },
+          { text: 'About this app', link: '/getting-started/about' },
+        ],
+      },
+      // 2026-12-25, "every page should have real documentation on the
+      // side" round (project owner's own voice note) - one plain-language
+      // article per tab/screen, matching what that same page's in-app
+      // Help rail now shows inline (see lib/widgets/page_help_content.dart's
+      // *HelpSummary constants and *HelpDocsUrl links) - these two are
+      // meant to agree, not just both happen to be true. Six to start
+      // with (the same six the developer-site already documents, for
+      // contributors, in technical detail); the rest of the app follows
+      // in a later pass.
+      {
+        text: 'App Features',
+        items: [
+          { text: 'Find a Church (Map)', link: '/features/map' },
+          { text: 'Browse', link: '/features/browse' },
+          { text: 'Readings', link: '/features/readings' },
+          { text: 'Hymns', link: '/features/hymns' },
+          { text: 'Chat', link: '/features/chat' },
+          { text: 'Account', link: '/features/account' },
+          { text: 'Bible', link: '/features/bible' },
+          { text: 'Events', link: '/features/events' },
+          { text: 'Know Your Stuff', link: '/features/know-your-stuff' },
+          { text: 'Search', link: '/features/search' },
+          { text: 'Shop', link: '/features/shop' },
+          { text: 'Priest & member profiles', link: '/features/profiles' },
         ],
       },
       {
@@ -36,6 +64,7 @@ export default defineConfig({
         items: [
           { text: 'Your profile', link: '/account/profile' },
           { text: 'Privacy & sharing', link: '/account/privacy' },
+          { text: 'Settings', link: '/account/settings' },
         ],
       },
       {

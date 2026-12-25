@@ -6,6 +6,8 @@ import '../widgets/async_section.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Same reasoning as My Orders - a donor previously got one push
 /// notification on status change and then had nowhere in the app to
@@ -62,6 +64,12 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'My Donations',
+              items: [],
+              summary: myDonationsHelpSummary,
+            ),
             const AppPageHeader(title: 'My Donations', subtitle: 'Donations you\'ve made through the app.'),
             Expanded(
               child: Padding(

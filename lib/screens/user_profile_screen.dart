@@ -5,6 +5,8 @@ import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import 'package:efunda_chat/efunda_chat.dart' show ChatButton;
 import 'package:go_router/go_router.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// A user's own profile, opened by tapping them in the Users list - the
 /// project owner's own framing: "when you click one... you will see all
@@ -146,6 +148,13 @@ class UserProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const PageHelpMenuRegistrar(
+                    tabIndex: null,
+                    pageName: 'User Profile',
+                    items: [],
+                    summary: userProfileHelpSummary,
+                    docsUrl: profilesHelpDocsUrl,
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                     child: header,

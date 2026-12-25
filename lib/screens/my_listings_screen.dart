@@ -4,6 +4,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Same gap this closes as My Donations did earlier - a seller could
 /// list an item and never see it again to edit or remove it, even
@@ -161,6 +163,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'My Listings',
+              items: [],
+              summary: myListingsHelpSummary,
+              docsUrl: shopHelpDocsUrl,
+            ),
             const AppPageHeader(title: 'My Listings', subtitle: 'Items you\'re selling in the marketplace.'),
             Expanded(
               child: Padding(

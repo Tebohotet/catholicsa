@@ -7,6 +7,8 @@ import '../widgets/async_section.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import 'church_detail_screen.dart';
 
 class EventsScreen extends StatelessWidget {
@@ -25,6 +27,13 @@ class EventsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Events',
+              items: [],
+              summary: eventsHelpSummary,
+              docsUrl: eventsHelpDocsUrl,
+            ),
             // 2026-12-14: moved to the shared AppPageHeader - this screen
             // previously had neither a back button nor a way to reach the
             // profile menu at all, a real gap this fixes rather than just

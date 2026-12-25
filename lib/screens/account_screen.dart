@@ -17,7 +17,9 @@ import 'server_driven_page_screen.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
 import '../widgets/app_page_header.dart';
+import '../widgets/page_help_content.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -67,6 +69,14 @@ class AccountScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PageHeaderRegistrar(tabIndex: null, header: header),
+                // 2026-12-25 ("Fix the help to match the screen the user
+                // is on") - Account used to register nothing at all here,
+                // so the Help rail just kept showing whichever of the 4
+                // bottom-nav tabs you'd visited last (see
+                // PageHelpMenuRegistrar's own doc comment in
+                // page_help_menu.dart for the root cause). Registered the
+                // same way the header right above already is.
+                PageHelpMenuRegistrar(tabIndex: null, pageName: 'Account', items: accountHelpItems(context)),
                 Expanded(
                   child: effectiveUser == null
                       ? const _SignedOutView()

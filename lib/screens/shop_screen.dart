@@ -6,6 +6,8 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Browses the marketplace across every parish, not just one church's
 /// page. Reuses getNationalProducts() and ProductsSummarySection - the
@@ -38,6 +40,13 @@ class _ShopScreenState extends State<ShopScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Shop',
+              items: [],
+              summary: shopHelpSummary,
+              docsUrl: shopHelpDocsUrl,
+            ),
             // 2026-12-14: moved to the shared AppPageHeader - this screen
             // previously had neither a back button nor a way to reach the
             // profile menu at all, a real gap this fixes rather than just
