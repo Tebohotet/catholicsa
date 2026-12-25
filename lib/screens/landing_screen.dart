@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../providers/page_header.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/app_page_header.dart';
 import '../widgets/powered_by_badge.dart';
 
 /// The app's first screen, shown on every cold start ahead of onboarding
@@ -50,6 +52,17 @@ class LandingScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
+            // 2026-12-24 - same fix as account_screen.dart, same root
+            // cause: this screen never registered anything through
+            // PageHeaderRegistrar/currentPageHeader (see page_header.dart),
+            // so HomeShell's shared header slot just kept showing whichever
+            // OTHER screen (Church, Parish, a tab...) was last visited,
+            // stuck there the whole time About Us was actually on screen -
+            // confirmed live by navigating Church -> About and watching
+            // Church's own old header stay put. Registering here too, same
+            // as every other migrated screen, fixes that and also gives
+            // this page the standard back button/profile menu for free.
+            PageHeaderRegistrar(tabIndex: null, header: const AppPageHeader(title: 'About Us')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
@@ -61,9 +74,6 @@ class LandingScreen extends StatelessWidget {
                       children: [
                         const Center(child: AppLogo()),
                         const SizedBox(height: 28),
-                        const Text('About Us',
-                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark)),
-                        const SizedBox(height: 12),
                         const Text(intro, style: TextStyle(fontSize: 15, color: AppColors.ink, height: 1.5)),
                         const SizedBox(height: 20),
                         const Text('What that means in practice:',

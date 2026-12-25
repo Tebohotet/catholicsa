@@ -11,6 +11,7 @@ import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/round_entity_icon.dart';
 import '../widgets/province_form_dialogs.dart';
 import '../services/auth_service.dart';
 import 'diocese_detail_screen.dart';
@@ -67,9 +68,19 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
       // a Scaffold at this level (unlike before) so the skip branch below
       // can return DioceseDetailScreen - which has its own Scaffold -
       // directly, instead of nesting one Scaffold inside another.
+      //
+      // 2026-12-24 fix - same "Dioceses don't appear for admin" report,
+      // same root cause, one level up: this province's own single-diocese
+      // skip fired unconditionally too, for an admin the same as for an
+      // ordinary visitor. See DioceseDetailScreen's own copy of this
+      // comment for the full story (2026-12-23's admin fix only ever
+      // landed at the Country level, never carried down to here or to
+      // Diocese's own parish-skip). Added here now, same fix: an admin
+      // always sees this province's own page, one diocese or not.
       future: Future.wait([
         FirestoreService().getProvinceById(widget.provinceId),
         FirestoreService().getDioceses(widget.provinceId),
+        AuthService().isSuperAdminOrDeveloper(),
       ]),
       builder: (context, snap) {
         if (snap.hasError) {
@@ -78,7 +89,8 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
         if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final province = snap.data![0] as Map<String, dynamic>;
         final dioceses = snap.data![1] as List<Map<String, dynamic>>;
-        if (dioceses.length == 1) {
+        final isAdmin = snap.data![2] as bool;
+        if (dioceses.length == 1 && !isAdmin) {
           return DioceseDetailScreen(dioceseId: dioceses.first['id'], showOwnBottomNav: widget.showOwnBottomNav);
         }
 
@@ -170,45 +182,109 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          // 2026-12-24 (moved here from up by the back
+                          // arrow/generic "Provinces" title, then widened
+                          // again the same day): project owner's own asks,
+                          // in order - "I need it near the name of the
+                          // church under the title, like on church," then
+                          // "it should look like that, covering both church
+                          // name and breadcrumb on the left" (pointing at
+                          // ChurchDetailScreen's own icon, which spans its
+                          // whole name/address/breadcrumb block). This Row
+                          // now does the same: one icon, vertically
+                          // spanning the name AND the country breadcrumb
+                          // below it.
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              province['name'] ?? '',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8, top: 1),
+                                  child: RoundEntityIcon(
+                                    size: 36,
+                                    iconUrl: province['iconUrl'] as String?,
+                                    bannerUrl: photoUrl,
+                                    fallbackIcon: Icons.account_balance,
+                                    canManage: isAdmin,
+                                    onPicked: (file) async {
+                                      await FirestoreService().setProvinceIcon(provinceId: widget.provinceId, file: file);
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        province['name'] ?? '',
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      // 2026-12-24, project owner's own ask - same
+                                      // parent-badge pattern as Church/Parish/Diocese,
+                                      // one more level up: this province's own country.
+                                      //
+                                      // 2026-12-24 fix - this used to go to '/browse'
+                                      // itself (no dedicated country route existed yet
+                                      // - see FirestoreService.setCountryPhoto's own
+                                      // doc comment for why a country never had its own
+                                      // detail screen), filtered out of the full country
+                                      // list rather than a dedicated lookup. Both of
+                                      // those gaps are gone now that
+                                      // CountryProvincesScreen/getCountryById exist
+                                      // (added the same day the Country row's own raw
+                                      // Navigator.push was fixed - see
+                                      // CountryProvincesScreen's own doc comment in
+                                      // browse_screen.dart), so this links straight to
+                                      // this province's own country now, same
+                                      // push-vs-go split as the Diocese/Parish badges
+                                      // right below it in the hierarchy.
+                                      // 2026-12-24 fix - same "pointless, confusing
+                                      // click for a signed-out visitor" fix as Church's/
+                                      // Parish's/Diocese's own copies of this comment:
+                                      // with today's real data (one province), landing
+                                      // back on the country's own provinces list just
+                                      // sends a signed-out visitor straight back to
+                                      // this exact province anyway. Uses the same
+                                      // isAdmin value this screen's own diocese-skip
+                                      // above already fetched. First attempt hid this
+                                      // badge entirely for non-admins; project owner
+                                      // corrected that same day ("Not hide it but make
+                                      // it not clickable") - it should stay visible (it
+                                      // still tells a visitor which country this
+                                      // province belongs to), just inert.
+                                      // 2026-12-24, second correction - this was
+                                      // isAdmin-gated; project owner's own words when
+                                      // first asked about this ("keep it there without
+                                      // a link if a user is not logged in") say ANY
+                                      // signed-in visitor, not just an admin, should be
+                                      // able to use it - only a signed-OUT visitor
+                                      // gets the inert version.
+                                      if (province['countryId'] != null)
+                                        FutureBuilder<Map<String, dynamic>>(
+                                          future: FirestoreService().getCountryById(province['countryId'] as String),
+                                          builder: (context, countrySnap) {
+                                            final countryName = countrySnap.data?['name'] as String?;
+                                            if (countryName == null) return const SizedBox.shrink();
+                                            return ParentBreadcrumbBadge(
+                                              label: countryName,
+                                              onTap: () => widget.showOwnBottomNav
+                                                  ? context.push('/country/${province['countryId']}')
+                                                  : context.go('/country/${province['countryId']}'),
+                                              enabled: AuthService().currentUser != null,
+                                            );
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          // 2026-12-24, project owner's own ask - same
-                          // parent-badge pattern as Church/Parish/Diocese,
-                          // one more level up: this province's own country.
-                          // No dedicated country detail screen exists (see
-                          // FirestoreService.setCountryPhoto's own doc
-                          // comment - a country's own "page" is just its row
-                          // on Browse's own root list), so this goes to
-                          // '/browse' itself rather than pushing a specific
-                          // screen. Filtered out of the full country list
-                          // (there's no getCountryById - small, rarely-
-                          // changing list, same tradeoff _ProvinceGate's own
-                          // per-country filter already makes) rather than
-                          // adding a new service method for one lookup.
-                          // Moved below the title/description/own-name
-                          // block instead of above it (see
-                          // ParentBreadcrumbBadge's own doc comment).
-                          if (province['countryId'] != null)
-                            FutureBuilder<List<Map<String, dynamic>>>(
-                              future: FirestoreService().getCountries(),
-                              builder: (context, countriesSnap) {
-                                final countryName = countriesSnap.data
-                                    ?.firstWhere((c) => c['id'] == province['countryId'], orElse: () => const {})['name']
-                                    as String?;
-                                if (countryName == null) return const SizedBox.shrink();
-                                return ParentBreadcrumbBadge(
-                                  label: countryName,
-                                  onTap: () => context.go('/browse'),
-                                );
-                              },
-                            ),
                         ],
                       ),
                     ),
@@ -327,11 +403,27 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                               title: Text(d['name'] ?? ''),
                               subtitle: Text(d['type'] ?? 'Diocese'),
                               trailing: const Icon(Icons.chevron_right, size: 18),
-                              // Threaded, not hardcoded - same reasoning as
-                              // the single-diocese skip above.
-                              onTap: () => Navigator.push(context, MaterialPageRoute(
-                                builder: (_) => DioceseDetailScreen(dioceseId: d['id'], showOwnBottomNav: widget.showOwnBottomNav),
-                              )),
+                              // 2026-12-24 fix - same bug, same fix, as
+                              // DioceseDetailScreen's own Parish-row tap one
+                              // level down (see that file's own comment for
+                              // the full story): a raw Navigator.push left
+                              // this diocese invisible to go_router, able to
+                              // block its own later re-opening. Diocese has
+                              // no .open() static helper (unlike Parish/
+                              // Church) to just delegate to, so this uses
+                              // the same push()-vs-go() branch as the two
+                              // breadcrumb badges above: push() when this
+                              // page is the real standalone Province page
+                              // (outer shell Navigator, where a route this
+                              // Navigator doesn't already have resolves
+                              // fine), go() when it's the embedded copy
+                              // inside Browse's own Navigator (push() can't
+                              // resolve an outer-shell-only route from
+                              // there - ChurchDetailScreen.open's own
+                              // comment documents this exact crash class).
+                              onTap: () => widget.showOwnBottomNav
+                                  ? context.push('/diocese/${d['id']}')
+                                  : context.go('/diocese/${d['id']}'),
                             )).toList(),
                           ),
                         ),

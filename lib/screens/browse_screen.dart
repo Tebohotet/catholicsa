@@ -13,11 +13,13 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/app_page_header.dart';
+import '../widgets/round_entity_icon.dart';
 import '../providers/page_header.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/country_form_dialogs.dart';
 import '../widgets/province_form_dialogs.dart';
+import '../services/auth_service.dart';
 
 IconData _buildingIcon(String type) {
   switch (type) {
@@ -233,6 +235,59 @@ class _BrowseHierarchy extends StatelessWidget {
           countryId: country?['id'] as String?,
           countryName: (country?['name'] as String?) ?? 'South Africa',
           includeUntagged: true,
+          // This IS Browse's own tab root here (no routing involved at
+          // all) - see _ProvinceGate's own doc comment for why that needs
+          // false, same as every other "skip straight past this screen"
+          // branch in this hierarchy.
+          showOwnBottomNav: false,
+        );
+      },
+    );
+  }
+}
+
+/// 2026-12-24 fix - project owner's own report: tapping a country row in
+/// _CountryListScreen below used a raw Navigator.push straight to
+/// _ProvinceGate, invisible to go_router (same bug class already fixed for
+/// the Province row in _BrowseHierarchyBody - see that file's own matching
+/// comment, and ParentBreadcrumbBadge's doc comment for why that matters).
+/// A page reached that way has no real location as far as go_router is
+/// concerned, so a later context.go() from underneath it (the "SOUTH
+/// AFRICA" badge, a diocese's back arrow, anything that replaces the whole
+/// stack declaratively) can leave it - and anything open on top of it, an
+/// "Edit" AlertDialog included - orphaned mid-layout, which is what the
+/// "Cannot hit test a render box with no size" crashes and the global
+/// click freeze after them actually were.
+///
+/// This is the public, route-table-safe entry point: it only ever gets
+/// handed a countryId (same shape as ProvinceDetailScreen/
+/// DioceseDetailScreen, reached the same way), looks up that country and
+/// whether the current visitor can manage it itself, then hands off to the
+/// existing (still-private, still reused by the zero/one-country skip in
+/// _BrowseHierarchy above) _ProvinceGate - nothing about that widget's own
+/// behaviour changes, only how it's reached.
+class CountryProvincesScreen extends StatelessWidget {
+  final String countryId;
+  const CountryProvincesScreen({super.key, required this.countryId});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        FirestoreService().getCountryById(countryId),
+        AuthService().isSuperAdminOrDeveloper(),
+      ]),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Scaffold(backgroundColor: AppColors.paper, body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Error: ${snap.error}'))));
+        }
+        if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        final country = snap.data![0] as Map<String, dynamic>;
+        final isAdmin = snap.data![1] as bool;
+        return _ProvinceGate(
+          isAdmin: isAdmin,
+          countryId: countryId,
+          countryName: (country['name'] as String?) ?? '',
         );
       },
     );
@@ -240,20 +295,38 @@ class _BrowseHierarchy extends StatelessWidget {
 }
 
 /// One country's own provinces list, reached either directly (zero/one
-/// country total) or after picking one from _CountryListScreen below.
+/// country total), after picking one from _CountryListScreen below (the
+/// old raw-push way), or now via CountryProvincesScreen's own real
+/// '/country/:countryId' route.
 /// [includeUntagged] is only ever true in the zero/one-country case
 /// above - once a second country exists, a province has to be explicitly
 /// tagged to show up under either one, rather than guessing.
+///
+/// 2026-12-24, added alongside CountryProvincesScreen: same reasoning,
+/// same name, as ProvinceDetailScreen/DioceseDetailScreen/
+/// ParishDetailScreen's own showOwnBottomNav - true (the new default,
+/// matching theirs) means this is reached as a genuine routed/pushed page
+/// of its own and should register its own header unconditionally; false
+/// means it's living as the Browse tab's own embedded root content
+/// (_BrowseHierarchy's zero/one-country skip, the one remaining caller
+/// that still passes it explicitly) and should only register while
+/// Browse is the active tab. Threaded down into _BrowseHierarchyBody and
+/// the single-province skip below - before this, both were hardcoded for
+/// the embedded case only, which is what silently dropped the header
+/// ("navbar is gone") the moment a second, real way to reach this widget
+/// (the new route) existed.
 class _ProvinceGate extends StatelessWidget {
   final bool isAdmin;
   final String? countryId;
   final String countryName;
   final bool includeUntagged;
+  final bool showOwnBottomNav;
   const _ProvinceGate({
     required this.isAdmin,
     required this.countryId,
     required this.countryName,
     this.includeUntagged = false,
+    this.showOwnBottomNav = true,
   });
 
   List<Map<String, dynamic>> _forThisCountry(List<Map<String, dynamic>> all) {
@@ -273,7 +346,16 @@ class _ProvinceGate extends StatelessWidget {
         final gateProvinces = isAdmin
             ? forCountry
             : forCountry.where((p) => (p['isActive'] as bool?) ?? true).toList();
-        if (gateProvinces.length == 1) {
+        // 2026-12-24 fix - project owner's own report: "Dioceses don't
+        // appear for admin." Traced it back to here too: this skip fired
+        // unconditionally, same as DioceseDetailScreen's/
+        // ProvinceDetailScreen's own single-item skips one and two levels
+        // down (see those files' own copies of this comment for the full
+        // story). 2026-12-23's "show the country page for super admin"
+        // fix (right above, _CountryListScreen's own `|| isAdmin`) never
+        // actually got carried down to this province-level gate, even
+        // though `isAdmin` was already sitting right here the whole time.
+        if (gateProvinces.length == 1 && !isAdmin) {
           // 2026-12-23: threaded showOwnBottomNav: false, matching every
           // other "skip straight to the one item underneath" branch in
           // this same hierarchy (Diocese's own single-parish skip, this
@@ -286,13 +368,23 @@ class _ProvinceGate extends StatelessWidget {
           // leave this defaulted since Province registered no header at
           // all; now that it does, this one was the one remaining call
           // site still relying on the default.
-          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: false);
+          //
+          // 2026-12-24 fix: this used to hardcode false unconditionally,
+          // which was only ever correct for the one caller that existed
+          // back then (_BrowseHierarchy's own embedded skip). Now that
+          // CountryProvincesScreen can reach this same gate as a genuine
+          // routed page, passing this widget's own showOwnBottomNav
+          // straight through keeps both reachability paths honest, same
+          // fix as _BrowseHierarchyBody's own PageHeaderRegistrar just
+          // below.
+          return ProvinceDetailScreen(provinceId: gateProvinces.first['id'], showOwnBottomNav: showOwnBottomNav);
         }
         return _BrowseHierarchyBody(
           isAdmin: isAdmin,
           countryId: countryId,
           countryName: countryName,
           includeUntagged: includeUntagged,
+          showOwnBottomNav: showOwnBottomNav,
         );
       },
     );
@@ -439,15 +531,30 @@ class _CountryListScreenState extends State<_CountryListScreen> {
                       // comment) so its photo shows as this row's own
                       // thumbnail instead of a full header banner.
                       final photoUrl = c['photoUrl'] as String?;
+                      // 2026-12-24, project owner's own ask ("Add a Image
+                      // round for the parish to country like the church to
+                      // make it look the same... make it clickable fo
+                      // users to see and admin to change, if different to
+                      // the banner") - same RoundEntityIcon used on
+                      // Parish/Diocese/Province's own headers. A country
+                      // has no detail page of its own, so this row IS its
+                      // "page" - unconditional now (used to be a plain
+                      // ClipRRect thumbnail, shown only when a banner photo
+                      // existed) so every country gets the same look even
+                      // with neither a banner nor an icon set yet.
                       return _FlatListCard(
                         title: c['name'] ?? '',
-                        leading: photoUrl != null
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.network(photoUrl, width: 40, height: 40, fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const SizedBox(width: 40, height: 40)),
-                              )
-                            : null,
+                        leading: RoundEntityIcon(
+                          size: 40,
+                          iconUrl: c['iconUrl'] as String?,
+                          bannerUrl: photoUrl,
+                          fallbackIcon: Icons.public,
+                          canManage: widget.isAdmin,
+                          onPicked: (file) async {
+                            await FirestoreService().setCountryIcon(countryId: c['id'] as String, file: file);
+                            await _reload();
+                          },
+                        ),
                         trailing: widget.isAdmin
                             ? Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -460,13 +567,13 @@ class _CountryListScreenState extends State<_CountryListScreen> {
                                 ],
                               )
                             : null,
-                        onTap: () => Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => _ProvinceGate(
-                            isAdmin: widget.isAdmin,
-                            countryId: c['id'] as String,
-                            countryName: (c['name'] as String?) ?? '',
-                          ),
-                        )),
+                        // 2026-12-24 fix - this raw Navigator.push was the
+                        // actual root cause of "something is breaking the
+                        // app... when on province going to country the app
+                        // dies" (the Province row below had the same bug,
+                        // fixed first) - see CountryProvincesScreen's own
+                        // doc comment above for the full story.
+                        onTap: () => context.push('/country/${c['id']}'),
                       );
                     }),
                   ],
@@ -485,11 +592,16 @@ class _BrowseHierarchyBody extends StatefulWidget {
   final String? countryId;
   final String countryName;
   final bool includeUntagged;
+  // 2026-12-24, added alongside _ProvinceGate's own copy - see that
+  // widget's doc comment for the full story. Threaded straight through
+  // from there into this PageHeaderRegistrar below.
+  final bool showOwnBottomNav;
   const _BrowseHierarchyBody({
     required this.isAdmin,
     required this.countryId,
     required this.countryName,
     this.includeUntagged = false,
+    required this.showOwnBottomNav,
   });
 
   @override
@@ -557,7 +669,9 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
     // matter how deep this screen was actually pushed. Fixed by computing
     // it eagerly, right here, in this screen's own real context (this
     // widget IS reached by a genuine Navigator.push from the Country list,
-    // so this is correctly true whenever there's more than one country).
+    // or now, via CountryProvincesScreen, a genuine go_router page of its
+    // own - either way Navigator.canPop(context) is correctly true
+    // whenever there's somewhere real to go back to).
     final header = AppPageHeader(
       title: widget.countryName,
       subtitle: 'Every province, diocese, and parish in one place.',
@@ -582,7 +696,22 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
             // index 1) is the active tab - see PageHeaderRegistrar's own
             // doc comment in page_header.dart for why a plain one-shot
             // registerPageHeader call from build() isn't enough here.
-            PageHeaderRegistrar(tabIndex: 1, header: header),
+            //
+            // 2026-12-24 fix - project owner's own report ("Navbar is gone
+            // for provinces"): this used to hardcode tabIndex: 1
+            // unconditionally, which was only ever correct back when this
+            // widget had exactly one way to be reached (embedded as
+            // Browse's own tab root via _BrowseHierarchy's zero/one-country
+            // skip). Now that CountryProvincesScreen's own real
+            // '/country/:countryId' route can ALSO land here, tabIndex: 1
+            // silently never matched (this isn't "the Browse tab" from
+            // HomeShell's point of view when reached that way, it's a
+            // genuinely routed page sitting on top of it) - so the header
+            // just never registered at all. null - same as
+            // ProvinceDetailScreen/DioceseDetailScreen/ParishDetailScreen's
+            // own showOwnBottomNav-gated copy of this exact line - means
+            // "register unconditionally, this is a real page of its own."
+            PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
             Padding(
               padding: const EdgeInsets.all(16),
               // 2026-12-24: reverted the maxWidth: double.infinity override
@@ -643,9 +772,28 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
                       ),
                       ...provinces.map((p) => _FlatListCard(
                             title: p['name'],
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => ProvinceDetailScreen(provinceId: p['id']),
-                            )),
+                            // 2026-12-24 fix - project owner's own report:
+                            // "when on province going to country the app
+                            // dies... I think it is the urls, the pages do
+                            // not have them" - exactly right. This raw
+                            // Navigator.push (same bug class as Church/
+                            // Parish/Diocese/Province's own breadcrumbs,
+                            // fixed earlier today) left go_router not
+                            // knowing this Province page existed. When the
+                            // province's own "SOUTH AFRICA" badge then
+                            // called context.go('/browse'), go_router
+                            // rebuilt its OWN page list for '/browse' while
+                            // this raw-pushed page sat on the Navigator
+                            // outside that list entirely - an orphaned,
+                            // half-disposed page whose RenderBox then had
+                            // no size, crashing on the very next tap
+                            // ("Cannot hit test a render box with no
+                            // size"). Fixed by reusing ProvinceDetailScreen's
+                            // own real route (already used safely by every
+                            // other breadcrumb/row that opens a province)
+                            // instead of pushing a second, untracked copy
+                            // of the same screen outside go_router.
+                            onTap: () => context.push('/province/${p['id']}'),
                           )),
 
                       const SizedBox(height: 28),

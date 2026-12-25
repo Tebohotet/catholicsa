@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
-import '../services/mass_schedule_service.dart';
 import '../models/parish.dart';
 import '../models/church.dart';
 import '../providers/page_header.dart';
@@ -11,12 +10,12 @@ import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
+import '../widgets/round_entity_icon.dart';
 import '../widgets/parish_form_dialogs.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/app_logo.dart';
 import 'church_detail_screen.dart';
-import 'diocese_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show ParishVisibilitySection, AdminPanelScreen;
@@ -248,44 +247,128 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              // 2026-12-24 (moved here from up by the back
+                              // arrow/generic "Parishes" title, then widened
+                              // again the same day): project owner's own
+                              // asks, in order - "I need it near the name of
+                              // the church under the title, like on
+                              // church," then "it should look like that,
+                              // covering both church name and breadcrumb on
+                              // the left" (pointing at ChurchDetailScreen's
+                              // own icon, which spans its whole name/address/
+                              // breadcrumb block, not just a single line).
+                              // This Row now does the same: one icon,
+                              // vertically spanning the name AND the diocese
+                              // breadcrumb below it.
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  parish.name,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8, top: 1),
+                                      child: RoundEntityIcon(
+                                        size: 36,
+                                        iconUrl: parish.iconUrl,
+                                        bannerUrl: parish.photoUrl,
+                                        fallbackIcon: Icons.church,
+                                        canManage: _canManage,
+                                        onPicked: (file) async {
+                                          await FirestoreService().setParishIcon(parishId: widget.parishId, file: file);
+                                          if (mounted) setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            parish.name,
+                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          // 2026-12-24, project owner's own ask - the
+                                          // same "which [parent] does this belong to"
+                                          // link Church detail already shows (linking
+                                          // back to its parish), one level up: this
+                                          // parish's own diocese. A small scoped fetch
+                                          // of its own (not threaded through the outer
+                                          // FutureBuilder above) since the diocese isn't
+                                          // known until parish.dioceseId is - the rest
+                                          // of the page doesn't wait on it.
+                                          //
+                                          // 2026-12-24 fix - this used to be a raw
+                                          // Navigator.push ("so it stays poppable, same
+                                          // as every other real step in this
+                                          // hierarchy"), which left go_router's own
+                                          // bookkeeping out of sync with the real
+                                          // Navigator - confirmed to be the cause of the
+                                          // "tap a church again after a breadcrumb
+                                          // detour and nothing happens" bug (see
+                                          // ChurchDetailScreen._openParish's own, much
+                                          // longer version of this comment for the full
+                                          // story). context.push() fixes that while
+                                          // still adding a page rather than replacing
+                                          // the stack, same as the old push - EXCEPT
+                                          // when this very page is itself embedded
+                                          // inside the Browse tab's own Navigator
+                                          // (widget.showOwnBottomNav false - Browse's
+                                          // single-active-parish shortcut, see this
+                                          // widget's own doc comment). From in there,
+                                          // push() can't resolve a route that only
+                                          // lives on the outer shell - the exact,
+                                          // separately-diagnosed crash class
+                                          // ChurchDetailScreen.open's own doc comment
+                                          // describes in detail ("4th fix attempt for
+                                          // the same crash"). context.go() is that
+                                          // method's own proven-safe escape hatch for
+                                          // this exact situation, so it's used here too
+                                          // whenever this page is the embedded copy.
+                                          // 2026-12-24 fix - project owner's own report:
+                                          // with today's real data (one active parish,
+                                          // one diocese), a signed-out visitor who
+                                          // follows this badge up to the diocese just
+                                          // gets sent straight back to this exact same
+                                          // parish by DioceseDetailScreen's own "skip
+                                          // when there's only one parish" rule - a
+                                          // pointless, confusing click that looks like
+                                          // it does nothing. First attempt hid this
+                                          // badge entirely for non-admins; project
+                                          // owner corrected that same day ("Not hide it
+                                          // but make it not clickable") - it should
+                                          // stay visible (it still tells a visitor
+                                          // which diocese this parish belongs to),
+                                          // just inert.
+                                          // 2026-12-24, second correction - this was
+                                          // _canManage-gated (admin-only); project
+                                          // owner's own words when first asked about
+                                          // this ("keep it there without a link if a
+                                          // user is not logged in") say ANY signed-in
+                                          // visitor, not just an admin, should be able
+                                          // to use it - only a signed-OUT visitor gets
+                                          // the inert version.
+                                          FutureBuilder<Map<String, dynamic>>(
+                                            future: FirestoreService().getDioceseById(parish.dioceseId),
+                                            builder: (context, dioceseSnap) {
+                                              final dioceseName = dioceseSnap.data?['name'] as String?;
+                                              if (dioceseName == null) return const SizedBox.shrink();
+                                              return ParentBreadcrumbBadge(
+                                                label: dioceseName,
+                                                onTap: () => widget.showOwnBottomNav
+                                                    ? context.push('/diocese/${parish.dioceseId}')
+                                                    : context.go('/diocese/${parish.dioceseId}'),
+                                                enabled: AuthService().currentUser != null,
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              // 2026-12-24, project owner's own ask - the
-                              // same "which [parent] does this belong to"
-                              // link Church detail already shows (linking
-                              // back to its parish), one level up: this
-                              // parish's own diocese. Same plain
-                              // Navigator.push (not .open()/context.go()) so
-                              // it stays poppable, same as every other real
-                              // step in this hierarchy - see this file's own
-                              // back-arrow comment above for why that
-                              // matters. A small scoped fetch of its own
-                              // (not threaded through the outer FutureBuilder
-                              // above) since the diocese isn't known until
-                              // parish.dioceseId is - the rest of the page
-                              // doesn't wait on it. Moved below the title/
-                              // description/own-name block instead of above
-                              // it (see ParentBreadcrumbBadge's own doc
-                              // comment).
-                              FutureBuilder<Map<String, dynamic>>(
-                                future: FirestoreService().getDioceseById(parish.dioceseId),
-                                builder: (context, dioceseSnap) {
-                                  final dioceseName = dioceseSnap.data?['name'] as String?;
-                                  if (dioceseName == null) return const SizedBox.shrink();
-                                  return ParentBreadcrumbBadge(
-                                    label: dioceseName,
-                                    onTap: () => Navigator.push(context, MaterialPageRoute(
-                                      builder: (_) => DioceseDetailScreen(dioceseId: parish.dioceseId),
-                                    )),
-                                  );
-                                },
                               ),
                             ],
                           ),
@@ -405,35 +488,47 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             ),
                             const SizedBox(height: 16),
                           ],
+                          // 2026-12-25, project owner's own ask ("Make the
+                          // icons small so that it doesn't use 3 lines for
+                          // socials, may be 2") - every button here already
+                          // only shows up when its own field is actually
+                          // set (if parish.contactPhone.isNotEmpty, etc.) -
+                          // that part was already in place; what wasn't was
+                          // small enough to fit 5 possible buttons (phone,
+                          // email, WhatsApp, Facebook, Website) into 2 rows
+                          // on a narrow phone screen. Smaller icon, tighter
+                          // padding, and a smaller label matching this same
+                          // shrink on church_detail_screen.dart's own copy
+                          // of this row, so the two stay visually uniform.
                           Wrap(
-                            spacing: 10, runSpacing: 10,
+                            spacing: 8, runSpacing: 8,
                             children: [
                               if (parish.contactPhone.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('tel:${parish.contactPhone}')),
-                                  icon: const Icon(Icons.phone, size: 17),
+                                  icon: const Icon(Icons.phone, size: 14),
                                   label: Text(parish.contactPhone),
                                 ),
                               if (parish.contactEmail.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('mailto:${parish.contactEmail}')),
-                                  icon: const Icon(Icons.email_outlined, size: 17),
+                                  icon: const Icon(Icons.email_outlined, size: 14),
                                   label: const Text('Email'),
                                 ),
                               if (parish.socialLinks['whatsapp'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['whatsapp']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.chat, size: 17),
+                                  icon: const Icon(Icons.chat, size: 14),
                                   label: const Text('WhatsApp'),
                                 ),
                               if (parish.socialLinks['facebook'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['facebook']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.facebook, size: 17),
+                                  icon: const Icon(Icons.facebook, size: 14),
                                   label: const Text('Facebook'),
                                 ),
                               // Round 10, project owner's own ask ("Description
@@ -445,9 +540,9 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                               // external link in the same shape.
                               if (parish.socialLinks['website'] != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(parish.socialLinks['website']!), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.language, size: 17),
+                                  icon: const Icon(Icons.language, size: 14),
                                   label: const Text('Website'),
                                 ),
                             ],
@@ -572,9 +667,47 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 28),
-                          const SectionLabel(numeral: 'II', title: "Christmas & New Year's Mass Times"),
-                          _ChristmasServicesSection(parishId: widget.parishId),
+                          // 2026-12-25, project owner's own question ("The
+                          // Christmas mass will hide after christmas? Do I
+                          // have an option to hide it?") - each individual
+                          // Dec 24/25/31/Jan 1 entry already drops off this
+                          // section on its own once its own date/time has
+                          // passed (see _ChristmasServicesSection's own
+                          // _load(), hidePast: true) - but there was no way
+                          // to hide the WHOLE section by hand, unlike
+                          // Notices/Prayers/Courses/Gallery/Marketplace
+                          // below, which already hide themselves when
+                          // empty. parish.hideChristmasSection is that
+                          // manual switch - hidden from everyone else once
+                          // turned on, but an admin still sees it (with a
+                          // note saying so) and the toggle to turn it back
+                          // on, same "hidden means admin-only" convention
+                          // as those other sections' own includeHidden flag.
+                          if (!parish.hideChristmasSection || _canManage) ...[
+                            const SizedBox(height: 28),
+                            SectionLabel(
+                              numeral: 'II',
+                              title: "Christmas & New Year's Mass Times",
+                              trailing: _canManage
+                                  ? IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      tooltip: parish.hideChristmasSection ? 'Show to visitors again' : 'Hide from visitors',
+                                      icon: Icon(parish.hideChristmasSection ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18, color: AppColors.brass),
+                                      onPressed: () async {
+                                        await FirestoreService().setParishHideChristmasSection(widget.parishId, !parish.hideChristmasSection);
+                                        if (mounted) setState(() {});
+                                      },
+                                    )
+                                  : null,
+                            ),
+                            if (_canManage && parish.hideChristmasSection)
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 8),
+                                child: Text('Hidden from visitors - only you can see this section.', style: TextStyle(fontSize: 11, color: Colors.black45, fontStyle: FontStyle.italic)),
+                              ),
+                            _ChristmasServicesSection(parishId: widget.parishId),
+                          ],
 
                           // 2026-12-20, project owner's own ask (item 10):
                           // "Can we hide all the empty items, the

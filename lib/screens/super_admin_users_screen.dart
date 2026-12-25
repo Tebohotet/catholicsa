@@ -250,7 +250,23 @@ class _UserResultTileState extends State<_UserResultTile> {
                     ? CircleAvatar(
                         backgroundImage: NetworkImage(u['photoUrl']),
                         onBackgroundImageError: (exception, stackTrace) {
-                          if (mounted) setState(() => _avatarFailed = true);
+                          // 2026-12-24: this used to call setState()
+                          // straight from the image-paint callback, which
+                          // fires WHILE Flutter is mid-frame (painting the
+                          // avatar). That trips Flutter's own "Build
+                          // scheduled during frame" warning, and on web
+                          // this also leaves the mouse tracker mid-update
+                          // ("!_debugDuringDeviceUpdate") - which then
+                          // fails that same assertion on every subsequent
+                          // mouse move, hundreds of times a second, until
+                          // the page is reloaded. While that's happening,
+                          // clicks elsewhere in the app (e.g. "Edit" on a
+                          // church) can silently stop registering. Delaying
+                          // the setState to the next frame (same fix
+                          // pattern as page_header.dart) avoids all of it.
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) setState(() => _avatarFailed = true);
+                          });
                         },
                       )
                     : const CircleAvatar(child: Icon(Icons.person, size: 18)),

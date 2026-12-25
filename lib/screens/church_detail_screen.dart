@@ -17,8 +17,7 @@ import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/quick_nav_icons.dart';
 import '../widgets/variable_sections.dart';
-import 'parish_detail_screen.dart';
-import 'admin_panel_screen.dart' show AdminPanelScreen;
+import 'admin_panel_screen.dart' show AdminPanelScreen, ChurchVisibilitySection;
 import 'course_list_screen.dart';
 import 'church_detail/map_popup.dart';
 import 'church_detail/horarium_section.dart';
@@ -474,7 +473,32 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       // below the title/description/address instead
                                       // of above them (see ParentBreadcrumbBadge's
                                       // own doc comment).
-                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish)),
+                                      //
+                                      // 2026-12-24 fix - project owner's own report:
+                                      // with today's real data (one active parish,
+                                      // one diocese, one province), an ordinary
+                                      // signed-out visitor who follows this badge up
+                                      // to the parish just gets sent straight back
+                                      // to this exact same parish by the skip-to-
+                                      // only-child behaviour one level up
+                                      // (ParishDetailScreen/DioceseDetailScreen's own
+                                      // "skip when there's only one" rule) - a
+                                      // pointless, confusing click that looks like it
+                                      // does nothing. First attempt hid this badge
+                                      // entirely for non-admins; project owner
+                                      // corrected that same day ("Not hide it but
+                                      // make it not clickable") - it should stay
+                                      // visible (it still tells a visitor which
+                                      // parish this church belongs to), just inert.
+                                      // 2026-12-24, second correction - this was
+                                      // _canManage-gated (admin-only); project
+                                      // owner's own words when first asked about
+                                      // this ("keep it there without a link if a
+                                      // user is not logged in") say ANY signed-in
+                                      // visitor, not just an admin, should be able
+                                      // to use it - only a signed-OUT visitor gets
+                                      // the inert version.
+                                      ParentBreadcrumbBadge(label: parish.name, onTap: () => _openParish(context, parish), enabled: AuthService().currentUser != null),
                                     ],
                                   ),
                                 ),
@@ -530,32 +554,45 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                 label: const Text('Get Directions'),
                               ),
                               CheckInButton(parishId: parishId, parishName: parish.name, churchId: church.id, churchName: church.name, churchGeopoint: church.geopoint),
+                              // 2026-12-25, project owner's own ask ("Make
+                              // the icons small so that it doesn't use 3
+                              // lines for socials, may be 2") - these 4 were
+                              // already hidden whenever their own field is
+                              // empty/unset (if phone.isNotEmpty, if
+                              // whatsapp != null, etc.); what was missing was
+                              // small enough sizing to actually fit that in
+                              // 2 rows on a narrow phone next to Get
+                              // Directions/Check-in above, which keep their
+                              // own original size since they're not "socials".
+                              // Same shrink applied to parish_detail_screen.
+                              // dart's own copy of this row, so they stay
+                              // visually uniform.
                               if (phone.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('tel:$phone')),
-                                  icon: const Icon(Icons.phone, size: 17),
+                                  icon: const Icon(Icons.phone, size: 14),
                                   label: Text(phone),
                                 ),
                               if (email.isNotEmpty)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse('mailto:$email')),
-                                  icon: const Icon(Icons.email_outlined, size: 17),
+                                  icon: const Icon(Icons.email_outlined, size: 14),
                                   label: const Text('Email'),
                                 ),
                               if (whatsapp != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(whatsapp), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.chat, size: 17),
+                                  icon: const Icon(Icons.chat, size: 14),
                                   label: const Text('WhatsApp'),
                                 ),
                               if (facebook != null)
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.ink, side: BorderSide(color: AppColors.ink.withValues(alpha: 0.3)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                   onPressed: () => launchUrl(Uri.parse(facebook), mode: LaunchMode.externalApplication),
-                                  icon: const Icon(Icons.facebook, size: 17),
+                                  icon: const Icon(Icons.facebook, size: 14),
                                   label: const Text('Facebook'),
                                 ),
                             ],
@@ -570,7 +607,14 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           // initialChurchId on AdminPanelScreen) instead
                           // of whichever church happened to be first.
                           if (_canManage) ...[
-                            const SizedBox(height: 4),
+                            // 2026-12-24, project owner's own ask ("CRUD-H
+                            // ... on each page") - same move as Parish's own
+                            // ParishVisibilitySection: the "Visible on
+                            // public map" switch already existed (buried in
+                            // the full Admin Panel below), now reachable
+                            // directly from this church's own page too.
+                            ChurchVisibilitySection(parishId: parishId, churchId: church.id),
+                            const SizedBox(height: 10),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(foregroundColor: AppColors.brass, side: const BorderSide(color: AppColors.brass)),
                               onPressed: () => AdminPanelScreen.open(context, parishId: parishId, initialChurchId: church.id),
@@ -659,6 +703,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     existing: church,
                                     onSaved: (_) => setState(() {}),
                                   ),
+                                ),
+                              // 2026-12-24, project owner's own ask ("CRUD-H
+                              // ... on each page") - deleteChurch already
+                              // existed in FirestoreService, never actually
+                              // wired to a button anywhere. Same confirm-
+                              // first wording super_admin_panel_screen.dart's
+                              // own _deleteProvince already uses ("becomes
+                              // orphaned data... can't be undone") - see
+                              // deleteChurch's own doc comment for exactly
+                              // what's left behind (services, notices,
+                              // associations).
+                              if (_canManage)
+                                IconButton(
+                                  tooltip: 'Delete this church',
+                                  icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                                  onPressed: () => _deleteChurch(context, parishId, church),
                                 ),
                               const Spacer(),
                               TextButton.icon(
@@ -843,13 +903,70 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
     showDialog(context: context, builder: (_) => MapPopupDialog(church: church));
   }
 
+  // 2026-12-24 fix - this used to be a raw Navigator.push, deliberately
+  // chosen so the back button/swipe would still work (so this stayed
+  // "poppable" rather than replacing the whole stack like context.go()
+  // does). The trouble: Navigator.push puts a page on the Navigator that
+  // go_router itself is never told about, so go_router's own idea of
+  // "where are we" and the Navigator's actual visible stack silently
+  // drift apart. The next time this same church is opened again (via
+  // ChurchDetailScreen.open()'s context.go()), go_router believes it's
+  // already there and the screen never actually updates - confirmed live
+  // via the project owner's own repro (Browse -> a church -> this badge
+  // -> same church again -> nothing happens), with go_router's own debug
+  // log proving it DID try to navigate.
+  // context.push() is the fix here: it's a real go_router navigation (so
+  // go_router's bookkeeping and the visible Navigator stay in sync), but -
+  // same as the old Navigator.push - it ADDS a page rather than replacing
+  // the stack, so the back button/swipe still works exactly as before.
+  // This screen (unlike Parish/Diocese/Province) is never embedded inside
+  // one of the 4 bottom-nav tabs' own Navigator - it's only ever reached
+  // through the outer shell's own '/church/:parishId/:churchId' route
+  // (see app.dart) - so, unlike those other 3 screens' own copies of this
+  // fix, there's no nested-Navigator case to branch on here: a plain
+  // context.push() is always safe. Target is the same bare "/:parishSlug"
+  // link already used for every bookmarked/shared parish page.
   void _openParish(BuildContext context, Parish parish) {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => ParishDetailScreen(parishId: parish.id),
-    ));
+    context.push('/${parish.id}');
   }
 }
 
+
+/// 2026-12-24, project owner's own ask ("CRUD-H... on each page") - the
+/// "Delete" half of CRUD, missing for Church until now. FirestoreService's
+/// own deleteChurch already existed but was never wired to a button
+/// anywhere - same confirm-first wording super_admin_panel_screen.dart's
+/// own _deleteProvince already uses for the same reason (deleteChurch's own
+/// doc comment: Firestore doesn't cascade delete a church's services,
+/// notices, or associations - those become orphaned data, not something
+/// silently handled). Pops twice on confirm - once for this screen (it no
+/// longer has anything to show), straight back to the parish that still
+/// exists - rather than leaving a now-deleted church's own page on screen.
+Future<void> _deleteChurch(BuildContext context, String parishId, Church church) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: AppColors.paper,
+      title: const Text('Delete Church?', style: TextStyle(fontFamily: appSerif, fontSize: 17)),
+      content: Text(
+        'Every service, notice, and association under "${church.name}" becomes orphaned data - not automatically cleaned up. This can\'t be undone.',
+        style: const TextStyle(fontSize: 13),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await FirestoreService().deleteChurch(parishId, church.id);
+    if (context.mounted && Navigator.canPop(context)) Navigator.pop(context);
+  }
+}
 
 void _showQrDialog(BuildContext context, String parishId, String churchId, String name) {
   final url = 'https://catholicsa.co.za/#/church/$parishId/$churchId'; // see the comment on the ShareButton above

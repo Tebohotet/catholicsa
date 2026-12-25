@@ -37,7 +37,7 @@ Future<void> showParishFormDialog(
   final descriptionCtrl = TextEditingController(text: parish.description);
   final websiteCtrl = TextEditingController(text: parish.socialLinks['website'] ?? '');
   final facebookCtrl = TextEditingController(text: parish.socialLinks['facebook'] ?? '');
-  final whatsappCtrl = TextEditingController(text: parish.socialLinks['whatsapp'] ?? '');
+  final whatsappCtrl = TextEditingController(text: waNumberFromStored(parish.socialLinks['whatsapp'] ?? ''));
   // Picked here, uploaded after the parish doc itself is saved below -
   // same two-step reasoning as showChurchFormDialog's own copy of these.
   XFile? pickedPhoto;
@@ -117,7 +117,7 @@ Future<void> showParishFormDialog(
               ),
               TextField(controller: websiteCtrl, decoration: const InputDecoration(labelText: 'Website link (optional)', hintText: 'https://...')),
               TextField(controller: facebookCtrl, decoration: const InputDecoration(labelText: 'Facebook page link (optional)', hintText: 'https://facebook.com/...')),
-              TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp link (optional)', hintText: 'https://wa.me/27...')),
+              TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp number (optional)', hintText: 'e.g. 082 123 4567 - can differ from the contact phone above')),
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -143,7 +143,7 @@ Future<void> showParishFormDialog(
                   contactEmail: emailCtrl.text.trim(),
                   description: descriptionCtrl.text.trim(),
                   facebookUrl: facebookCtrl.text.trim(),
-                  whatsappUrl: whatsappCtrl.text.trim(),
+                  whatsappUrl: waLinkFromInput(whatsappCtrl.text),
                   websiteUrl: websiteCtrl.text.trim(),
                   photoOverlayOpacity: overlayOpacity,
                 );
