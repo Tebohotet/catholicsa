@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_page_header.dart';
+import '../widgets/page_help_content.dart';
 import '../widgets/powered_by_badge.dart';
 
 /// The app's first screen, shown on every cold start ahead of onboarding
@@ -63,6 +65,13 @@ class LandingScreen extends StatelessWidget {
             // as every other migrated screen, fixes that and also gives
             // this page the standard back button/profile menu for free.
             PageHeaderRegistrar(tabIndex: null, header: const AppPageHeader(title: 'About Us')),
+            PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'About Us',
+              items: const [],
+              summary: aboutHelpSummary,
+              docsUrl: aboutHelpDocsUrl,
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),

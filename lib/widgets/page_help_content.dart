@@ -72,3 +72,188 @@ List<HelpMenuItem> accountHelpItems(BuildContext context) => [
 List<HelpMenuItem> chatHelpItems(BuildContext context) => [
       HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
     ];
+
+/// 2026-12-25, "every page should have real documentation on the side"
+/// round (project owner's own voice note) - Map used to be the one
+/// deliberate exception ("help on every page but Map"), but the project
+/// owner's own follow-up walked that back: this is meant to be ONE
+/// consistent structure, with no page left out, reused as the template
+/// for future apps too. Kept thin (a single cross-link) since Map's own
+/// floating chrome already offers "Use my location"/"Show map"/"Can I
+/// make it?" directly - repeating those here would be noise, same
+/// reasoning as accountHelpItems above.
+List<HelpMenuItem> mapHelpItems(BuildContext context) => [
+      HelpMenuItem(label: 'Browse all churches', icon: Icons.explore_outlined, onTap: () => context.go('/browse')),
+    ];
+
+/// Same round. Browse has no direct link back to Map today - the mirror
+/// of mapHelpItems' own "Browse all churches" item above.
+List<HelpMenuItem> browseHelpItems(BuildContext context) => [
+      HelpMenuItem(label: 'Find a Church', icon: Icons.map_outlined, onTap: () => context.go('/map')),
+    ];
+
+/// 2026-12-25, same round - a short, plain-language paragraph for each of
+/// the 6 screens this first pass covers, shown inline in the Help rail
+/// itself (HelpRailContent, rail_panels.dart) above that page's own items
+/// and its docs link. Deliberately NOT the developer-site prose (that's
+/// written for contributors - permissions, Firestore fields, crash-guards)
+/// - these are distilled from it, but rewritten for someone using the app
+/// who isn't technical and, per the project owner's own words, "likes to
+/// read." Keep these in sync with the matching docs-site article's own
+/// wording (docs.catholicsa.co.za/features/...) if either one changes -
+/// they're meant to agree, not just both happen to be true.
+const mapHelpSummary =
+    'This map shows real churches near you, using whichever address or '
+    'GPS point that church\'s own parish office entered. Tap "Use my '
+    'location" to see how far each one is, tap a pin or a card for its '
+    'next service and directions, or hide the map for the same list as '
+    'plain text.';
+const browseHelpSummary =
+    'Browse is the full directory - tap down through Province, then '
+    'Diocese, then Parish, then Church, like folders inside folders. '
+    'Anyone can look around; only that parish\'s own admins (or a Super '
+    'Admin) can change what you see here.';
+const readingsHelpSummary =
+    'Today\'s Mass readings - the same for the whole country, not just '
+    'your own parish. Use the arrows or the calendar icon to look at a '
+    'different day. A few older Old Testament books leave out the quick '
+    'preview on purpose (see "Why a few verse numbers are left out" in '
+    'the full article) rather than risk showing the wrong line.';
+const hymnsHelpSummary =
+    'A searchable hymn book - over 200 Catholic hymns with real sheet '
+    'music, and audio or lyrics where we have them. This is separate '
+    'from a church\'s own numbered Song Book, which is that one parish\'s '
+    'own list, not a national one.';
+const chatHelpSummary =
+    'Your conversations - with other people on the app, and with your '
+    'own parish office. Tap the help icon any time to send your parish '
+    'office a support request directly.';
+const accountHelpSummary =
+    'Your own home base - sign in, see your profile and progress, manage '
+    'your favourite churches, and jump to Chat, Hymns, or (if you help '
+    'run a parish) your Admin Panel.';
+
+/// Where each summary above links through to for the fuller read - a
+/// real, matching docs-site article, not the developer-site's technical
+/// one (see this file's own note above). Written once here rather than
+/// inline at every registerPageHelpMenu/PageHelpMenuRegistrar call site,
+/// since the whole point is that the code and the published article stay
+/// easy to keep in step.
+const mapHelpDocsUrl = 'https://docs.catholicsa.co.za/features/map';
+const browseHelpDocsUrl = 'https://docs.catholicsa.co.za/features/browse';
+const readingsHelpDocsUrl = 'https://docs.catholicsa.co.za/features/readings';
+const hymnsHelpDocsUrl = 'https://docs.catholicsa.co.za/features/hymns';
+const chatHelpDocsUrl = 'https://docs.catholicsa.co.za/features/chat';
+const accountHelpDocsUrl = 'https://docs.catholicsa.co.za/features/account';
+
+/// 2026-12-25, continuing the same round onto the Browse hierarchy's own
+/// detail pages (Country/Province/Diocese/Parish/Church) and About - all
+/// six point their docsUrl at the SAME already-written /features/browse
+/// article (it already covers who-can-edit-what at every one of these
+/// levels in plain language) rather than duplicating that content five
+/// more times; each still gets its OWN short summary here, specific to
+/// what that particular screen actually shows. No items lists for most
+/// of these - the screens themselves already carry breadcrumbs/search/
+/// "Edit this X" affordances, so a repeated nav shortcut here would just
+/// be noise, same reasoning as hymnsHelpItems' own doc comment.
+const countryHelpSummary =
+    'Every province in this country, in one list. Tap one to see its '
+    'dioceses, then parishes, then churches.';
+const provinceHelpSummary =
+    'This province\'s own dioceses are listed below. Only a Super Admin '
+    'can rename this province, add a photo, or manage its shared Prayers '
+    '& Notices.';
+const dioceseHelpSummary =
+    'This diocese\'s own parishes are listed below, along with its '
+    'bishop and cathedral details where entered. Only a Super Admin can '
+    'edit a diocese.';
+const parishHelpSummary =
+    'This parish\'s own churches, Mass times, and other details live '
+    'below. Its own registered admins (priest, deacon, or secretary) can '
+    'edit most of it; a few things - finances, bank details - need the '
+    'priest specifically.';
+const churchHelpSummary =
+    'This church\'s own details - address, Mass times, photos, notices - '
+    'live below. Its parish\'s own admins (or a Super Admin) keep it up '
+    'to date; use the report option on this page if something looks '
+    'wrong.';
+const aboutHelpSummary =
+    'What this app is for, in the project\'s own words - where it '
+    'started and what it covers today.';
+
+const hierarchyHelpDocsUrl = 'https://docs.catholicsa.co.za/features/browse';
+const aboutHelpDocsUrl = 'https://docs.catholicsa.co.za/getting-started/about';
+
+/// 2026-12-25, continuing the same round onto the personal/account-
+/// adjacent screens (Settings, Bible, Events, Know Your Stuff, Search,
+/// Shop, Privacy Policy, and the "My X" personal-data screens). Same
+/// reasoning as the hierarchy screens above: no items lists on most of
+/// these (they already have their own real controls/search boxes on
+/// screen, so a repeated shortcut here would be noise) and new docs-site
+/// articles only where there wasn't already a close match - several of
+/// these deliberately reuse an existing article rather than publish a
+/// near-duplicate (My Donations is the one exception with no close match
+/// at all yet, so it falls back to [defaultDocsUrl] for now).
+const settingsHelpSummary =
+    'Language, notifications, text size, and other personal preferences - '
+    'these only affect how the app looks and talks to you, never what '
+    'anyone else sees.';
+const bibleHelpSummary =
+    'The full Douay-Rheims Bible - pick a book and chapter, or open '
+    'straight to a verse from a reading. Bookmark a chapter or '
+    'highlight/annotate a verse to find it again later from My Bible '
+    'Bookmarks or My Bible Notes.';
+const eventsHelpSummary =
+    'Upcoming events from every parish and diocese, nearest first. Tap '
+    'one to RSVP and see which church it\'s at.';
+const knowYourStuffHelpSummary =
+    'Short, bite-sized lessons on the faith - prayers worth knowing by '
+    'heart, what things in a church mean, and how to carry yourself at '
+    'Mass - each with a quick quiz at the end.';
+const searchHelpSummary =
+    'One search box across churches, courses, and the marketplace. '
+    'Narrow it to a single parish first if you only want results from '
+    'there.';
+const shopHelpSummary =
+    'Items for sale across every parish nationwide, not just one '
+    'church\'s own page. Use Search to narrow it down to what you\'re '
+    'after.';
+const privacyPolicyHelpSummary =
+    'What this app collects, why, and who can see it, in the full legal '
+    'wording. See the plain-language version linked below for the short '
+    'answer.';
+const myBibleBookmarksHelpSummary =
+    'Chapters you\'ve bookmarked while reading, so you can jump straight '
+    'back in without finding your place again.';
+const myBibleNotesHelpSummary =
+    'Verses you\'ve highlighted or added your own note to, kept together '
+    'here so you can find your own thinking on a verse again later.';
+const myDonationsHelpSummary =
+    'Every donation you\'ve made through the app, and its current '
+    'status - proof submitted, approved, or if something needs fixing, '
+    'why.';
+const myListingsHelpSummary =
+    'Items you\'re selling in the marketplace - edit the price or '
+    'description, or take a listing down, any time.';
+const myOrdersHelpSummary =
+    'Things you\'ve bought in the marketplace, with pickup/delivery '
+    'status and a refund request option where the seller allows it.';
+const mySalesHelpSummary =
+    'Marketplace items you\'ve sold and need to fulfil - mark an order '
+    'dispatched or delivered, and message the buyer if something comes '
+    'up.';
+const priestProfileHelpSummary =
+    'A priest\'s public profile for this parish - their background, and '
+    '(later) a way to message them directly.';
+const userProfileHelpSummary =
+    'Another member\'s public profile - their check-in streak and which '
+    'parishes they help admin, where they\'ve chosen to share it.';
+
+const settingsHelpDocsUrl = 'https://docs.catholicsa.co.za/account/settings';
+const bibleHelpDocsUrl = 'https://docs.catholicsa.co.za/features/bible';
+const eventsHelpDocsUrl = 'https://docs.catholicsa.co.za/features/events';
+const knowYourStuffHelpDocsUrl = 'https://docs.catholicsa.co.za/features/know-your-stuff';
+const searchHelpDocsUrl = 'https://docs.catholicsa.co.za/features/search';
+const shopHelpDocsUrl = 'https://docs.catholicsa.co.za/features/shop';
+const privacyPolicyHelpDocsUrl = 'https://docs.catholicsa.co.za/account/privacy';
+const profilesHelpDocsUrl = 'https://docs.catholicsa.co.za/features/profiles';

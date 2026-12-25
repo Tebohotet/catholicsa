@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/firestore_service.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
@@ -434,6 +436,13 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                 // reasoning as ParishDetailScreen's own PageHeaderRegistrar
                 // call.
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+                PageHelpMenuRegistrar(
+                  tabIndex: widget.showOwnBottomNav ? null : 1,
+                  pageName: 'Diocese',
+                  items: const [],
+                  summary: dioceseHelpSummary,
+                  docsUrl: hierarchyHelpDocsUrl,
+                ),
                 CenteredContent(
                   fullScreen: _fullScreen,
                   child: Padding(
