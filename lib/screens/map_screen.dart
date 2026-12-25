@@ -547,7 +547,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       await _refreshRoute();
       _fitSelectedChurchView(selected, useRoute: true);
     } else {
-      _safeMove(LatLng(pos.latitude, pos.longitude), 10);
+      // 2026-12-25, project owner's own repro ("Something pushes the map
+      // back to the zoomed out, but when it loads the location it zoomed
+      // well") - this screen's initial build (`initialZoom: 12`, see
+      // _buildFullMap's own doc comment) already fixed the exact same
+      // "regional/province scale, looks far" complaint once; this is the
+      // other place that same zoom level 10 was hard-coded, firing a
+      // moment later once GPS actually resolves and silently undoing it -
+      // the good zoom-12 view was never pushed back by anything else, it
+      // was this. 12 for the same reason as that fix and as
+      // _fitSelectedChurchView's own single-point case just below: close
+      // enough to see nearby churches as more than dots, not fitting any
+      // real bounds.
+      _safeMove(LatLng(pos.latitude, pos.longitude), 12);
       await _refreshRoute();
     }
   }

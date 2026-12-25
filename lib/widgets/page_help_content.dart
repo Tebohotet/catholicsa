@@ -68,12 +68,6 @@ List<HelpMenuItem> accountHelpItems(BuildContext context) => [
 
 /// 2026-12-25, same round - Chat's own header already has its own "Get
 /// help" icon (opens a real support request, see chat_home_screen.dart).
-/// 2025-12-26, project owner's own follow-up ("I need the help desk links
-/// to those page, so the user can click and it takes them there") - a
-/// single "View Readings" link wasn't enough: someone who landed in Chat
-/// (often from a support conversation) needs real one-tap links back to
-/// the rest of the app, the same way Account's own help items already
-/// work, not just the one destination.
 ///
 /// 2026-12-25 (second follow-up, same day) - the project owner pointed at
 /// Chat's own header row ("Chat page should show, get help, helpdesk,
@@ -88,9 +82,18 @@ List<HelpMenuItem> accountHelpItems(BuildContext context) => [
 /// pass in whatever it already resolved for its own header icons, rather
 /// than this function running its own duplicate server round-trip; see
 /// that file's own FutureBuilder around its PageHelpMenuRegistrar for how
-/// those get resolved. [signedIn] hides all 4 account-specific actions at
-/// once when nobody's signed in - the plain navigation links below still
-/// make sense either way, same as before.
+/// those get resolved. [signedIn] hides all 4 at once when nobody's signed
+/// in.
+///
+/// 2026-12-25 (third follow-up, same day) - "Please remove Find a Church/
+/// Browse all churches/View Readings/View Hymns on chat, put account on
+/// every help screen, for easy access": those 4 plain navigation links
+/// (added in the very first version of this function, above) are gone
+/// now - Chat's own rail is just the 4 role-aware actions that are
+/// actually specific to Chat. The "My Account" link they used to sit
+/// beside moved out of here entirely: HelpRailContent (rail_panels.dart)
+/// now appends it itself, on every page's rail, rather than this one
+/// screen's own item list carrying it.
 List<HelpMenuItem> chatHelpItems(
   BuildContext context, {
   bool signedIn = true,
@@ -120,11 +123,6 @@ List<HelpMenuItem> chatHelpItems(
             builder: (_) => const SafeArea(child: ChatSettingsSection()),
           ),
         ),
-      HelpMenuItem(label: 'Find a Church', icon: Icons.map_outlined, onTap: () => context.go('/map')),
-      HelpMenuItem(label: 'Browse all churches', icon: Icons.explore_outlined, onTap: () => context.go('/browse')),
-      HelpMenuItem(label: 'View Readings', icon: Icons.today_outlined, onTap: () => context.go('/readings')),
-      HelpMenuItem(label: 'View Hymns', icon: Icons.library_music_outlined, onTap: () => context.go('/hymns')),
-      HelpMenuItem(label: 'My Account', icon: Icons.person_outline, onTap: () => context.go('/account')),
     ];
 
 /// 2026-12-25, "every page should have real documentation on the side"
