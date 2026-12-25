@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:efunda_maps/efunda_maps.dart';
@@ -17,7 +18,6 @@ import '../widgets/app_logo.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/powered_by_badge.dart';
-import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../app.dart';
 
@@ -108,9 +108,24 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // the map and can I make up, only use my location."
   bool? _locationGranted;
 
+  // 2026-12-25, project owner's own ask ("I want my map page to look
+  // like [Google Maps]... just our style") - the floating search bar
+  // over the full map now genuinely filters, rather than sitting there
+  // just for looks. Shared between map mode (floating bar) and list mode
+  // (plain inline field) - see _searchField below - so switching between
+  // them never loses what you typed.
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
   // First-run coach-mark targets - see first_run_tips.dart. Map is the
   // very first real screen anyone lands on after onboarding, so it's
-  // the natural place to introduce these three buttons once.
+  // the natural place to introduce these three buttons once. Still the
+  // same three targets after the 2026-12-25 redesign below - "Use my
+  // location" and "Can I make it?" now live in the floating chip row
+  // over the map instead of a solid header Wrap, and "Hide map" is now
+  // its own floating round button instead of a third chip, but a
+  // GlobalKey points at wherever its own widget actually renders, so
+  // the tour needs no changes at all.
   final _useLocationKey = GlobalKey();
   final _hideMapKey = GlobalKey();
   final _canIMakeItKey = GlobalKey();
@@ -119,6 +134,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   void initState() {
     super.initState();
     _load();
+    _searchController.addListener(() {
+      final q = _searchController.text.trim().toLowerCase();
+      if (q != _searchQuery && mounted) setState(() => _searchQuery = q);
+    });
     // Tips used to be scheduled on the very first frame, before
     // _useMyLocation()'s permission check had a chance to come back -
     // that race is exactly what the project owner caught in a screenshot:
@@ -148,8 +167,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   void _showMapTips() {
-    // Same conditions the Wrap below actually uses to decide what's on
-    // screen - never a step for a button this run of the tour won't show.
+    // Same conditions the floating chip row below actually uses to decide
+    // what's on screen - never a step for a button this run of the tour
+    // won't show.
     final steps = [
       if (_locationGranted != true)
         TipStep(
@@ -326,6 +346,20 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     return list;
   }
 
+  // 2026-12-25, new alongside the floating search bar - the SAME filtered
+  // set feeds both the map's own pins and the list view, so switching
+  // "Hide map"/"Show map" never shows a different set of churches than
+  // what you were just looking at. Matches on name OR address, case
+  // insensitive - a street/suburb search ("Vredenburg") is just as
+  // useful here as a church name.
+  List<Church> get _visibleChurches {
+    final list = _sortedChurches;
+    if (_searchQuery.isEmpty) return list;
+    return list.where((c) =>
+        c.name.toLowerCase().contains(_searchQuery) ||
+        c.address.toLowerCase().contains(_searchQuery)).toList();
+  }
+
   List<LatLng>? _routePoints;
   List<Map<String, dynamic>>? _feasibleMasses; // null = not checked yet
   List<Map<String, dynamic>>? _tomorrowFallback; // only populated if today has nothing feasible
@@ -349,6 +383,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     rootRouteObserver.unsubscribe(this);
     _feasibilityHideTimer?.cancel();
     _mapMessageHideTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -549,41 +584,52 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   // this screen open the exact same dialog.
   void _showRouteFor(Church c) => showDialog(context: context, builder: (_) => MapPopupDialog(church: c));
 
+  // ===========================================================================
+  // 2026-12-25 redesign - project owner's own ask, with 3 screenshots of the
+  // native Google Maps app: "I want my map page to look like this... Full
+  // map... just our style cute and amazing... shown on a map or as a list if
+  // the map is off." Confirmed first (AskUserQuestion) that this is a UI
+  // restyle only - keeps the existing free flutter_map/efunda_maps engine,
+  // no Google Maps SDK/API key/billing - and previewed as an interactive
+  // mockup (a separate Design canvas) before any of this was written, since
+  // this screen has already had 2+ rounds of guessed-wrong icon-alignment
+  // fixes this engagement and a big visual rewrite sight-unseen was too
+  // risky to get right first time from text alone.
+  //
+  // Two genuinely different layouts now, chosen by the exact same
+  // _mapSectionVisible this screen already had:
+  //  - map visible: the map fills the ENTIRE tab (no solid banner above it
+  //    at all - PageHeaderRegistrar gets an empty header for this case),
+  //    with the search bar, the real "Use my location"/"Show all"/"Can I
+  //    make it?" buttons (unchanged functionality, just restyled as
+  //    frosted-glass pills), the daily verse card and the feasible-masses
+  //    banner all floating on top of it, and a bottom sheet (replacing the
+  //    old small top-left card) when a church is selected.
+  //  - map hidden (manually, or because location was denied): the original
+  //    solid header banner and the always-available church list below it,
+  //    basically unchanged from before this round.
+  // ===========================================================================
+
   @override
   Widget build(BuildContext context) {
-    // 2026-12-23, project owner's own ask ("I want the top nav like the
-    // bottom nav, content inside... full window width") - registered with
-    // HomeShell instead of rendered as this body's own first child, so it
-    // can be shown full width, above the Help/Chat rails, instead of
-    // squeezed into the same narrow middle column as the rest of this
-    // page. Every build re-registers (not just initState) since this
-    // reads live fields (_locationGranted, _mapVisible, _checkingFeasibility)
-    // that change via setState on this same screen - see
-    // page_header.dart's own doc comment for the full reasoning.
-    final header = Container(
+    final mapVisible = _mapSectionVisible;
+
+    // Only used in list mode (below) - map mode floats its own chrome
+    // directly over the map instead, so PageHeaderRegistrar gets nothing
+    // to show for this tab while that's happening.
+    final listHeader = Container(
       width: double.infinity,
       color: _stone,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Brand kicker, centered across the full header width - same
-          // widget/placement as AppPageHeader's own (2026-12-23, project
-          // owner: "I like this the app name on top... please put it on
-          // other pages so I can see how it looks").
           const Padding(
             padding: EdgeInsets.only(bottom: 6),
             child: Center(
               child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
             ),
           ),
-          // 2026-12-20, project owner's own ask (item 7 of the big
-          // list): "I need Map to have the same icons as the one
-          // we have on other pages... I do not want the app to
-          // look like pages patched together." Map was the one
-          // screen not yet embedding QuickNavIcons/ProfileMenuButton
-          // in its own header, the shared row Browse/Readings/
-          // Hymns already had - this brings it in line with those.
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -591,15 +637,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Font/size matched to AppPageHeader (2026-12-20,
-                    // project owner's own ask: "Use the same format as the
-                    // one in Map, the font and the size, on every page") -
-                    // Map was actually the one page NOT matching that shared
-                    // style (plain sans-serif 17px here vs. appSerif 22px
-                    // everywhere else), so this brings Map in line with the
-                    // standard rather than the other way around; the title+
-                    // description PATTERN itself (this is what the project
-                    // owner pointed at as the example to copy) is unchanged.
                     const Text('Find a Church', style: TextStyle(color: Colors.white, fontSize: 22, fontFamily: appSerif)),
                     const SizedBox(height: 2),
                     Text('Real coordinates, live distance from wherever you are.',
@@ -607,21 +644,16 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   ],
                 ),
               ),
-              const QuickNavIcons(),
               const ProfileMenuButton(embedded: true),
             ],
           ),
+          const SizedBox(height: 10),
+          _searchField(dark: true),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              // Granted: nothing left to ask, so this button just
-              // isn't shown. Denied: this is the only button shown
-              // at all, so there's always a way to retry/grant
-              // later. Still-checking (null, the instant right
-              // after this screen opens): shown by default so the
-              // row isn't empty for that first flash of a frame.
               if (_locationGranted != true)
                 FilledButton.icon(
                   key: _useLocationKey,
@@ -631,13 +663,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   label: const Text('Use my location', style: TextStyle(fontSize: 12)),
                 ),
               if (_locationGranted != false) ...[
-                if (_mapVisible && _selectedChurchId != null)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
-                    onPressed: _showAll,
-                    icon: const Icon(Icons.zoom_out_map, size: 15),
-                    label: const Text('Show all', style: TextStyle(fontSize: 12)),
-                  ),
                 OutlinedButton.icon(
                   key: _hideMapKey,
                   style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), visualDensity: VisualDensity.compact),
@@ -669,304 +694,25 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ],
       ),
     );
+
+    final header = mapVisible ? const SizedBox.shrink() : listHeader;
+
     return Scaffold(
       body: SafeArea(
+        top: !mapVisible,
+        bottom: false,
+        // Map mode draws its own SafeArea-aware padding inside the Stack
+        // below (the map itself should still run up under the status
+        // bar, same as Google's own app) - list mode keeps the normal
+        // SafeArea the rest of the app uses.
         child: Column(
           children: [
-            // Registers `header` with HomeShell only while Map (tab index
-            // 0) is the active tab - see PageHeaderRegistrar's own doc
-            // comment in page_header.dart for why a plain one-shot
-            // registerPageHeader call from build() isn't enough here.
             PageHeaderRegistrar(tabIndex: 0, header: header),
-            const _DailyVerseCard(),
 
-            if (_feasibleMasses != null)
-              Container(
-                width: double.infinity,
-                color: _feasibleMasses!.isEmpty
-                    ? ((_tomorrowFallback?.isNotEmpty ?? false) ? Colors.amber.shade50 : Colors.red.shade50)
-                    : Colors.green.shade50,
-                padding: const EdgeInsets.all(14),
-                child: _feasibleMasses!.isEmpty
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            "Nothing left you can reach today.",
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                          if (_tomorrowFallback != null && _tomorrowFallback!.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            const Text("Tomorrow's earliest:", style: TextStyle(fontSize: 12, color: Colors.black54)),
-                            const SizedBox(height: 6),
-                            ..._tomorrowFallback!.take(3).map((f) {
-                              final c = f['church'] as Church;
-                              final s = f['service'] as ServiceEntry;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: RichText(
-                                  text: TextSpan(
-                                    style: const TextStyle(fontSize: 13, color: Colors.black87),
-                                    children: [
-                                      TextSpan(text: '${c.name} ', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                      TextSpan(text: '— ${s.time} ${s.type == 'CommunionService' ? 'Communion Service' : 'Mass'}'),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }),
-                          ] else
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text("Nothing published for tomorrow yet either — check back closer to the day.",
-                                  style: TextStyle(fontSize: 12, color: Colors.black54)),
-                            ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('You can still make it to ${_feasibleMasses!.length} church${_feasibleMasses!.length > 1 ? 'es' : ''} today:',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          const SizedBox(height: 8),
-                          ..._feasibleMasses!.take(3).map((f) {
-                            final c = f['church'] as Church;
-                            final s = f['service'] as ServiceEntry;
-                            final travelMin = f['travelMinutes'] as int;
-                            final isEstimate = f['isEstimate'] as bool;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: RichText(
-                                      text: TextSpan(
-                                        style: const TextStyle(fontSize: 13, color: Colors.black87),
-                                        children: [
-                                          TextSpan(text: '${c.name} ', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                          TextSpan(text: '— ${s.time} ${s.type == 'CommunionService' ? 'Communion Service' : 'Mass'}, '
-                                              '~$travelMin min away${isEstimate ? ' (estimated)' : ''}'),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    // In-app directions dialog instead of
-                                    // launching an external maps app - see
-                                    // MapPopupDialog's own doc comment.
-                                    icon: const Icon(Icons.directions, size: 18, color: _brass),
-                                    onPressed: () => showDialog(context: context, builder: (_) => MapPopupDialog(church: c)),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-              ),
-
-            if (_error != null)
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('Could not load churches:\n$_error', textAlign: TextAlign.center),
-                  ),
-                ),
-              )
-            else if (_churches == null)
-              const Expanded(child: Center(child: CircularProgressIndicator()))
-            else ...[
-              if (_mapSectionVisible)
-                SizedBox(
-                  height: 320,
-                  child: Stack(
-                    children: [
-                      FlutterMap(
-                      mapController: _mapController,
-                      options: MapOptions(
-                        initialCenter: _churches!.isNotEmpty
-                            ? LatLng(_churches!.first.geopoint.latitude, _churches!.first.geopoint.longitude)
-                            : const LatLng(-30.5595, 22.9375),
-                        initialZoom: 10,
-                        onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
-                        // flutter_map's own signal that the MapController is
-                        // now actually safe to use - see the long comment on
-                        // `_mapReady` above for why this was missing and what
-                        // it broke. Replays whatever `_safeMove` queued (most
-                        // commonly `_useMyLocation()` finishing before this
-                        // widget had rendered at all) the instant it's safe.
-                        onMapReady: () {
-                          _mapReady = true;
-                          final pending = _pendingMove;
-                          if (pending != null) {
-                            _pendingMove = null;
-                            _mapController.move(pending.$1, pending.$2);
-                          }
-                        },
-                      ),
-                      children: [
-                        const GeoTileLayer(),
-                        const GeoAttribution(),
-                        if (_routePoints != null)
-                          PolylineLayer(polylines: [
-                            Polyline(points: _routePoints!, strokeWidth: 4, color: _stone),
-                          ]),
-                        MarkerLayer(
-                          markers: [
-                            if (_userPosition != null)
-                              Marker(
-                                point: LatLng(_userPosition!.latitude, _userPosition!.longitude),
-                                width: 20, height: 20,
-                                child: Container(
-                                  decoration: BoxDecoration(color: _stone, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                                ),
-                              ),
-                            ..._churches!.map((c) => Marker(
-                                  point: LatLng(c.geopoint.latitude, c.geopoint.longitude),
-                                  width: 40, height: 40,
-                                  child: GestureDetector(
-                                    onTap: () => _selectChurch(c),
-                                    child: Icon(_iconForBuildingType(c.buildingType),
-                                        color: _selectedChurchId == c.id ? _stone : _colorForBuildingType(c.buildingType),
-                                        size: 34),
-                                  ),
-                                )),
-                          ],
-                        ),
-                      ],
-                    ),
-
-                    Positioned(
-                      top: 12, left: 12,
-                      child: Column(
-                        children: [
-                          Material(
-                            elevation: 3,
-                            borderRadius: BorderRadius.circular(4),
-                            child: InkWell(
-                              onTap: _zoomIn,
-                              borderRadius: BorderRadius.circular(4),
-                              child: Container(
-                                width: 34, height: 34,
-                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-                                child: const Icon(Icons.add, size: 18),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Material(
-                            elevation: 3,
-                            borderRadius: BorderRadius.circular(4),
-                            child: InkWell(
-                              onTap: _zoomOut,
-                              borderRadius: BorderRadius.circular(4),
-                              child: Container(
-                                width: 34, height: 34,
-                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-                                child: const Icon(Icons.remove, size: 18),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (_selectedChurch != null)
-                      // Deliberately compact - the project owner reported this
-                      // card (previously padded(12), with its own full-size
-                      // name/address/time rows and a tall full-width button)
-                      // was eating too much of the small 320px map, leaving
-                      // barely any actual map/location visible underneath it.
-                      // Everything below is the same information, just tighter:
-                      // smaller padding, single-line address (was unbounded -
-                      // a long address could wrap to 2 lines and grow the
-                      // card unpredictably), less space between rows, and a
-                      // shorter button.
-                      Positioned(
-                        top: 8, left: 8, right: 8,
-                        child: Material(
-                          elevation: 4,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(_iconForBuildingType(_selectedChurch!.buildingType),
-                                        color: _colorForBuildingType(_selectedChurch!.buildingType), size: 16),
-                                    const SizedBox(width: 5),
-                                    Expanded(
-                                      child: Text(_selectedChurch!.name,
-                                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.close, size: 15),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      onPressed: () => setState(() { _selectedChurchId = null; _routePoints = null; }),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.location_on, size: 12, color: Colors.black54),
-                                    const SizedBox(width: 4),
-                                    Expanded(child: Text(_selectedChurch!.address,
-                                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 10, color: Colors.black54))),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.access_time, size: 12, color: Colors.black87),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        _nextFor(_selectedChurch!.id) != null
-                                            ? _formatNext(_nextFor(_selectedChurch!.id)!)
-                                            : 'No upcoming service listed',
-                                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 28,
-                                  child: FilledButton.icon(
-                                    style: FilledButton.styleFrom(backgroundColor: _brass, padding: const EdgeInsets.symmetric(vertical: 4)),
-                                    onPressed: () => _showRouteFor(_selectedChurch!),
-                                    icon: const Icon(Icons.directions, size: 13),
-                                    label: const Text('Get Directions', style: TextStyle(fontSize: 11)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    // 2026-12-14, the project owner's own ask: "It is
-                    // Powered by eFundaSA, even on the map." Bottom-left
-                    // so it doesn't collide with GeoAttribution's own
-                    // usual bottom-right tile-source credit.
-                    const Positioned(
-                      bottom: 6, left: 6,
-                      child: PoweredByBadge(light: true),
-                    ),
-                  ],
-                ),
-              )
-              else if (_showMapHiddenMessage && _locationGranted != false)
+            if (!mapVisible) ...[
+              const _DailyVerseCard(),
+              if (_feasibleMasses != null) _feasibleMassesBanner(),
+              if (_showMapHiddenMessage)
                 Container(
                   width: double.infinity,
                   color: _paperDark,
@@ -979,7 +725,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                     ],
                   ),
                 ),
-
               if (_statusMessage.isNotEmpty)
                 Container(
                   width: double.infinity,
@@ -987,14 +732,36 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   child: Text(_statusMessage, style: const TextStyle(fontSize: 12)),
                 ),
+            ],
 
+            if (_error != null)
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Could not load churches:\n$_error', textAlign: TextAlign.center),
+                  ),
+                ),
+              )
+            else if (_churches == null)
+              const Expanded(child: Center(child: CircularProgressIndicator()))
+            else if (mapVisible)
+              Expanded(child: _buildFullMap())
+            else
               Expanded(
                 child: CenteredContent(
-                  child: ListView.builder(
+                  child: _visibleChurches.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text('No churches match "${_searchController.text}"', textAlign: TextAlign.center),
+                          ),
+                        )
+                      : ListView.builder(
                   padding: const EdgeInsets.all(12),
-                  itemCount: _sortedChurches.length,
+                  itemCount: _visibleChurches.length,
                   itemBuilder: (context, i) {
-                    final c = _sortedChurches[i];
+                    final c = _visibleChurches[i];
                     final dist = _distanceKm(c);
                     final isOpen = _selectedChurchId == c.id;
                     return Card(
@@ -1133,12 +900,558 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       ),
                     );
                   },
-                ),
+                      ),
                 ),
               ),
-            ],
           ],
         ),
+      ),
+    );
+  }
+
+  // A plain TextField for both modes - `dark` just swaps which side of
+  // the brand palette it sits on (white-on-stone in the list header vs
+  // near-black-on-frosted-glass floating over the map). Bound to the
+  // same controller either way, so typing a search in one mode and
+  // switching to the other keeps it.
+  Widget _searchField({required bool dark}) {
+    return TextField(
+      controller: _searchController,
+      style: TextStyle(fontSize: 14, color: dark ? Colors.white : _stone),
+      decoration: InputDecoration(
+        isDense: true,
+        prefixIcon: Icon(Icons.search, size: 20, color: dark ? Colors.white70 : _brass),
+        suffixIcon: _searchQuery.isEmpty
+            ? null
+            : IconButton(
+                icon: Icon(Icons.close, size: 18, color: dark ? Colors.white70 : Colors.black45),
+                onPressed: () => _searchController.clear(),
+              ),
+        hintText: 'Search churches, parishes...',
+        hintStyle: TextStyle(color: dark ? Colors.white60 : Colors.black45, fontSize: 14),
+        filled: dark,
+        fillColor: dark ? Colors.white.withValues(alpha: 0.12) : null,
+        border: dark
+            ? OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)
+            : InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      ),
+    );
+  }
+
+  // Restyled, rounded version of the same banner shown in list mode,
+  // floating over the map instead of spanning the full width.
+  Widget _feasibleMassesBanner({bool floating = false}) {
+    final empty = _feasibleMasses!.isEmpty;
+    final content = Container(
+      width: floating ? null : double.infinity,
+      decoration: floating
+          ? BoxDecoration(
+              color: (empty ? ((_tomorrowFallback?.isNotEmpty ?? false) ? Colors.amber.shade50 : Colors.red.shade50) : Colors.green.shade50).withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(16),
+            )
+          : BoxDecoration(color: empty ? ((_tomorrowFallback?.isNotEmpty ?? false) ? Colors.amber.shade50 : Colors.red.shade50) : Colors.green.shade50),
+      padding: const EdgeInsets.all(14),
+      child: empty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Nothing left you can reach today.",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                if (_tomorrowFallback != null && _tomorrowFallback!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text("Tomorrow's earliest:", style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 6),
+                  ..._tomorrowFallback!.take(3).map((f) {
+                    final c = f['church'] as Church;
+                    final s = f['service'] as ServiceEntry;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: RichText(
+                        text: TextSpan(
+                          style: const TextStyle(fontSize: 13, color: Colors.black87),
+                          children: [
+                            TextSpan(text: '${c.name} ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            TextSpan(text: '— ${s.time} ${s.type == 'CommunionService' ? 'Communion Service' : 'Mass'}'),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ] else
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text("Nothing published for tomorrow yet either — check back closer to the day.",
+                        style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('You can still make it to ${_feasibleMasses!.length} church${_feasibleMasses!.length > 1 ? 'es' : ''} today:',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 8),
+                ..._feasibleMasses!.take(3).map((f) {
+                  final c = f['church'] as Church;
+                  final s = f['service'] as ServiceEntry;
+                  final travelMin = f['travelMinutes'] as int;
+                  final isEstimate = f['isEstimate'] as bool;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: RichText(
+                            text: TextSpan(
+                              style: const TextStyle(fontSize: 13, color: Colors.black87),
+                              children: [
+                                TextSpan(text: '${c.name} ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                TextSpan(text: '— ${s.time} ${s.type == 'CommunionService' ? 'Communion Service' : 'Mass'}, '
+                                    '~$travelMin min away${isEstimate ? ' (estimated)' : ''}'),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          // In-app directions dialog instead of
+                          // launching an external maps app - see
+                          // MapPopupDialog's own doc comment.
+                          icon: const Icon(Icons.directions, size: 18, color: _brass),
+                          onPressed: () => showDialog(context: context, builder: (_) => MapPopupDialog(church: c)),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+    );
+    if (!floating) return content;
+    return _GlassCard(borderRadius: BorderRadius.circular(16), padding: EdgeInsets.zero, opaque: true, child: content);
+  }
+
+  // Circular colour-coded pin (white icon on a coloured, white-ringed
+  // disc) - the "cute and amazing" upgrade from the old bare Material
+  // icon the map used to plot directly, matching the look project owner
+  // approved on the mockup.
+  Widget _pin(Church c) {
+    final color = _colorForBuildingType(c.buildingType);
+    final selected = _selectedChurchId == c.id;
+    return GestureDetector(
+      onTap: () => _selectChurch(c),
+      child: Container(
+        width: 38, height: 38,
+        decoration: BoxDecoration(
+          color: selected ? _stone : color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2.5),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 6, offset: const Offset(0, 2))],
+        ),
+        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 18),
+      ),
+    );
+  }
+
+  // The full-bleed map: project owner's own ask ("Full map"). Everything
+  // that used to sit in a solid header banner above a boxed-in 320px map
+  // now floats directly on top of it instead, Google-Maps-style, in the
+  // app's own stone/brass/paper palette rather than Google's blue.
+  Widget _buildFullMap() {
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _churches!.isNotEmpty
+                ? LatLng(_churches!.first.geopoint.latitude, _churches!.first.geopoint.longitude)
+                : const LatLng(-30.5595, 22.9375),
+            initialZoom: 10,
+            onTap: (_, __) => setState(() { _selectedChurchId = null; _routePoints = null; }),
+            // flutter_map's own signal that the MapController is now
+            // actually safe to use - see the long comment on `_mapReady`
+            // above for why this was missing and what it broke. Replays
+            // whatever `_safeMove` queued (most commonly `_useMyLocation()`
+            // finishing before this widget had rendered at all) the
+            // instant it's safe.
+            onMapReady: () {
+              _mapReady = true;
+              final pending = _pendingMove;
+              if (pending != null) {
+                _pendingMove = null;
+                _mapController.move(pending.$1, pending.$2);
+              }
+            },
+          ),
+          children: [
+            const GeoTileLayer(),
+            const GeoAttribution(),
+            if (_routePoints != null)
+              PolylineLayer(polylines: [
+                Polyline(points: _routePoints!, strokeWidth: 4, color: _stone),
+              ]),
+            MarkerLayer(
+              markers: [
+                if (_userPosition != null)
+                  Marker(
+                    point: LatLng(_userPosition!.latitude, _userPosition!.longitude),
+                    width: 20, height: 20,
+                    child: Container(
+                      decoration: BoxDecoration(color: _stone, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                    ),
+                  ),
+                ..._visibleChurches.map((c) => Marker(
+                      point: LatLng(c.geopoint.latitude, c.geopoint.longitude),
+                      width: 38, height: 38,
+                      child: _pin(c),
+                    )),
+              ],
+            ),
+          ],
+        ),
+
+        // Floating top chrome: search bar, then a horizontally-scrolling
+        // row of the same real buttons the old solid header had (Use my
+        // location / Show all / Can I make it?), now frosted glass pills
+        // instead of flat Wrap chips. "Hide map" moved to its own round
+        // button further down (see _buildFloatingButtons) - the one piece
+        // of the mockup's map/list toggle concept that maps onto a real,
+        // already-working feature.
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _GlassCard(
+                  borderRadius: BorderRadius.circular(28),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  child: Row(
+                    children: [
+                      Expanded(child: _searchField(dark: false)),
+                      const SizedBox(width: 6),
+                      const ProfileMenuButton(embedded: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      if (_locationGranted != true) ...[
+                        _glassChip(
+                          chipKey: _useLocationKey,
+                          onPressed: _useMyLocation,
+                          icon: const Icon(Icons.my_location, size: 15, color: Colors.white),
+                          label: 'Use my location',
+                          filled: true,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (_selectedChurchId != null) ...[
+                        _glassChip(
+                          onPressed: _showAll,
+                          icon: const Icon(Icons.zoom_out_map, size: 15, color: _stone),
+                          label: 'Show all',
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (_locationGranted != false)
+                        _glassChip(
+                          chipKey: _canIMakeItKey,
+                          onPressed: _checkingFeasibility ? null : _checkCanIStillMakeIt,
+                          icon: _checkingFeasibility
+                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _brass))
+                              : const Icon(Icons.access_time_filled, size: 15, color: _brass),
+                          label: 'Can I make it?',
+                        ),
+                    ],
+                  ),
+                ),
+                // Daily verse card - always shown in list mode (below), so it
+                // needs an equivalent here too rather than quietly vanishing
+                // whenever the map is visible. Reuses the exact same widget
+                // (its own solid paperDark card) rather than a second,
+                // separately-maintained "floating" variant - clipping its
+                // square corners into the chrome's own rounded shape is
+                // enough to read as one more floating card, same family as
+                // the search bar and chip row above it.
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(16)),
+                    child: _DailyVerseCard(),
+                  ),
+                ),
+                if (_feasibleMasses != null || _statusMessage.isNotEmpty) const SizedBox(height: 10),
+                if (_feasibleMasses != null) _feasibleMassesBanner(floating: true),
+                if (_statusMessage.isNotEmpty) ...[
+                  if (_feasibleMasses != null) const SizedBox(height: 8),
+                  _GlassCard(
+                    borderRadius: BorderRadius.circular(14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    opaque: true,
+                    child: Text(_statusMessage, style: const TextStyle(fontSize: 12, color: _stone)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        // Zoom controls - kept (not every visitor is on a touchscreen;
+        // this is primarily a Flutter Web app) but nudged down from their
+        // old top-left spot so they never collide with the taller
+        // floating chrome above.
+        Positioned(
+          top: 190, left: 14,
+          child: Column(
+            children: [
+              _squareMapButton(icon: Icons.add, onTap: _zoomIn),
+              const SizedBox(height: 4),
+              _squareMapButton(icon: Icons.remove, onTap: _zoomOut),
+            ],
+          ),
+        ),
+
+        _buildFloatingButtons(),
+
+        const Positioned(
+          bottom: 6, left: 6,
+          child: PoweredByBadge(light: true),
+        ),
+
+        if (_selectedChurch != null) _buildBottomSheet(_selectedChurch!),
+      ],
+    );
+  }
+
+  Widget _squareMapButton({required IconData icon, required VoidCallback onTap}) {
+    return Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 36, height: 36,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+          child: Icon(icon, size: 18, color: _stone),
+        ),
+      ),
+    );
+  }
+
+  Widget _glassChip({
+    Key? chipKey,
+    required VoidCallback? onPressed,
+    required Widget icon,
+    required String label,
+    bool filled = false,
+  }) {
+    return _GlassCard(
+      key: chipKey,
+      borderRadius: BorderRadius.circular(20),
+      padding: EdgeInsets.zero,
+      color: filled ? _stone.withValues(alpha: 0.95) : null,
+      opaque: filled,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                const SizedBox(width: 6),
+                Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: filled ? Colors.white : _stone)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Floating round buttons on the right edge - mirrors the mockup's FAB
+  // stack. Only one real action lives here for now: the same "Hide map"
+  // toggle the solid header used to have as its own chip, repositioned
+  // here so it reads as the map-mode equivalent of the mockup's map/list
+  // switch, rather than duplicating "Use my location"/"Can I make it?"
+  // in two different places on screen at once.
+  Widget _buildFloatingButtons() {
+    return Positioned(
+      right: 14,
+      bottom: _selectedChurch != null ? 210 : 24,
+      child: _GlassCard(
+        key: _hideMapKey,
+        borderRadius: BorderRadius.circular(14),
+        padding: EdgeInsets.zero,
+        opaque: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              setState(() => _mapVisible = !_mapVisible);
+              _mapMessageHideTimer?.cancel();
+              if (!_mapVisible) {
+                setState(() => _showMapHiddenMessage = true);
+                _mapMessageHideTimer = Timer(const Duration(seconds: 10), () {
+                  if (mounted) setState(() => _showMapHiddenMessage = false);
+                });
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(11),
+              child: Icon(_mapVisible ? Icons.view_list_outlined : Icons.map, size: 22, color: _stone),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Bottom sheet for the selected church - replaces the old small
+  // top-left card (project owner's mockup showed this sliding up from
+  // the bottom, like Google's own place card). Same information, same
+  // "Get Directions"/"More Info" actions the list view's own expanded
+  // card already uses, just in the new shape.
+  Widget _buildBottomSheet(Church c) {
+    final dist = _distanceKm(c);
+    final next = _nextFor(c.id);
+    return Positioned(
+      left: 0, right: 0, bottom: 0,
+      child: Material(
+        elevation: 12,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.paper,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2))),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 48, height: 48,
+                    decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle, border: Border.all(color: _brass, width: 2)),
+                    child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 18, color: AppColors.stoneDark, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on, size: 12, color: Colors.black54),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                dist != null ? '${c.address} · ${dist.toStringAsFixed(1)} km' : c.address,
+                                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          next != null ? _formatNext(next) : 'No upcoming service listed',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() { _selectedChurchId = null; _routePoints = null; }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: _stone, padding: const EdgeInsets.symmetric(vertical: 12)),
+                      onPressed: () => _showRouteFor(c),
+                      icon: const Icon(Icons.directions, size: 16),
+                      label: const Text('Get Directions'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: _brass, width: 1.4), padding: const EdgeInsets.symmetric(vertical: 12)),
+                      onPressed: () => ChurchDetailScreen.open(context, parishId: c.parishId, churchId: c.id, backLabel: 'Map', backTo: '/map'),
+                      child: const Text('More Info'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Small frosted-glass container shared by every piece of floating chrome
+// over the map (search bar, chip pills, cards, round buttons) - 2026-12-25
+// redesign, one place to keep that look consistent instead of repeating
+// the blur/decoration boilerplate at every call site.
+class _GlassCard extends StatelessWidget {
+  final Widget child;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  // Skips the blur for small/short-lived pieces (chips, the status
+  // message) where a plain near-opaque fill reads just as well and is
+  // cheaper to paint repeatedly while the map underneath keeps moving.
+  final bool opaque;
+  const _GlassCard({super.key, required this.child, required this.borderRadius, required this.padding, this.color, this.opaque = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = color ?? Colors.white.withValues(alpha: opaque ? 0.95 : 0.86);
+    final content = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: borderRadius,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: child,
+    );
+    if (opaque) {
+      return ClipRRect(borderRadius: borderRadius, child: content);
+    }
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: content,
       ),
     );
   }
@@ -1198,4 +1511,4 @@ class _DailyVerseCard extends StatelessWidget {
       },
     );
   }
-}
+}
