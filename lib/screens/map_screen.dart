@@ -360,6 +360,26 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         c.address.toLowerCase().contains(_searchQuery)).toList();
   }
 
+  // Project owner's own screenshot ask: "remove the line about the
+  // distance" - "Showing distance from your location." was a plain
+  // success acknowledgement, not something actionable (the distance
+  // itself is already on every pin/card) - genuinely useful states
+  // (locating, services off, permission denied) still show. Only hides
+  // it from the new floating map-mode chrome - list mode's own status
+  // banner is untouched.
+  String? get _floatingStatusMessage {
+    if (_statusMessage.isEmpty || _statusMessage == 'Showing distance from your location.') return null;
+    return _statusMessage;
+  }
+
+  // Google-Maps-style horizontal "suggestions" strip at the bottom of the
+  // map (project owner's own screenshot ask) - swiping it pans the map
+  // from church to church without committing to a selection; tapping a
+  // card opens its full bottom sheet via the same _selectChurch the map's
+  // own pins use. viewportFraction < 1 so the next/previous card always
+  // peeks in at the edges, same as Google's own cards.
+  final _carouselController = PageController(viewportFraction: 0.88);
+
   List<LatLng>? _routePoints;
   List<Map<String, dynamic>>? _feasibleMasses; // null = not checked yet
   List<Map<String, dynamic>>? _tomorrowFallback; // only populated if today has nothing feasible
@@ -384,6 +404,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     _feasibilityHideTimer?.cancel();
     _mapMessageHideTimer?.cancel();
     _searchController.dispose();
+    _carouselController.dispose();
     super.dispose();
   }
 
@@ -514,8 +535,18 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       _statusMessage = 'Showing distance from your location.';
       _locationGranted = true;
     });
-    _safeMove(LatLng(pos.latitude, pos.longitude), 10);
-    await _refreshRoute();
+    final selected = _selectedChurch;
+    if (selected != null) {
+      // A church was already selected before we had a real position (or
+      // while re-granting after a denial) - refit around both points now
+      // that there's a real "from" to draw a route from, instead of
+      // leaving the camera wherever it was centred on the church alone.
+      await _refreshRoute();
+      _fitSelectedChurchView(selected, useRoute: true);
+    } else {
+      _safeMove(LatLng(pos.latitude, pos.longitude), 10);
+      await _refreshRoute();
+    }
   }
 
   void _showAll() {
@@ -557,13 +588,81 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   void _selectChurch(Church c) {
-    setState(() => _selectedChurchId = _selectedChurchId == c.id ? null : c.id);
-    if (_selectedChurchId == c.id) {
-      _safeMove(LatLng(c.geopoint.latitude, c.geopoint.longitude), 12);
-      _refreshRoute();
+    final selecting = _selectedChurchId != c.id;
+    setState(() => _selectedChurchId = selecting ? c.id : null);
+    if (selecting) {
+      _fitSelectedChurchView(c);
+      _refreshRoute().then((_) => _fitSelectedChurchView(c, useRoute: true));
     } else {
       setState(() => _routePoints = null);
     }
+  }
+
+  // Project owner's own screenshot ask: "show the list of churches at the
+  // bottom tile like maps shows suggestions" - swiping Google's own
+  // suggestion strip pans the map to each card as it passes, without
+  // committing to a full selection (that only happens on an actual tap,
+  // via _selectChurch above, same as tapping a pin). A plain camera pan,
+  // deliberately NOT setState'd/selected and NOT fetching a route -
+  // there's no sheet open yet to draw one into, and re-fetching a route
+  // on every card that scrolls past would be wasteful.
+  void _panToChurch(Church c) {
+    if (!_mapReady) return;
+    _mapController.move(LatLng(c.geopoint.latitude, c.geopoint.longitude), 14);
+  }
+
+  // Project owner's own screenshot, 2026-12-25: "Fix the map to show full
+  // navigation route on screen" - selecting a church used to just
+  // _safeMove to the church's own point at a fixed zoom 12, with no
+  // regard for where the user's own position was, or for how much of the
+  // map the floating chrome/bottom sheet now cover - the route itself
+  // (drawn by _refreshRoute, once it resolves) could easily run straight
+  // off the edge of what was actually still visible, exactly like the
+  // screenshot showed. Called twice from _selectChurch above: once
+  // immediately (fits the straight line between the two points, so
+  // there's no dead time with no route visible at all), and again once
+  // _refreshRoute resolves (refits around the real road-following
+  // polyline, which can bow out wider than the straight line between the
+  // endpoints) - so the WHOLE line stays on screen either way, not just
+  // an endpoint.
+  //
+  // `useRoute: true` only once `_refreshRoute` has actually resolved FOR
+  // THIS SAME CHURCH - switching selection from one church straight to
+  // another without deselecting first leaves `_routePoints` holding the
+  // PREVIOUS church's route for as long as the new one is still being
+  // fetched (`_refreshRoute` only clears it when there's no selection at
+  // all, not when the selection merely changes - see its own doc
+  // comment). Using that stale route to fit bounds here would jump the
+  // camera toward wherever the old church was, not the new one, for a
+  // split second - defaulting to straight endpoints avoids that, and the
+  // second, `useRoute: true` call once the real route is back corrects
+  // the fit to the actual road-following path.
+  void _fitSelectedChurchView(Church c, {bool useRoute = false}) {
+    if (!_mapReady) return;
+    final churchPoint = LatLng(c.geopoint.latitude, c.geopoint.longitude);
+    final route = useRoute ? _routePoints : null;
+    final points = (route != null && route.length > 1)
+        ? route
+        : (_userPosition != null
+            ? [LatLng(_userPosition!.latitude, _userPosition!.longitude), churchPoint]
+            : [churchPoint]);
+    if (points.length == 1) {
+      _mapController.move(churchPoint, 14);
+      return;
+    }
+    final bounds = LatLngBounds.fromPoints(points);
+    if (bounds.north == bounds.south && bounds.east == bounds.west) {
+      _mapController.move(churchPoint, 14);
+      return;
+    }
+    // Generous, asymmetric padding - the top chrome (search bar + chip
+    // row) and the bottom sheet both cover real screen space once a
+    // church is selected, so a plain even padding would still let either
+    // end of the route hide underneath them.
+    _mapController.fitCamera(CameraFit.bounds(
+      bounds: bounds,
+      padding: const EdgeInsets.fromLTRB(40, 260, 40, 300),
+    ));
   }
 
   // Project owner's own ask (2026-12-06): "when I click get directions, I
@@ -1135,70 +1234,95 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                     children: [
                       Expanded(child: _searchField(dark: false)),
                       const SizedBox(width: 6),
-                      const ProfileMenuButton(embedded: true),
+                      // Project owner's own screenshot, 2026-12-25: "the
+                      // profile is not visible" - `embedded: true` renders a
+                      // plain WHITE icon with no circle underneath it (see
+                      // profile_menu_button.dart's own doc comment - that
+                      // mode was built for sitting on the dark stone header,
+                      // same as the rest of this screen's icons used to).
+                      // Floating here on a near-white frosted glass bar, a
+                      // white-on-white icon is exactly invisible - the
+                      // default (non-embedded) mode is the one actually
+                      // meant to float on its own: a solid paper-coloured
+                      // circle with real elevation, visible on any
+                      // background, which is what every other floating
+                      // overlay button in the app already uses it for.
+                      const ProfileMenuButton(),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      if (_locationGranted != true) ...[
-                        _glassChip(
-                          chipKey: _useLocationKey,
-                          onPressed: _useMyLocation,
-                          icon: const Icon(Icons.my_location, size: 15, color: Colors.white),
-                          label: 'Use my location',
-                          filled: true,
-                        ),
-                        const SizedBox(width: 8),
+                // Project owner's own screenshot ask: "search suggestions."
+                // While there's text in the box, the rest of the floating
+                // chrome (quick-action chips, daily verse, feasible-masses
+                // banner, status line) steps aside for a results list of
+                // matching churches instead - same idea as typing into
+                // Google Maps' own search box. Clears and reverts the
+                // instant the box is emptied again.
+                if (_searchQuery.isNotEmpty)
+                  _buildSearchSuggestions()
+                else ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (_locationGranted != true) ...[
+                          _glassChip(
+                            chipKey: _useLocationKey,
+                            onPressed: _useMyLocation,
+                            icon: const Icon(Icons.my_location, size: 15, color: Colors.white),
+                            label: 'Use my location',
+                            filled: true,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (_selectedChurchId != null) ...[
+                          _glassChip(
+                            onPressed: _showAll,
+                            icon: const Icon(Icons.zoom_out_map, size: 15, color: _stone),
+                            label: 'Show all',
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (_locationGranted != false)
+                          _glassChip(
+                            chipKey: _canIMakeItKey,
+                            onPressed: _checkingFeasibility ? null : _checkCanIStillMakeIt,
+                            icon: _checkingFeasibility
+                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _brass))
+                                : const Icon(Icons.access_time_filled, size: 15, color: _brass),
+                            label: 'Can I make it?',
+                          ),
                       ],
-                      if (_selectedChurchId != null) ...[
-                        _glassChip(
-                          onPressed: _showAll,
-                          icon: const Icon(Icons.zoom_out_map, size: 15, color: _stone),
-                          label: 'Show all',
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (_locationGranted != false)
-                        _glassChip(
-                          chipKey: _canIMakeItKey,
-                          onPressed: _checkingFeasibility ? null : _checkCanIStillMakeIt,
-                          icon: _checkingFeasibility
-                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _brass))
-                              : const Icon(Icons.access_time_filled, size: 15, color: _brass),
-                          label: 'Can I make it?',
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-                // Daily verse card - always shown in list mode (below), so it
-                // needs an equivalent here too rather than quietly vanishing
-                // whenever the map is visible. Reuses the exact same widget
-                // (its own solid paperDark card) rather than a second,
-                // separately-maintained "floating" variant - clipping its
-                // square corners into the chrome's own rounded shape is
-                // enough to read as one more floating card, same family as
-                // the search bar and chip row above it.
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.all(Radius.circular(16)),
-                    child: _DailyVerseCard(),
+                  // Daily verse card - always shown in list mode (below), so
+                  // it needs an equivalent here too rather than quietly
+                  // vanishing whenever the map is visible. Reuses the exact
+                  // same widget (its own solid paperDark card) rather than a
+                  // second, separately-maintained "floating" variant -
+                  // clipping its square corners into the chrome's own
+                  // rounded shape is enough to read as one more floating
+                  // card, same family as the search bar and chip row above
+                  // it.
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                      child: _DailyVerseCard(),
+                    ),
                   ),
-                ),
-                if (_feasibleMasses != null || _statusMessage.isNotEmpty) const SizedBox(height: 10),
-                if (_feasibleMasses != null) _feasibleMassesBanner(floating: true),
-                if (_statusMessage.isNotEmpty) ...[
-                  if (_feasibleMasses != null) const SizedBox(height: 8),
-                  _GlassCard(
-                    borderRadius: BorderRadius.circular(14),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    opaque: true,
-                    child: Text(_statusMessage, style: const TextStyle(fontSize: 12, color: _stone)),
-                  ),
+                  if (_feasibleMasses != null || _floatingStatusMessage != null) const SizedBox(height: 10),
+                  if (_feasibleMasses != null) _feasibleMassesBanner(floating: true),
+                  if (_floatingStatusMessage != null) ...[
+                    if (_feasibleMasses != null) const SizedBox(height: 8),
+                    _GlassCard(
+                      borderRadius: BorderRadius.circular(14),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      opaque: true,
+                      child: Text(_floatingStatusMessage!, style: const TextStyle(fontSize: 12, color: _stone)),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -1222,14 +1346,28 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
         _buildFloatingButtons(),
 
-        const Positioned(
-          bottom: 6, left: 6,
-          child: PoweredByBadge(light: true),
+        Positioned(
+          bottom: _bottomChromeHeight > 0 ? _bottomChromeHeight + 6 : 6,
+          left: 6,
+          child: const PoweredByBadge(light: true),
         ),
 
-        if (_selectedChurch != null) _buildBottomSheet(_selectedChurch!),
+        if (_selectedChurch != null)
+          _buildBottomSheet(_selectedChurch!)
+        else if (_visibleChurches.isNotEmpty)
+          _buildChurchCarousel(),
       ],
     );
+  }
+
+  // How much space the bottom of the screen gives up right now to either
+  // the full selected-church sheet or the suggestions carousel - shared
+  // by both of them and by the floating round button/attribution badge
+  // above, so none of those three ever overlap whichever one is showing.
+  double get _bottomChromeHeight {
+    if (_selectedChurch != null) return 210;
+    if (_visibleChurches.isNotEmpty) return 140;
+    return 0;
   }
 
   Widget _squareMapButton({required IconData icon, required VoidCallback onTap}) {
@@ -1291,7 +1429,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   Widget _buildFloatingButtons() {
     return Positioned(
       right: 14,
-      bottom: _selectedChurch != null ? 210 : 24,
+      bottom: _bottomChromeHeight > 0 ? _bottomChromeHeight + 14 : 24,
       child: _GlassCard(
         key: _hideMapKey,
         borderRadius: BorderRadius.circular(14),
@@ -1344,6 +1482,25 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2))),
+              // Project owner's own screenshot ask: "pictures if the church
+              // has ones" - reuses the same admin-uploaded photoUrl the
+              // church's own detail page already shows; most churches won't
+              // have one yet (it's optional - see church.dart's own doc
+              // comment), so this whole block simply isn't there for those,
+              // rather than a broken-image placeholder.
+              if (c.photoUrl != null && c.photoUrl!.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(
+                    c.photoUrl!,
+                    width: double.infinity,
+                    height: 120,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1414,6 +1571,143 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ),
     );
   }
+
+  // Project owner's own screenshot ask: "search suggestions" - shown in
+  // place of the quick-action chips/daily verse/feasible-masses banner
+  // the moment there's text in the search box (see the `if
+  // (_searchQuery.isNotEmpty)` switch in `build` above), listing whatever
+  // `_visibleChurches` already filtered down to - the exact same list the
+  // map's own pins are using at that moment, so tapping a result and
+  // looking at the map behind it never disagree with each other. Tapping
+  // a result clears the search and opens its full bottom sheet, same as
+  // tapping its pin would.
+  Widget _buildSearchSuggestions() {
+    final matches = _visibleChurches.take(6).toList();
+    return _GlassCard(
+      borderRadius: BorderRadius.circular(18),
+      padding: EdgeInsets.zero,
+      opaque: true,
+      child: matches.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No churches match your search', style: TextStyle(fontSize: 13, color: Colors.black54)),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final c in matches)
+                  ListTile(
+                    dense: true,
+                    leading: Icon(_iconForBuildingType(c.buildingType), color: _colorForBuildingType(c.buildingType)),
+                    title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(c.address, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () {
+                      _searchController.clear();
+                      FocusScope.of(context).unfocus();
+                      _selectChurch(c);
+                    },
+                  ),
+              ],
+            ),
+    );
+  }
+
+  // Project owner's own screenshot ask: "show the list of churches at the
+  // bottom tile like maps shows suggestions" - Google's own horizontally
+  // swipeable strip of result cards. Shown instead of (never alongside)
+  // the full bottom sheet - see `_bottomChromeHeight`/the `if
+  // (_selectedChurch != null) ... else if` switch in `build` above -
+  // since nothing is selected while this is showing. Swiping settles on
+  // a card and pans the map there (_panToChurch) without yet opening its
+  // sheet; tapping a card opens it right away (_selectChurch), same as
+  // tapping that church's own pin would.
+  Widget _buildChurchCarousel() {
+    final churches = _visibleChurches;
+    return Positioned(
+      left: 0, right: 0, bottom: 0,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 128,
+          child: PageView.builder(
+            controller: _carouselController,
+            itemCount: churches.length,
+            onPageChanged: (i) => _panToChurch(churches[i]),
+            itemBuilder: (context, i) {
+              final c = churches[i];
+              final dist = _distanceKm(c);
+              final next = _nextFor(c.id);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+                child: Material(
+                  elevation: 6,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _selectChurch(c),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(16)),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (c.photoUrl != null && c.photoUrl!.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(c.photoUrl!, width: 64, height: 64, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _carouselPlaceholderIcon(c)),
+                            )
+                          else
+                            _carouselPlaceholderIcon(c),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(c.name, style: const TextStyle(fontFamily: appSerif, fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.stoneDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.location_on, size: 11, color: Colors.black45),
+                                    const SizedBox(width: 2),
+                                    Expanded(
+                                      child: Text(
+                                        dist != null ? '${c.address} · ${dist.toStringAsFixed(1)} km' : c.address,
+                                        style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  next != null ? _formatNext(next) : 'No upcoming service listed',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2E7D4F)),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: _brass),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _carouselPlaceholderIcon(Church c) => Container(
+        width: 64, height: 64,
+        decoration: BoxDecoration(color: _colorForBuildingType(c.buildingType), shape: BoxShape.circle),
+        child: Icon(_iconForBuildingType(c.buildingType), color: Colors.white, size: 28),
+      );
 }
 
 // Small frosted-glass container shared by every piece of floating chrome
