@@ -26,6 +26,20 @@ class Parish {
   // Nullable/defaulted the same way - most parishes won't have one set.
   final String? photoUrl;
   final double photoOverlayOpacity;
+  // 2026-12-24, project owner's own ask ("Add a Image round for the
+  // parish to country like the church to make it look the same... if
+  // different to the banner") - a separate round icon, distinct from
+  // photoUrl above (the banner). Nullable - round_entity_icon.dart falls
+  // back to a crop of photoUrl, then a generic icon, when this is unset.
+  final String? iconUrl;
+  // 2026-12-25, project owner's own ask ("Do I have an option to hide
+  // it?" re: the Christmas & New Year's Mass Times section on this
+  // parish's own page) - that section otherwise has no admin control at
+  // all (unlike Notices/Prayers/Courses/Gallery/Marketplace below it,
+  // which already hide themselves automatically when empty - see
+  // VariableSections). Defaults to false so nothing already visible
+  // disappears just from this field being added.
+  final bool hideChristmasSection;
 
   Parish({
     required this.id,
@@ -45,6 +59,8 @@ class Parish {
     this.isActive = true,
     this.photoUrl,
     this.photoOverlayOpacity = 0.35,
+    this.iconUrl,
+    this.hideChristmasSection = false,
   });
 
   factory Parish.fromFirestore(String id, Map<String, dynamic> data) {
@@ -69,6 +85,8 @@ class Parish {
       isActive: data['isActive'] as bool? ?? true,
       photoUrl: data['photoUrl'] as String?,
       photoOverlayOpacity: (data['photoOverlayOpacity'] as num?)?.toDouble() ?? 0.35,
+      iconUrl: data['iconUrl'] as String?,
+      hideChristmasSection: data['hideChristmasSection'] as bool? ?? false,
     );
   }
 
@@ -84,6 +102,8 @@ class Parish {
         'isActive': isActive,
         'photoUrl': photoUrl,
         'photoOverlayOpacity': photoOverlayOpacity,
+        'iconUrl': iconUrl,
+        'hideChristmasSection': hideChristmasSection,
       };
 }
 

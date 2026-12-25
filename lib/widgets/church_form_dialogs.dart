@@ -40,7 +40,7 @@ Future<void> showChurchFormDialog(
   // screen.dart's fallback), so there's nothing useful to type here on
   // Add.
   final facebookCtrl = TextEditingController(text: existing?.socialLinks['facebook'] ?? '');
-  final whatsappCtrl = TextEditingController(text: existing?.socialLinks['whatsapp'] ?? '');
+  final whatsappCtrl = TextEditingController(text: waNumberFromStored(existing?.socialLinks['whatsapp'] ?? ''));
   final capacityCtrl = TextEditingController(text: existing?.seatingCapacity?.toString() ?? '');
   final historyCtrl = TextEditingController(text: existing?.history ?? '');
   String buildingType = existing?.buildingType ?? 'Church';
@@ -64,6 +64,48 @@ Future<void> showChurchFormDialog(
   // wash the text out without it. Live-previewed on the thumbnail below.
   double overlayOpacity = existing?.photoOverlayOpacity ?? 0.35;
   bool saving = false;
+
+  // 2026-12-24 - root cause of "Edit freezes" (confirmed from the project
+  // owner's own browser error log, not guessed at): a church with an
+  // existing photo was starting that NetworkImage's download at the exact
+  // same moment this dialog's own open animation (AnimatedPadding, inside
+  // Dialog/AlertDialog) began. When the image's bytes finished decoding
+  // mid-animation, Flutter tried to repaint a render box that hadn't
+  // settled from the open transition yet - "Cannot hit test a render box
+  // with no size", then every frame after that threw the same mouse-
+  // tracker assertion again, which is what "frozen" actually was: not a
+  // hang, a crash loop with nothing visibly drawn. Add rarely showed this
+  // because a brand new church usually has no photo yet - nothing to race.
+  // Fix: finish loading the photo BEFORE this dialog opens at all, so by
+  // the time its animation starts the image is already decoded and sitting
+  // in Flutter's cache - nothing arrives mid-transition to collide with.
+  // A slow/broken connection here just makes the dialog take a moment
+  // longer to open, never something that can crash it.
+  //
+  // 2026-12-24 follow-up - the project owner's own report, same day: Edit
+  // stopped crashing, but now sometimes doesn't open AT ALL. Cause: the
+  // original fix above awaited precacheImage with no time limit - that's
+  // fine for an image that eventually errors (the catch below already
+  // handled that), but a request that just hangs (never succeeds, never
+  // throws - a slow connection, a flaky dev-server proxy, anything that
+  // stalls instead of failing outright) left this whole function stuck
+  // waiting forever, so the Edit button looked like it did nothing - worse
+  // than the freeze this was fixing, since at least that one visibly
+  // opened. A timeout turns "stuck forever" into "gives up after a few
+  // seconds and opens the dialog anyway, same as any other broken photo" -
+  // same pattern already used for the external calendar fetch in
+  // firestore_service.dart.
+  if (existingPhotoUrl != null) {
+    try {
+      await precacheImage(NetworkImage(existingPhotoUrl), context)
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Image failed to load, or didn't finish in time - same as any other
+      // broken photo URL elsewhere in the app, just show the dialog
+      // without it rather than block opening it indefinitely.
+    }
+    if (!context.mounted) return;
+  }
 
   await showDialog(
     context: context,
@@ -132,7 +174,7 @@ Future<void> showChurchFormDialog(
               TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Contact email (optional)')),
               if (isEdit) ...[
                 TextField(controller: facebookCtrl, decoration: const InputDecoration(labelText: 'Facebook page link (optional)', hintText: 'https://facebook.com/...')),
-                TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp link (optional)', hintText: 'https://wa.me/27...')),
+                TextField(controller: whatsappCtrl, decoration: const InputDecoration(labelText: 'WhatsApp number (optional)', hintText: 'e.g. 082 123 4567 - can differ from the contact phone above')),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 6),
                   child: Text(
@@ -257,7 +299,7 @@ Future<void> showChurchFormDialog(
                     photoOverlayOpacity: overlayOpacity,
                     history: historyCtrl.text.trim(),
                     facebookUrl: facebookCtrl.text.trim(),
-                    whatsappUrl: whatsappCtrl.text.trim(),
+                    whatsappUrl: waLinkFromInput(whatsappCtrl.text),
                   );
                   if (pickedPhoto != null) {
                     await FirestoreService().setChurchPhoto(parishId: parishId, churchId: existing.id, file: pickedPhoto!);

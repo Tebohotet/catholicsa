@@ -93,13 +93,23 @@ class SectionLabel extends StatelessWidget {
           // since this Text had no Flexible wrapper or overflow handling
           // at all - found via the project owner's own screenshot while
           // testing the rails layout at a smaller window size, unrelated
-          // to that change. Ellipsizes instead of overflowing now.
+          // to that change. Wrapped it in Flexible to stop the crash.
+          //
+          // 2026-12-25, project owner's own ask ("make the Description
+          // show all the text like on Bible or Hymns") - that first fix
+          // also added maxLines:1 + ellipsis, which stopped the crash but
+          // meant a long title like this one got cut to "Christmas & N..."
+          // instead of just wrapping, unlike Bible/Hymns' own headers
+          // (bible_screen.dart's headerTitle, hymns_screen.dart's own
+          // header Text), which have no line limit at all and simply wrap
+          // onto a second line. Dropped maxLines/overflow here to match -
+          // the Flexible above is what actually prevents the overflow
+          // crash (it lets this Text shrink/wrap to fit), not the ellipsis,
+          // so removing just the line-limit keeps that fix intact.
           Flexible(
             child: Text(
               title,
               style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: AppColors.stoneDark),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(width: 12),
@@ -165,4 +175,41 @@ class BannerPlaceholder extends StatelessWidget {
       child: Center(child: Icon(icon, size: height * 0.3, color: Colors.white.withValues(alpha: 0.2))),
     );
   }
+}
+
+// 2026-12-25, project owner's own ask ("a whatsapp number is different
+// from a contact number please make provision for that") - a dedicated
+// WhatsApp field already existed (church/parish's own socialLinks.whatsapp,
+// separate from contactPhone), but its edit-dialog field asked for a full
+// "https://wa.me/27..." link to be typed/pasted by hand, which is a much
+// higher bar than the plain-number "Contact phone" field right above it.
+// These two small helpers let church_form_dialogs.dart/parish_form_dialogs.
+// dart treat it the same way as a phone number instead: type digits in,
+// get a real wa.me link stored, same as before. Shared here rather than
+// duplicated in both dialog files, which already import this file.
+//
+// waLinkFromInput: what the admin typed -> what gets saved. A pasted link
+// is kept as-is (still supported, in case someone prefers to paste one);
+// anything else is treated as a number - non-digits stripped, and a
+// leading 0 swapped for South Africa's own country code, same convention
+// local WhatsApp-link generators use, since every number in this app so
+// far is a South African one.
+String waLinkFromInput(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+  final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  final intl = digits.startsWith('0') ? '27${digits.substring(1)}' : digits;
+  return 'https://wa.me/$intl';
+}
+
+// waNumberFromStored: what's already saved -> what the edit field shows.
+// Pulls the plain digits back out of a wa.me link this same helper
+// generated, so re-opening Edit shows a number to tweak, not a URL.
+// Anything that isn't a wa.me link (nothing saved yet, or an unusual link
+// typed in some other way) is shown back exactly as stored.
+String waNumberFromStored(String stored) {
+  final match = RegExp(r'wa\.me/(\d+)').firstMatch(stored);
+  return match != null ? match.group(1)! : stored;
 }

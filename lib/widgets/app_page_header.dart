@@ -54,11 +54,27 @@ class AppPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showBack = showBackButton ?? Navigator.canPop(context);
+    // 2026-12-24, project owner's own report ("Country and province [list
+    // pages] - the centering starts from Dioceses only"): every screen
+    // that builds its OWN header inline (Church/Parish/Diocese/Province's
+    // own hand-rolled Row) wraps that header's content in CenteredContent
+    // (see e.g. province_detail_screen.dart's own header), so its back
+    // arrow/title/icons line up with the centered body list underneath.
+    // This shared header never did - its Row stretched to the Container's
+    // own full width, so on any screen using AppPageHeader (this one and
+    // every screen below a bottom-nav tab: Browse's root Countries list,
+    // a country's own province list, Account, Map, Readings, Hymns...)
+    // the back arrow and icons sat right at the screen edges while the
+    // list below was centered to the same 1200px cap everywhere else -
+    // a visible mismatch. Outer Container (the colour, the full width)
+    // is untouched - only its content now gets the same CenteredContent
+    // treatment as every other header in the app.
     return Container(
       width: double.infinity,
       color: AppColors.stone,
       padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-      child: Column(
+      child: CenteredContent(
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -76,6 +92,21 @@ class AppPageHeader extends StatelessWidget {
               child: AppLogo(horizontal: true, iconSize: 12, fontSize: 10, iconColor: Colors.white70, textColor: Colors.white70),
             ),
           ),
+          // 2026-12-25, project owner's own report ("The back button and
+          // search looks out of place") - the previous fix for "take the
+          // icons to top" used CrossAxisAlignment.start on this whole row,
+          // which lines up the TOP of each icon's own box with the top of
+          // the title+subtitle Column - but text has its own built-in
+          // whitespace above the glyph (ascent), while an Icon fills its
+          // box edge-to-edge, so the icons ended up sitting visibly higher
+          // than where the title's own letters actually start, looking
+          // disconnected. Restructured instead of re-guessing a pixel
+          // offset: title and icons now share ONE single-line row (where
+          // CrossAxisAlignment.center - the natural default - lines icons
+          // up with text correctly, same as it always does for a single
+          // line), and the subtitle moved to its own full-width row below,
+          // indented to start under the title rather than under the back
+          // arrow.
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -87,25 +118,9 @@ class AppPageHeader extends StatelessWidget {
               else
                 const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          subtitle!,
-                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
+                child: Text(
+                  title,
+                  style: const TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                 ),
               ),
               // 2026-12-23: project owner's own report - "This icons are not
@@ -127,7 +142,31 @@ class AppPageHeader extends StatelessWidget {
               if (showProfileMenu) const ProfileMenuButton(embedded: true),
             ],
           ),
+          // 2026-12-25, project owner's own ask ("Make the description
+          // fit") - Browse's own subtitle ("Pick a country to see its
+          // provinces, dioceses, and parishes.") was still getting cut to
+          // "...a." even after freeing up room by removing QuickNavIcons
+          // from this same row (see that widget's own doc comment) - this
+          // had `overflow: TextOverflow.ellipsis` set with no explicit
+          // maxLines, which should just wrap rather than truncate, but
+          // didn't in practice. No overflow property at all now, same as
+          // SectionLabel/the 4 detail screens' own headers this round -
+          // nothing left able to put an ellipsis on it, so it just wraps.
+          // Indented to line up under the title above (48 roughly matches
+          // the back button's own default tap-target width when it's
+          // shown; 16 matches the plain SizedBox spacer above when it's
+          // not), now that it's a full-width row of its own instead of
+          // being squeezed into the same Expanded as the icons.
+          if (subtitle != null)
+            Padding(
+              padding: EdgeInsets.only(left: showBack ? 48 : 16, top: 2),
+              child: Text(
+                subtitle!,
+                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+              ),
+            ),
         ],
+        ),
       ),
     );
   }
