@@ -9,7 +9,6 @@ import '../widgets/hierarchy_summary_sections.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/round_entity_icon.dart';
 import '../widgets/profile_menu_button.dart';
-import '../widgets/quick_nav_icons.dart';
 import '../widgets/shared_content_admin_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../widgets/variable_sections.dart';
@@ -148,7 +147,24 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 2026-12-25, project owner's own report ("The back button
+                // and search looks out of place") - this used to be
+                // CrossAxisAlignment.start, lining up the TOP of each
+                // icon's box with the top of the title+subtitle Column
+                // below - but an Icon fills its box edge-to-edge while
+                // text has its own whitespace above the glyph (ascent), so
+                // the icons ended up sitting visibly higher than the
+                // title's own letters, looking disconnected. Restructured:
+                // this row now holds ONLY the back arrow, the title, and
+                // the search/fullscreen/profile icons - all single-line
+                // siblings, so the ordinary CrossAxisAlignment.center lines
+                // them up correctly. The subtitle, the type badge, and the
+                // icon+name+breadcrumb row (previously nested in the same
+                // Expanded as the title) now follow as their own
+                // full-width rows below, indented to line up under the
+                // title.
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // 2026-12-24 fix - project owner's own ask: "Fix
                     // dioceses nav to have one Back which is province
@@ -186,138 +202,14 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                     // type badge (Archdiocese vs Diocese - real
                     // information, kept) and name underneath, smaller.
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Dioceses',
-                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            'See all the details about this diocese.',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
-                              child: Text((diocese['type'] ?? 'Diocese').toString().toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
-                            ),
-                          ),
-                          // 2026-12-24 (moved here from up by the back
-                          // arrow/generic "Dioceses" title, then widened
-                          // again the same day): project owner's own asks,
-                          // in order - "I need it near the name of the
-                          // church under the title, like on church," then
-                          // "it should look like that, covering both church
-                          // name and breadcrumb on the left" (pointing at
-                          // ChurchDetailScreen's own icon, which spans its
-                          // whole name/address/breadcrumb block). This Row
-                          // now does the same: one icon, vertically
-                          // spanning the name AND the province breadcrumb
-                          // below it (the ARCHDIOCESE/DIOCESE type badge
-                          // just above stays outside this - it isn't part
-                          // of either ask).
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8, top: 1),
-                                child: RoundEntityIcon(
-                                  size: 36,
-                                  iconUrl: diocese['iconUrl'] as String?,
-                                  bannerUrl: photoUrl,
-                                  fallbackIcon: Icons.location_city,
-                                  canManage: isAdmin,
-                                  onPicked: (file) async {
-                                    await FirestoreService().setDioceseIcon(dioceseId: widget.dioceseId, file: file);
-                                    if (mounted) setState(() {});
-                                  },
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      diocese['name'] ?? '',
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    // 2026-12-24, project owner's own ask - same
-                                    // parent-badge pattern as Church (-> Parish) and
-                                    // Parish (-> Diocese): this diocese's own
-                                    // province, one level up. Small scoped fetch of
-                                    // its own, same reasoning as Parish's own copy -
-                                    // the province isn't known until diocese['provinceId']
-                                    // is, so it doesn't block the rest of this page.
-                                    //
-                                    // 2026-12-24 fix - same "raw Navigator.push left
-                                    // go_router out of sync" bug, same fix, as
-                                    // ParishDetailScreen's own Diocese badge right
-                                    // above this one in the hierarchy - see that
-                                    // file's own longer comment (or
-                                    // ChurchDetailScreen._openParish's, the fullest
-                                    // version) for the whole story. Same
-                                    // showOwnBottomNav branch too: push() when this is
-                                    // a real standalone Diocese page (outer shell
-                                    // Navigator), go() when it's the embedded copy
-                                    // (Browse's single-active-province -> single-
-                                    // active-diocese shortcut chain), since push()
-                                    // can't resolve an outer-shell-only route from
-                                    // inside the Browse tab's own Navigator.
-                                    // 2026-12-24 fix - same "pointless, confusing
-                                    // click for a signed-out visitor" fix as Church's
-                                    // and Parish's own copies of this comment: with
-                                    // today's real data (one diocese, one province),
-                                    // following this badge up just gets sent straight
-                                    // back here by ProvinceDetailScreen's own "skip
-                                    // when there's only one diocese" rule. Uses the
-                                    // same isAdmin value this screen's own parish-skip
-                                    // above already fetched, no extra round-trip
-                                    // needed. First attempt hid this badge entirely
-                                    // for non-admins; project owner corrected that
-                                    // same day ("Not hide it but make it not
-                                    // clickable") - it should stay visible (it still
-                                    // tells a visitor which province this diocese
-                                    // belongs to), just inert.
-                                    // 2026-12-24, second correction - this was
-                                    // isAdmin-gated; project owner's own words when
-                                    // first asked about this ("keep it there without
-                                    // a link if a user is not logged in") say ANY
-                                    // signed-in visitor, not just an admin, should be
-                                    // able to use it - only a signed-OUT visitor
-                                    // gets the inert version.
-                                    if (diocese['provinceId'] != null)
-                                      FutureBuilder<Map<String, dynamic>>(
-                                        future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
-                                        builder: (context, provinceSnap) {
-                                          final provinceName = provinceSnap.data?['name'] as String?;
-                                          if (provinceName == null) return const SizedBox.shrink();
-                                          return ParentBreadcrumbBadge(
-                                            label: provinceName,
-                                            onTap: () => widget.showOwnBottomNav
-                                                ? context.push('/province/${diocese['provinceId']}')
-                                                : context.go('/province/${diocese['provinceId']}'),
-                                            enabled: AuthService().currentUser != null,
-                                          );
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      // 2026-12-25, project owner's own ask ("The
+                      // Description does not show the full text") -
+                      // same fix as province_detail_screen.dart's own
+                      // copy of this header - dropped the line-limit
+                      // now that QuickNavIcons is gone from this row.
+                      child: const Text(
+                        'Dioceses',
+                        style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                       ),
                     ),
                     IconButton(
@@ -346,9 +238,143 @@ class _DioceseDetailScreenState extends State<DioceseDetailScreen> {
                         }
                       }),
                     ),
-                    const QuickNavIcons(),
                     const ProfileMenuButton(embedded: true),
                   ],
+                ),
+                // 2026-12-25: moved out of the row above (see its own doc
+                // comment) - indent (20) matches the back arrow's own
+                // rendered width (zero padding/constraints, icon size 20),
+                // so this lines up under the title the same way it did
+                // nested inside that row's Expanded.
+                Padding(
+                  padding: const EdgeInsets.only(left: 20, top: 2),
+                  child: Text(
+                    'See all the details about this diocese.',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 20, top: 4),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(3)),
+                    child: Text((diocese['type'] ?? 'Diocese').toString().toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 0.5)),
+                  ),
+                ),
+                // 2026-12-24 (moved here from up by the back
+                // arrow/generic "Dioceses" title, then widened
+                // again the same day): project owner's own asks,
+                // in order - "I need it near the name of the
+                // church under the title, like on church," then
+                // "it should look like that, covering both church
+                // name and breadcrumb on the left" (pointing at
+                // ChurchDetailScreen's own icon, which spans its
+                // whole name/address/breadcrumb block). This Row
+                // now does the same: one icon, vertically
+                // spanning the name AND the province breadcrumb
+                // below it (the ARCHDIOCESE/DIOCESE type badge
+                // just above stays outside this - it isn't part
+                // of either ask).
+                Padding(
+                  padding: const EdgeInsets.only(left: 20, top: 2),
+                  child: Row(
+                    // 2026-12-25, project owner's own report ("The
+                    // icons looks a bit down") - matches Church's
+                    // own icon alignment now (centered against the
+                    // whole name+breadcrumb block, not pinned to
+                    // just the name's own top edge).
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: RoundEntityIcon(
+                          size: 36,
+                          iconUrl: diocese['iconUrl'] as String?,
+                          bannerUrl: photoUrl,
+                          fallbackIcon: Icons.location_city,
+                          canManage: isAdmin,
+                          onPicked: (file) async {
+                            await FirestoreService().setDioceseIcon(dioceseId: widget.dioceseId, file: file);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              diocese['name'] ?? '',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            // 2026-12-24, project owner's own ask - same
+                            // parent-badge pattern as Church (-> Parish) and
+                            // Parish (-> Diocese): this diocese's own
+                            // province, one level up. Small scoped fetch of
+                            // its own, same reasoning as Parish's own copy -
+                            // the province isn't known until diocese['provinceId']
+                            // is, so it doesn't block the rest of this page.
+                            //
+                            // 2026-12-24 fix - same "raw Navigator.push left
+                            // go_router out of sync" bug, same fix, as
+                            // ParishDetailScreen's own Diocese badge right
+                            // above this one in the hierarchy - see that
+                            // file's own longer comment (or
+                            // ChurchDetailScreen._openParish's, the fullest
+                            // version) for the whole story. Same
+                            // showOwnBottomNav branch too: push() when this is
+                            // a real standalone Diocese page (outer shell
+                            // Navigator), go() when it's the embedded copy
+                            // (Browse's single-active-province -> single-
+                            // active-diocese shortcut chain), since push()
+                            // can't resolve an outer-shell-only route from
+                            // inside the Browse tab's own Navigator.
+                            // 2026-12-24 fix - same "pointless, confusing
+                            // click for a signed-out visitor" fix as Church's
+                            // and Parish's own copies of this comment: with
+                            // today's real data (one diocese, one province),
+                            // following this badge up just gets sent straight
+                            // back here by ProvinceDetailScreen's own "skip
+                            // when there's only one diocese" rule. Uses the
+                            // same isAdmin value this screen's own parish-skip
+                            // above already fetched, no extra round-trip
+                            // needed. First attempt hid this badge entirely
+                            // for non-admins; project owner corrected that
+                            // same day ("Not hide it but make it not
+                            // clickable") - it should stay visible (it still
+                            // tells a visitor which province this diocese
+                            // belongs to), just inert.
+                            // 2026-12-24, second correction - this was
+                            // isAdmin-gated; project owner's own words when
+                            // first asked about this ("keep it there without
+                            // a link if a user is not logged in") say ANY
+                            // signed-in visitor, not just an admin, should be
+                            // able to use it - only a signed-OUT visitor
+                            // gets the inert version.
+                            if (diocese['provinceId'] != null)
+                              FutureBuilder<Map<String, dynamic>>(
+                                future: FirestoreService().getProvinceById(diocese['provinceId'] as String),
+                                builder: (context, provinceSnap) {
+                                  final provinceName = provinceSnap.data?['name'] as String?;
+                                  if (provinceName == null) return const SizedBox.shrink();
+                                  return ParentBreadcrumbBadge(
+                                    label: provinceName,
+                                    onTap: () => widget.showOwnBottomNav
+                                        ? context.push('/province/${diocese['provinceId']}')
+                                        : context.go('/province/${diocese['provinceId']}'),
+                                    enabled: AuthService().currentUser != null,
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 FutureBuilder<Map<String, dynamic>?>(

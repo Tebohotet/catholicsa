@@ -15,7 +15,6 @@ import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
 import '../widgets/parent_breadcrumb_badge.dart';
 import '../widgets/profile_menu_button.dart';
-import '../widgets/quick_nav_icons.dart';
 import '../widgets/variable_sections.dart';
 import 'admin_panel_screen.dart' show AdminPanelScreen, ChurchVisibilitySection;
 import 'course_list_screen.dart';
@@ -296,7 +295,28 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                               child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                // 2026-12-25, project owner's own report
+                                // ("The back button and search looks out of
+                                // place") - this used to be
+                                // CrossAxisAlignment.start, lining up the
+                                // TOP of each icon's box with the top of the
+                                // title+subtitle Column below - but an Icon
+                                // fills its box edge-to-edge while text has
+                                // its own whitespace above the glyph
+                                // (ascent), so the icons ended up sitting
+                                // visibly higher than the title's own
+                                // letters, looking disconnected.
+                                // Restructured: this row now holds ONLY the
+                                // back arrow, the title, and the search/
+                                // fullscreen/profile icons - all single-line
+                                // siblings, so the ordinary
+                                // CrossAxisAlignment.center lines them up
+                                // correctly. The subtitle (previously nested
+                                // in the same Expanded as the title) now
+                                // follows as its own full-width row below,
+                                // indented to line up under the title.
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     IconButton(
                                       padding: EdgeInsets.zero,
@@ -356,23 +376,15 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                     // exactly where they are, in the
                                     // second row below with the photo.
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Text(
-                                            'Churches',
-                                            style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            'See all the details about this church.',
-                                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
+                                      // 2026-12-25, project owner's own
+                                      // ask ("Make the description fit") -
+                                      // same fix as the other 3 levels'
+                                      // own copy of this header title:
+                                      // dropped the line-limit so it can
+                                      // wrap instead of cutting off.
+                                      child: const Text(
+                                        'Churches',
+                                        style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white),
                                       ),
                                     ),
                                     IconButton(
@@ -401,9 +413,22 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                                       isFullScreen: _fullScreen,
                                       onToggle: () => setState(() => _fullScreen = !_fullScreen),
                                     ),
-                                    const QuickNavIcons(bibleShowsOwnBottomNav: true),
                                     const ProfileMenuButton(embedded: true),
                                   ],
+                                ),
+                                // 2026-12-25: moved out of the row above
+                                // (see its own doc comment) - indent (20)
+                                // matches the back arrow's own rendered
+                                // width (zero padding/constraints, icon
+                                // size 20), so this lines up under the
+                                // title the same way it did nested inside
+                                // that row's Expanded.
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 20, top: 2),
+                                  child: Text(
+                                    'See all the details about this church.',
+                                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+                                  ),
                                 ),
                                 const SizedBox(height: 20),
                                 Row(
@@ -542,15 +567,24 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
                           Wrap(
                             spacing: 10, runSpacing: 10,
                             children: [
+                              // 2026-12-25, project owner's own ask ("make
+                              // the icons smaller so that 3 can fit on one
+                              // line") - Get Directions/Check-in used to
+                              // stay full-size while only the 4 social
+                              // buttons after them got shrunk, so the row
+                              // still didn't fit 3 per line. Same compact
+                              // sizing as those now, so the whole row is
+                              // uniform (see CheckInButton's own copy of
+                              // this same shrink in checkin_button.dart).
                               FilledButton.icon(
-                                style: FilledButton.styleFrom(backgroundColor: AppColors.brass, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11)),
+                                style: FilledButton.styleFrom(backgroundColor: AppColors.brass, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), textStyle: const TextStyle(fontSize: 12)),
                                 // Opens the in-app map/route dialog instead of
                                 // leaving straight for Google/Apple Maps - see
                                 // MapPopupDialog's own doc comment for the
                                 // project owner's ask this answers ("I need
                                 // to be in the app to do everything").
                                 onPressed: () => _showMapPopup(context, church),
-                                icon: const Icon(Icons.directions, size: 17),
+                                icon: const Icon(Icons.directions, size: 14),
                                 label: const Text('Get Directions'),
                               ),
                               CheckInButton(parishId: parishId, parishName: parish.name, churchId: church.id, churchName: church.name, churchGeopoint: church.geopoint),
