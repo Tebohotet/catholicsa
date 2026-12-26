@@ -4,6 +4,8 @@ import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import 'bible_screen.dart';
 
 class MyBibleBookmarksScreen extends StatefulWidget {
@@ -33,6 +35,13 @@ class _MyBibleBookmarksScreenState extends State<MyBibleBookmarksScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'My Bible Bookmarks',
+              items: [],
+              summary: myBibleBookmarksHelpSummary,
+              docsUrl: bibleHelpDocsUrl,
+            ),
             const AppPageHeader(title: 'My Bible Bookmarks', subtitle: 'Verses you\'ve saved for later.'),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(

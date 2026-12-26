@@ -8,6 +8,8 @@ import '../widgets/async_section.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 class MyOrdersScreen extends StatefulWidget {
   const MyOrdersScreen({super.key});
@@ -102,6 +104,13 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'My Orders',
+              items: [],
+              summary: myOrdersHelpSummary,
+              docsUrl: shopHelpDocsUrl,
+            ),
             const AppPageHeader(title: 'My Orders', subtitle: 'Things you\'ve bought in the marketplace.'),
             Expanded(
               child: Padding(

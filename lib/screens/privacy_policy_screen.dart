@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// This is a genuine draft, written against what the app actually does -
 /// not a placeholder, and not a legally-reviewed document either. POPIA
@@ -19,6 +21,13 @@ class PrivacyPolicyScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Privacy Policy',
+              items: [],
+              summary: privacyPolicyHelpSummary,
+              docsUrl: privacyPolicyHelpDocsUrl,
+            ),
             Container(
               width: double.infinity,
               color: AppColors.stone,
@@ -77,6 +86,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       'Google Firebase / Google Cloud - hosts the app\'s data and files.',
                       'Google Sign-In - handles authentication; we never see or store your Google password.',
                       'If a parish has configured its own payment gateway (PayFast, PayStack, or PayPal), that provider handles payment details directly - we don\'t store card numbers.',
+                      'eFundaHR - only if you are paid for a role in a parish and an administrator says so: your name, email address and role go there, so that you can be paid. You add your ID, papers and bank account there yourself. This app never sees them.',
                       'Bank deposit details you submit as proof of payment are stored to let the parish confirm your payment, and are only visible to you and that parish\'s admins.',
                     ]),
                     _section('6. Your rights under POPIA', [

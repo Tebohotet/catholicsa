@@ -5,6 +5,8 @@ import '../widgets/app_page_header.dart';
 import '../models/know_your_stuff.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Reference/catechesis content for new and returning Catholics - prayers
 /// worth knowing by heart, what things in a church mean and how to use
@@ -47,6 +49,13 @@ class _KnowYourStuffScreenState extends State<KnowYourStuffScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Know Your Stuff',
+              items: [],
+              summary: knowYourStuffHelpSummary,
+              docsUrl: knowYourStuffHelpDocsUrl,
+            ),
             // 2026-12-14: moved to the shared AppPageHeader.
             const AppPageHeader(title: 'Know Your Stuff', subtitle: 'Short lessons and quizzes on the faith, at your own pace.'),
             Expanded(

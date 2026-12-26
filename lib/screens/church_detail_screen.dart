@@ -9,6 +9,8 @@ import '../models/church.dart';
 import '../models/parish.dart';
 
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/share_button.dart';
 import '../widgets/async_section.dart';
@@ -541,6 +543,13 @@ class _ChurchDetailScreenState extends State<ChurchDetailScreen> {
           return Column(
             children: [
               PageHeaderRegistrar(tabIndex: null, header: header),
+              PageHelpMenuRegistrar(
+                tabIndex: null,
+                pageName: 'Church',
+                items: const [],
+                summary: churchHelpSummary,
+                docsUrl: hierarchyHelpDocsUrl,
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(

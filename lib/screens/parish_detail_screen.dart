@@ -6,6 +6,8 @@ import '../services/firestore_service.dart';
 import '../models/parish.dart';
 import '../models/church.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/church_form_dialogs.dart';
@@ -482,6 +484,13 @@ class _ParishDetailScreenState extends State<ParishDetailScreen> {
                 // root content (today's real production case - St Jude
                 // Parish is the one active parish).
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+                PageHelpMenuRegistrar(
+                  tabIndex: widget.showOwnBottomNav ? null : 1,
+                  pageName: 'Parish',
+                  items: const [],
+                  summary: parishHelpSummary,
+                  docsUrl: hierarchyHelpDocsUrl,
+                ),
                 CenteredContent(
                   fullScreen: _fullScreen,
                   child: Padding(
@@ -877,4 +886,4 @@ class _ChristmasServicesSection extends StatelessWidget {
       ),
     );
   }
-}
+}

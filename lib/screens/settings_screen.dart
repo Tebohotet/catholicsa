@@ -9,6 +9,8 @@ import '../services/notification_service.dart';
 import '../models/user_preferences.dart';
 import '../theme/app_theme.dart';
 import '../providers/appearance_settings_provider.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import 'privacy_policy_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -93,6 +95,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'Settings',
+              items: [],
+              summary: settingsHelpSummary,
+              docsUrl: settingsHelpDocsUrl,
+            ),
             Container(
               width: double.infinity,
               color: AppColors.stone,

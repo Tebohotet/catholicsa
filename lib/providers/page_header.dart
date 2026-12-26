@@ -1,4 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+
+/// 2026-12-26 - fixes "setState() or markNeedsBuild() called during build" (seen from hymns_screen.dart's
+/// initState calling registerPageHelpMenu while the page is being built). Setting one of these notifiers
+/// in the middle of a build rebuilds the rails during that same build, which Flutter refuses. During a
+/// build the new value now waits until the frame is done; at any other time it is set at once. Once one
+/// value is waiting, later ones wait behind it, so a clear and a register always land in the order they
+/// were called.
+final Map<Listenable, int> _waiting = {};
+
+void setNotifierSafely<T>(ValueNotifier<T> notifier, T value) {
+  final building = SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks;
+  if (!building && (_waiting[notifier] ?? 0) == 0) {
+    notifier.value = value;
+    return;
+  }
+  _waiting[notifier] = (_waiting[notifier] ?? 0) + 1;
+  SchedulerBinding.instance.addPostFrameCallback((_) {
+    _waiting[notifier] = _waiting[notifier]! - 1;
+    notifier.value = value;
+  });
+}
 
 /// 2026-12-23, project owner's own ask ("I want the top nav like the
 /// bottom nav, content inside. help, screen, and chat, on that space" -
@@ -80,13 +102,13 @@ void registerPageHeader(Widget header) {
   // what's calling what. Safe no-op otherwise.
   // ignore: avoid_print
   print('[header-debug] registerPageHeader(${header.runtimeType})');
-  currentPageHeader.value = header;
+  setNotifierSafely(currentPageHeader, header);
 }
 
 void clearPageHeader() {
   // ignore: avoid_print
   print('[header-debug] clearPageHeader()');
-  currentPageHeader.value = null;
+  setNotifierSafely<Widget?>(currentPageHeader, null);
 }
 
 /// Drop this anywhere in one of the 4 main tabs' own widget tree instead

@@ -17,6 +17,7 @@ import '../diagnostics/page_registry.dart';
 import '../widgets/side_rails.dart';
 import '../widgets/rail_panels.dart';
 import '../widgets/page_help_content.dart';
+import 'map_screen.dart' show mapIsShowingMapNotifier;
 import '../app.dart';
 
 /// One real Navigator per bottom-nav tab - built and owned by go_router's
@@ -248,16 +249,38 @@ class _HomeShellState extends State<HomeShell> {
   // once built (StatefulShellRoute doesn't dispose a tab just because
   // you switched away), so a one-time registration from each screen's own
   // initState would go stale the moment a different tab overwrote the
-  // same shared notifier. Map and Browse don't have anything registered
-  // for them yet, so switching to either clears the rail back to its
-  // empty state rather than showing a leftover Readings/Hymns menu.
-  void _syncHelpMenuForTab(int index, BuildContext context) {
+  // same shared notifier. Map and Browse register their own real content
+  // now too (2026-12-25, see below) - until then they had nothing
+  // registered at all, so switching to either just cleared the rail back
+  // to its empty state instead of showing a leftover Readings/Hymns menu.
+  //
+  // 2026-12-25 fix - [index] is now `int?` and this is called from the
+  // unconditional path-change block below (same one _syncHeaderForTab
+  // uses), not just the "realIndex changed" block _syncDiagnosticsForTab
+  // still uses. Found via the project owner's own screenshots: Chat and
+  // Account both showed the exact same leftover Hymns item, because this
+  // function used to only ever run for the 4 real tabs - navigating to
+  // ANY non-tab page (null index: Account, Chat, Settings, a Church, ...)
+  // never called it at all, so whichever tab you'd visited last just
+  // stayed registered forever. Running it on every real path change means
+  // the `default` case below now actually fires the moment you leave the
+  // 4 tabs, clearing the rail immediately - PageHelpMenuRegistrar
+  // (page_help_menu.dart) is what lets a non-tab screen then re-register
+  // its own real content a frame later, exactly as PageHeaderRegistrar
+  // already does for headers.
+  void _syncHelpMenuForTab(int? index, BuildContext context) {
     switch (index) {
+      case 0:
+        registerPageHelpMenu('Map', mapHelpItems(context), summary: mapHelpSummary, docsUrl: mapHelpDocsUrl);
+        break;
+      case 1:
+        registerPageHelpMenu('Browse', browseHelpItems(context), summary: browseHelpSummary, docsUrl: browseHelpDocsUrl);
+        break;
       case 2:
-        registerPageHelpMenu('Readings', readingsHelpItems(context));
+        registerPageHelpMenu('Readings', readingsHelpItems(context), summary: readingsHelpSummary, docsUrl: readingsHelpDocsUrl);
         break;
       case 3:
-        registerPageHelpMenu('Hymns', hymnsHelpItems(context));
+        registerPageHelpMenu('Hymns', hymnsHelpItems(context), summary: hymnsHelpSummary, docsUrl: hymnsHelpDocsUrl);
         break;
       default:
         clearPageHelpMenu();
@@ -314,6 +337,22 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
+    // 2026-12-25, project owner's own screenshots (two chat panes open at
+    // once, the same conversation in both): the Chat rail is HomeShell's
+    // own persistent chrome, so it stays mounted - and open, by its own
+    // unread-count rule - no matter what page you're actually on,
+    // including the real Chat pages themselves. Opening a conversation
+    // through chat_home_screen.dart's own inbox (or "Get help") pushes the
+    // real /chat/:id page full-width; the rail's own ChatRailContent keeps
+    // whatever conversation IT last had open entirely separately (its own
+    // local State, see rail_panels.dart), so the two have no way to know
+    // they're showing the same thread and nothing stops both happening at
+    // once. Same fix shape as mapIsShowingMapNotifier for Map just below -
+    // there's never a good reason to show a shortcut to the very screen
+    // that's already open full-width.
+    final onChatRoute = path == '/chat' || path.startsWith('/chat/');
+    const chatPagesWithAppHeader = {'/chat', '/chat/help', '/chat/helpdesk', '/chat/reports', '/chat/legal'};
+    final chatDrawsOwnHeader = onChatRoute && !chatPagesWithAppHeader.contains(path);
     final realIndex = _realTabIndexForPath(path);
     // Set synchronously, every build (not deferred) - see activeTabIndex's
     // own doc comment in page_header.dart for why this exists: each of the
@@ -324,16 +363,21 @@ class _HomeShellState extends State<HomeShell> {
     if (realIndex != null && realIndex != _lastRealTabIndex) {
       _lastRealTabIndex = realIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _syncDiagnosticsForTab(realIndex);
-          _syncHelpMenuForTab(realIndex, context);
-        }
+        if (mounted) _syncDiagnosticsForTab(realIndex);
       });
     }
     if (path != _lastHeaderPath) {
       _lastHeaderPath = path;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncHeaderForTab(realIndex);
+        if (mounted) {
+          _syncHeaderForTab(realIndex);
+          // 2026-12-25 - moved here from the realIndex-gated block above
+          // (see _syncHelpMenuForTab's own doc comment on why): this now
+          // runs on every real path change, tab or not, so leaving the 4
+          // tabs for any non-tab page clears the rail immediately instead
+          // of leaving that tab's help menu stuck on screen forever.
+          _syncHelpMenuForTab(realIndex, context);
+        }
       });
     }
     final displayIndex = realIndex ?? _lastRealTabIndex;
@@ -475,20 +519,52 @@ class _HomeShellState extends State<HomeShell> {
                       // position above.
                       Positioned(
                         left: 0,
-                        top: 0,
+                        // 2026-12-26, project owner's own report ("the help
+                        // goes up to the top"): a conversation and the other
+                        // efunda_chat pages draw their own header inside the
+                        // page, so the Help rail starts under it rather than
+                        // beside it, over its back button. Chat pages with
+                        // this app's own header (/chat, Get help, Helpdesk,
+                        // Reports, Legal) put it in the slot above instead.
+                        top: chatDrawsOwnHeader ? (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight) : 0,
                         bottom: 0,
                         child: ValueListenableBuilder<int?>(
                           valueListenable: fullScreenRailsHiddenForTab,
                           builder: (context, fsTab, _) {
                             if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                            return ValueListenableBuilder<PageHelpMenu?>(
-                              valueListenable: currentPageHelpMenu,
-                              builder: (context, menu, _) {
-                                if (menu == null || menu.items.isEmpty) return const SizedBox.shrink();
-                                return CollapsibleSideRail(
-                                  title: 'Help',
-                                  icon: Icons.help_outline,
-                                  child: const HelpRailContent(),
+                            return ValueListenableBuilder<bool>(
+                              // 2025-12-26, project owner's own ask: no
+                              // room for this while the actual map is on
+                              // screen - only once "Hide map" switches to
+                              // the plain list view is there real space for
+                              // it. Only matters when realIndex == 0 (Map);
+                              // every other tab/page ignores this value
+                              // entirely, so a stale reading from Map never
+                              // hides Help anywhere else.
+                              valueListenable: mapIsShowingMapNotifier,
+                              builder: (context, mapShown, _) {
+                                if (realIndex == 0 && mapShown) return const SizedBox.shrink();
+                                return ValueListenableBuilder<PageHelpMenu?>(
+                                  valueListenable: currentPageHelpMenu,
+                                  builder: (context, menu, _) {
+                                    // 2026-12-25 - was menu.items.isEmpty; see
+                                    // PageHelpMenu.hasContent's own doc
+                                    // comment (page_help_menu.dart) for why a
+                                    // summary-only page (Map/Browse) needs to
+                                    // count too.
+                                    if (menu == null || !menu.hasContent) return const SizedBox.shrink();
+                                    // 2025-12-26, project owner's own ask
+                                    // ("hide the help on load") - starts
+                                    // collapsed now, same as Chat already
+                                    // did by unread count; opens only once
+                                    // the person taps the tab themselves.
+                                    return const CollapsibleSideRail(
+                                      title: 'Help',
+                                      icon: Icons.help_outline,
+                                      initiallyCollapsed: true,
+                                      child: HelpRailContent(),
+                                    );
+                                  },
                                 );
                               },
                             );
@@ -513,6 +589,11 @@ class _HomeShellState extends State<HomeShell> {
                           valueListenable: fullScreenRailsHiddenForTab,
                           builder: (context, fsTab, _) {
                             if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
+                            // 2026-12-25 - see onChatRoute's own doc comment
+                            // above: never show this shortcut to Chat while
+                            // a real Chat page is already the thing on
+                            // screen.
+                            if (onChatRoute) return const SizedBox.shrink();
                             return StreamBuilder<User?>(
                               stream: AuthService().authStateChanges,
                               initialData: AuthService().currentUser,
@@ -550,7 +631,18 @@ class _HomeShellState extends State<HomeShell> {
                                       icon: Icons.chat_bubble_outline,
                                       onRight: true,
                                       initiallyCollapsed: !hasUnread,
-                                      child: const ChatRailContent(),
+                                      // 2026-12-25: efunda_chat 0.2.0's own
+                                      // ChatShortcut - belt-and-braces
+                                      // alongside onChatRoute above (which
+                                      // already hides this whole rail on any
+                                      // /chat/* route by address): this also
+                                      // hides it the moment efunda_chat
+                                      // itself reports a full chat page open
+                                      // ANYWHERE (e.g. one pushed from a
+                                      // place this app's own path-check
+                                      // doesn't know about), without needing
+                                      // every such place to be listed here.
+                                      child: const ChatShortcut(child: ChatRailContent()),
                                     );
                                   },
                                 );
@@ -568,21 +660,57 @@ class _HomeShellState extends State<HomeShell> {
                         valueListenable: fullScreenRailsHiddenForTab,
                         builder: (context, fsTab, _) {
                           if (fsTab != null && fsTab == realIndex) return const SizedBox.shrink();
-                          return ValueListenableBuilder<PageHelpMenu?>(
-                            valueListenable: currentPageHelpMenu,
-                            builder: (context, menu, _) => StreamBuilder<User?>(
-                              stream: AuthService().authStateChanges,
-                              initialData: AuthService().currentUser,
-                              builder: (context, snap) {
-                                final signedIn = snap.data != null;
-                                return RailQuickButtons(
-                                  helpContent: const HelpRailContent(),
-                                  chatContent: const ChatRailContent(),
-                                  showHelp: menu != null && menu.items.isNotEmpty,
-                                  showChat: signedIn,
-                                );
-                              },
-                            ),
+                          return ValueListenableBuilder<bool>(
+                            valueListenable: mapIsShowingMapNotifier,
+                            builder: (context, mapShown, _) {
+                              return ValueListenableBuilder<PageHelpMenu?>(
+                                valueListenable: currentPageHelpMenu,
+                                builder: (context, menu, _) => StreamBuilder<User?>(
+                                  stream: AuthService().authStateChanges,
+                                  initialData: AuthService().currentUser,
+                                  builder: (context, snap) {
+                                    final signedIn = snap.data != null;
+                                    // Same Map-only "no room while the map
+                                    // itself is on screen" rule as the
+                                    // wide-screen rail above.
+                                    final helpAllowed = !(realIndex == 0 && mapShown);
+                                    return RailQuickButtons(
+                                      helpContent: const HelpRailContent(),
+                                      // 2026-12-25 - see ChatRailContent.
+                                      // closesOnOpen's own doc comment: this
+                                      // is the on-demand bottom sheet, not
+                                      // the permanent rail, so opening a
+                                      // conversation here should close the
+                                      // sheet and hand off to the real page
+                                      // instead of swapping content inside
+                                      // an already-open sheet. Also wrapped
+                                      // in ChatShortcut (efunda_chat 0.2.0):
+                                      // if some OTHER full chat page opens
+                                      // while this sheet happens to be open
+                                      // (e.g. a chat notification tapped
+                                      // behind it), onFullPage closes the
+                                      // sheet the same way closesOnOpen does
+                                      // - Navigator.of(context) here is the
+                                      // HomeShell's own long-lived context,
+                                      // not the sheet's, which is fine: this
+                                      // app has one Navigator, and .pop()
+                                      // always closes whatever is currently
+                                      // on top of it (the sheet, if showing).
+                                      chatContent: ChatShortcut(
+                                        onFullPage: () => Navigator.of(context).pop(),
+                                        child: const ChatRailContent(closesOnOpen: true),
+                                      ),
+                                      showHelp: helpAllowed && menu != null && menu.hasContent,
+                                      // 2026-12-25 - see onChatRoute's own
+                                      // doc comment above: same "don't
+                                      // shortcut to the page you're already
+                                      // on" rule as Help gets for Map.
+                                      showChat: signedIn && !onChatRoute,
+                                    );
+                                  },
+                                ),
+                              );
+                            },
                           );
                         },
                       ),

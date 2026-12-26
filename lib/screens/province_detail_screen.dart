@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../services/firestore_service.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/async_section.dart';
 import '../widgets/hierarchy_summary_sections.dart';
@@ -376,6 +378,19 @@ class _ProvinceDetailScreenState extends State<ProvinceDetailScreen> {
                 // reasoning as ParishDetailScreen's own PageHeaderRegistrar
                 // call.
                 PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+                // 2026-12-25 ("every page should have real documentation
+                // on the side") - same tabIndex expression as the header
+                // just above, so this follows the exact same rule: a real
+                // routed page (the normal case) registers unconditionally;
+                // embedded as Browse's own tab root (the single-province
+                // skip) registers only while Browse is actually active.
+                PageHelpMenuRegistrar(
+                  tabIndex: widget.showOwnBottomNav ? null : 1,
+                  pageName: 'Province',
+                  items: const [],
+                  summary: provinceHelpSummary,
+                  docsUrl: hierarchyHelpDocsUrl,
+                ),
                 CenteredContent(
                   fullScreen: _fullScreen,
                   child: Padding(

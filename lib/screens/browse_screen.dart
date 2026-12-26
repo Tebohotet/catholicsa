@@ -10,11 +10,12 @@ import 'parish_detail_screen.dart';
 import 'diocese_detail_screen.dart';
 import 'province_detail_screen.dart';
 import '../widgets/hierarchy_summary_sections.dart';
-import '../widgets/quick_nav_icons.dart';
 import '../widgets/profile_menu_button.dart';
 import '../widgets/app_page_header.dart';
 import '../widgets/round_entity_icon.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/variable_sections.dart';
 import '../widgets/country_form_dialogs.dart';
@@ -460,7 +461,6 @@ class _CountryListScreenState extends State<_CountryListScreen> {
           icon: const Icon(Icons.search),
           onPressed: () => context.push('/search'),
         ),
-        const QuickNavIcons(),
       ],
     );
     return Scaffold(
@@ -614,7 +614,6 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
   // "Remove this carousel entirely" call (the small per-screen tours
   // replace the old 4-slide onboarding carousel).
   final _searchKey = GlobalKey();
-  final _quickNavKey = GlobalKey();
 
   @override
   void initState() {
@@ -625,16 +624,16 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
   }
 
   void _showBrowseTips() {
+    // 2026-12-25, project owner's own ask ("hide the bible and hymns on
+    // the top bar... we have them at the bottom so no need for
+    // repeating it") - QuickNavIcons (and the "Quick jumps" tip that
+    // taught new users about it) is gone from every page's top bar now,
+    // this one included - nothing left here to point this step at.
     showFirstRunTips(context, prefsKey: 'tips_browse_v1', steps: [
       TipStep(
         targetKey: _searchKey,
         title: 'Search',
         message: 'Search for a parish, church, notice, or anything else in the directory from here.',
-      ),
-      TipStep(
-        targetKey: _quickNavKey,
-        title: 'Quick jumps',
-        message: 'Shortcuts straight to Map, Readings, and Hymns, without going back to the bottom nav bar.',
       ),
     ]);
   }
@@ -683,7 +682,6 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
           // Real URL (2026-12-20, project owner's own ask).
           onPressed: () => context.push('/search'),
         ),
-        QuickNavIcons(key: _quickNavKey),
       ],
     );
     return Scaffold(
@@ -712,6 +710,13 @@ class _BrowseHierarchyBodyState extends State<_BrowseHierarchyBody> {
             // own showOwnBottomNav-gated copy of this exact line - means
             // "register unconditionally, this is a real page of its own."
             PageHeaderRegistrar(tabIndex: widget.showOwnBottomNav ? null : 1, header: header),
+            PageHelpMenuRegistrar(
+              tabIndex: widget.showOwnBottomNav ? null : 1,
+              pageName: 'Country',
+              items: const [],
+              summary: countryHelpSummary,
+              docsUrl: hierarchyHelpDocsUrl,
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               // 2026-12-24: reverted the maxWidth: double.infinity override
@@ -873,7 +878,7 @@ class DioceseListScreen extends StatelessWidget {
               breadcrumb: const ['South Africa'],
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [QuickNavIcons(), ProfileMenuButton(embedded: true)],
+                children: const [ProfileMenuButton(embedded: true)],
               ),
             ),
             Padding(
@@ -931,7 +936,7 @@ class ParishListScreen extends StatelessWidget {
               breadcrumb: ['South Africa', provinceName],
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [QuickNavIcons(), ProfileMenuButton(embedded: true)],
+                children: const [ProfileMenuButton(embedded: true)],
               ),
             ),
             Padding(

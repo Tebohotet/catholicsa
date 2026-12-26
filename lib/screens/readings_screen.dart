@@ -62,7 +62,6 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
   // "Remove this carousel entirely" call (the small per-screen tours
   // replace the old 4-slide onboarding carousel).
   final _calendarKey = GlobalKey();
-  final _viewHymnsKey = GlobalKey();
 
   // Jump-to-section anchors for the Help rail (2026-12-23, the project
   // owner's own original ask: "1st readings, second readings... just a
@@ -124,7 +123,7 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
     // cold start landing straight on this tab (HomeShell's own
     // _syncHelpMenuForTab only fires on a later tab *change*, not on the
     // very first build).
-    registerPageHelpMenu('Readings', readingsHelpItems(context));
+    registerPageHelpMenu('Readings', readingsHelpItems(context), summary: readingsHelpSummary, docsUrl: readingsHelpDocsUrl);
   }
 
   void _showReadingsTips() {
@@ -133,11 +132,6 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
         targetKey: _calendarKey,
         title: 'Jump to a date',
         message: 'Tap this to pick any day on the calendar instead of stepping through one day at a time with the arrows.',
-      ),
-      TipStep(
-        targetKey: _viewHymnsKey,
-        title: 'Hymns',
-        message: 'Jumps straight to the Hymns tab - the same place the bottom nav bar takes you.',
       ),
     ]);
   }
@@ -173,6 +167,8 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
           jumpToSecondReading: en?.secondReading != null ? () => _scrollToAnchor(_secondReadingAnchorKey) : null,
           jumpToGospel: en != null ? () => _scrollToAnchor(_gospelAnchorKey) : null,
         ),
+        summary: readingsHelpSummary,
+        docsUrl: readingsHelpDocsUrl,
       );
     });
   }
@@ -367,31 +363,17 @@ class _ReadingsScreenState extends ConsumerState<ReadingsScreen> with RouteAware
                             );
                           },
                         ),
-                        IconButton(
-                          key: _viewHymnsKey,
-                          tooltip: 'View Hymns',
-                          icon: const Icon(Icons.library_music_outlined, color: Colors.white),
-                          // A real tab switch (go_router branch route), not a
-                          // Navigator.push - HymnsScreen is a bottom-nav tab
-                          // root with no back arrow of its own, so pushing a
-                          // second copy of it on top of Readings was a dead
-                          // end with no way back except the OS/browser back
-                          // gesture. Switching tabs instead needs no back
-                          // button at all - the bottom nav itself is how you
-                          // get back, exactly like tapping Readings again.
-                          onPressed: () => context.go('/hymns'),
-                        ),
-                        IconButton(
-                          tooltip: 'Browse the Bible',
-                          icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
-                          // Real URL (2026-12-20, project owner's own ask:
-                          // "every page must have a url"). Bible already
-                          // has its own back arrow and isn't a bottom-nav
-                          // tab, so push (keeps a real "back to Readings")
-                          // is right here, same as Messages/Settings/My X
-                          // from Account.
-                          onPressed: () => context.push('/bible'),
-                        ),
+                        // 2026-12-25, project owner's own ask ("hide the
+                        // bible and hymns on the top bar... we have them
+                        // at the bottom so no need for repeating it") -
+                        // these two were missed in that earlier sweep
+                        // because they're hand-rolled here instead of
+                        // using the shared QuickNavIcons widget (see that
+                        // widget's own doc comment for every other page
+                        // this was already removed from). Same removal
+                        // here, for the same reason - "Check the way
+                        // readings is like" being this round's own ask to
+                        // go find exactly this kind of leftover.
                         FullScreenToggleButton(
                           isFullScreen: _fullScreen,
                           // Also drives fullScreenRailsHiddenForTab

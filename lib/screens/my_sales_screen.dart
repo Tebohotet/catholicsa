@@ -10,6 +10,8 @@ import '../widgets/async_section.dart';
 import '../widgets/app_page_header.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../diagnostics/page_registry.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/page_help_content.dart';
 
 /// Where a seller who's delivering an item themselves (rather than a real
 /// courier company) posts proof at each step - packed, on the way,
@@ -68,6 +70,13 @@ class _MySalesScreenState extends State<MySalesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageHelpMenuRegistrar(
+              tabIndex: null,
+              pageName: 'My Sales',
+              items: [],
+              summary: mySalesHelpSummary,
+              docsUrl: shopHelpDocsUrl,
+            ),
             const AppPageHeader(title: 'My Sales', subtitle: 'Marketplace sales and buyer messages.'),
             Expanded(
               child: Padding(

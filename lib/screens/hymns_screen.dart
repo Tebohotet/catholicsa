@@ -60,7 +60,7 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
     // Covers a cold start landing straight on this tab - HomeShell's own
     // _syncHelpMenuForTab only fires on a later tab *change*, not on the
     // very first build (same reasoning as Readings' own registration).
-    registerPageHelpMenu('Hymns', hymnsHelpItems(context));
+    registerPageHelpMenu('Hymns', hymnsHelpItems(context), summary: hymnsHelpSummary, docsUrl: hymnsHelpDocsUrl);
   }
 
   void _showHymnsTips() {

@@ -78,6 +78,10 @@ exports.deleteUserAccount = functions.https.onCall(async (data, context) => {
     await subBatch.commit();
   }
 
+  // Who was sent to eFundaHR (hr.js). The record there stays: the employer must keep it by law.
+  const hrPeople = await db.collection("hrPeople").where("uid", "==", uid).get();
+  for (const d of hrPeople.docs) await d.ref.delete();
+
   // Delete the user doc, then the Auth account
   await db.collection("users").doc(uid).delete();
   await admin.auth().deleteUser(uid);
@@ -2408,3 +2412,9 @@ exports.payfastNotify = functions.https.onRequest(async (req, res) => {
 // who may create groups - are in chat.js. Adds: chatStart, chatSend, chatCreateGroup, chatManageMembers.
 const { chatFunctions } = require("efunda_chat_functions");
 Object.assign(exports, chatFunctions(require("./chat")));
+
+// ---------- eFundaHR: "Is this person paid?" ----------
+// Sends somebody with a paid role to eFundaHR, where the person adds papers and bank details. All of it is in hr.js.
+const { hrFunctions } = require("./hr");
+const hr = hrFunctions({ HttpsError: functions.https.HttpsError, admin, FieldValue, project: process.env.GCLOUD_PROJECT });
+for (const [name, run] of Object.entries(hr)) exports[name] = functions.https.onCall(run);

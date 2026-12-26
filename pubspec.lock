@@ -357,11 +357,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: main
-      resolved-ref: "08e7bf628115d6a545f73973ef9785796b8ab327"
+      ref: "v1.3.0"
+      resolved-ref: "778fee546279cd8f9a57c69fa7498ccc0f00322b"
       url: "https://github.com/TebohoTet/efunda_chat.git"
     source: git
-    version: "0.1.0"
+    version: "1.3.0"
   efunda_docs:
     dependency: transitive
     description:
