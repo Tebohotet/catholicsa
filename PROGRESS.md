@@ -1953,3 +1953,13 @@ which turned out to need a bigger change first (see PROJECT_STATUS.md).
 - On Readings, the Help rail's "First Reading"/"Responsorial Psalm"/"Second Reading"/"Gospel" links now actually scroll you to that part of the page, instead of just sitting there as a list.
 - Hymns' help rail is unchanged for now - "browse by season" needs a real season field on each hymn first (see PROJECT_STATUS.md for why), which isn't built yet.
 - To test: open the Chat rail and check your conversations show up; on Readings, tap each Help rail item and check it jumps to the right spot on the page, on a day that has all 4 sections and one that doesn't (e.g. a weekday with no Second Reading).
+
+---
+
+## eFundaHR: people who are paid (2026-12-26)
+
+- ✅ Who may connect and send, one record for each person, a role that ended (`functions/hr.test.js`), the words and the question (`test/services/hr_service_test.dart`)
+- 🟡 On dev: Roles, **Who pays?**, paste a key of `efundahr-dev` for the app CatholicSA. You see the name of the business.
+- 🟡 Give somebody a role, choose **Yes, paid**. The person is a draft in eFundaHR, and sees a card on Account.
+- 🟡 Take the role away: a message here, and a red line on the record in eFundaHR.
+- ⚠️ The live site cannot connect before `efundahr-prod` exists.

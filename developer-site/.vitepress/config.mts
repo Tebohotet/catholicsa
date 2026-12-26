@@ -62,6 +62,7 @@ export default defineConfig({
           { text: 'Geoapify (routing)', link: '/integrations/geoapify' },
           { text: 'Chat (efunda_chat)', link: '/integrations/chat' },
           { text: 'Bible & readings sync', link: '/integrations/bible-sync' },
+          { text: 'eFundaHR (people who are paid)', link: '/integrations/efundahr' },
         ],
       },
       {
