@@ -93,5 +93,5 @@ Current Admins, Saints Database, Marketplace Fee, Dev Flags, Custom Pages, Desig
 
 ## See also
 
-- [Your church on the Map tab](/admin/church-on-the-map) and [Verifying a church](https://docs.catholicsa.co.za/admin/verifying-a-church) (docs-site) - what admin-entered data controls once a church is live.
+- [Your church on the Map tab](https://docs.catholicsa.co.za/admin/church-on-the-map) and [Verifying a church](https://docs.catholicsa.co.za/admin/verifying-a-church) (docs-site) - what admin-entered data controls once a church is live.
 - [Becoming an admin](https://docs.catholicsa.co.za/admin/becoming-an-admin) (docs-site) - the plain-language version of the Parish Admin role described above.
