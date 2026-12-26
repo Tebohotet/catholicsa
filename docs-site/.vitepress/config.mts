@@ -77,6 +77,7 @@ export default defineConfig({
           { text: 'Your church on the Map tab', link: '/admin/church-on-the-map' },
           { text: 'Hiding a church while you check it', link: '/admin/hiding-a-church' },
           { text: 'Verifying a church', link: '/admin/verifying-a-church' },
+          { text: 'People who are paid', link: '/admin/paid-people' },
         ],
       },
       {

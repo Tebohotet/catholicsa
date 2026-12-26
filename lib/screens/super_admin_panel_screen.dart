@@ -13,6 +13,7 @@ import '../widgets/async_section.dart';
 import '../widgets/admin_crud_section.dart';
 import '../widgets/manageable_log_list.dart';
 import '../services/auth_service.dart';
+import '../widgets/hr_widgets.dart';
 
 
 class SuperAdminPanelScreen extends StatefulWidget {
@@ -194,6 +195,8 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Granted $_selectedRole on ${_parishOptions[_selectedParishId]}')));
       setState(() {});
+      // Only asks when an employer is connected to eFundaHR.
+      if (await askIfPaid(context, uid: _foundUser!['uid'], name: _foundUser!['displayName'] ?? '', parishId: _selectedParishId) && mounted) setState(() {});
     }
   }
 
@@ -415,6 +418,15 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                         icon: const Icon(Icons.delete_outline, size: 16),
                         label: const Text('Delete This Parish'),
                       ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.stone, side: const BorderSide(color: AppColors.stone)),
+                        onPressed: () async {
+                          await showHrConnections(context, parishId: _selectedParishId, parishName: _parishOptions[_selectedParishId] ?? 'This parish');
+                          if (mounted) setState(() {});
+                        },
+                        icon: const Icon(Icons.payments_outlined, size: 16),
+                        label: const Text('Who pays?'),
+                      ),
                     ]),
                     const SizedBox(height: 8),
                     AsyncSection<List<Map<String, dynamic>>>(
@@ -426,12 +438,24 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
                         children: admins.map((a) => ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(a['displayName'] ?? a['email'] ?? ''),
-                          subtitle: Text('${a['role']} · ${a['email'] ?? ''}'),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${a['role']} · ${a['email'] ?? ''}'),
+                              HrAdminLine(
+                                parishId: _selectedParishId, uid: '${a['uid']}', name: '${a['displayName'] ?? ''}',
+                                onChanged: () { if (mounted) setState(() {}); },
+                              ),
+                            ],
+                          ),
                           trailing: IconButton(
                             icon: const Icon(Icons.remove_circle_outline, color: Colors.redAccent, size: 20),
                             onPressed: () async {
-                              await FirestoreService().removeParishAdmin(_selectedParishId, a['uid']);
+                              final parishId = _selectedParishId;
+                              await FirestoreService().removeParishAdmin(parishId, a['uid']);
+                              if (!mounted) return;
                               setState(() {});
+                              await tellRoleEnded(this.context, uid: '${a['uid']}', parishId: parishId);
                             },
                           ),
                         )).toList(),

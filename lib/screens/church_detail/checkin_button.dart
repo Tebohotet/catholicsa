@@ -109,16 +109,20 @@ class _CheckInButtonState extends State<CheckInButton> {
 
   @override
   Widget build(BuildContext context) {
+    // 2026-12-25, project owner's own ask ("make the icons smaller so
+    // that 3 can fit on one line") - same compact sizing as the rest of
+    // church_detail_screen.dart's own quick-actions row now.
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: _checkedInThisWeek ? AppColors.brass : AppColors.ink,
         side: BorderSide(color: _checkedInThisWeek ? AppColors.brass : AppColors.ink.withValues(alpha: 0.3)),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        textStyle: const TextStyle(fontSize: 12),
       ),
       onPressed: _loading ? null : _checkIn,
       icon: _loading
-          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-          : Icon(_checkedInThisWeek ? Icons.check_circle : Icons.check_circle_outline, size: 17),
+          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+          : Icon(_checkedInThisWeek ? Icons.check_circle : Icons.check_circle_outline, size: 14),
       label: Text(_checkedInThisWeek ? "I'm here (again)" : "I'm here"),
     );
   }
