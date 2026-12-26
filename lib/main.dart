@@ -120,7 +120,8 @@ Future<void> main() async {
         text: AppColors.ink,
         headingFont: appSerif,
         header: ChatHeaderStyle(background: AppColors.stone, foreground: Colors.white),
-        style: ChatStyle(accent: AppColors.brass),
+        // Their messages on white: the default (the page's own shade) was almost the same as the paper behind it.
+        style: ChatStyle(accent: AppColors.brass, theirBubble: Colors.white, theirText: AppColors.ink),
       ),
       onNavigate: openChatPage,
     ));
