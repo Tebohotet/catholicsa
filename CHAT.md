@@ -21,9 +21,11 @@ Never copy package code into CatholicSA or edit it in `.pub-cache` / `node_modul
 
 | What | File |
 |---|---|
-| Start-up: `EfundaChat.init(...)`, `ChatAlerts.start(...)`, `isChatStaff()` | `lib/main.dart` |
-| Routes `/chat`, `/chat/reports`, `/chat/legal`, `/chat/helpdesk`, `/chat/:conversationId` | `lib/app.dart` |
-| The Chat page: list, New message, Get help, Helpdesk, Legal, Reports, settings | `lib/screens/messaging/chat_home_screen.dart` |
+| Start-up: `EfundaChat.init(...)` with the look (`ChatTheme`), `ChatAlerts.start(...)`, `isChatStaff()` | `lib/main.dart` |
+| Routes: `/chat`, `/chat/help`, `/chat/helpdesk`, `/chat/helpdesk/replies`, `/chat/reports`, `/chat/legal`, `/chat/legal/release`, `/chat/settings`, `/chat/:conversationId`, `/chat/:conversationId/media/:messageId` | `lib/app.dart` |
+| The Chat page (list, New message, Get help, Helpdesk, Legal, Reports, settings) and the pages with CatholicSA's own header: Get help, Helpdesk, Reports, Legal; the conversation and Saved replies with their help | `lib/screens/messaging/chat_home_screen.dart` |
+| The chat panel on the right (list and a small conversation, with Full screen) | `lib/widgets/rail_panels.dart` (`ChatRailContent`) |
+| The help text for every chat page (section 4b) | `lib/widgets/page_help_content.dart` |
 | "Message" on a person's profile (`ChatButton.start`) | `lib/screens/user_profile_screen.dart` |
 | Profile menu: "Chat" | `lib/widgets/profile_menu_button.dart` |
 | CatholicSA's rules (who may talk, groups, moderators, helpdesk, switches) | `functions/chat.js` |
@@ -33,8 +35,8 @@ Never copy package code into CatholicSA or edit it in `.pub-cache` / `node_modul
 | Indexes | `firestore.indexes.json` |
 | Web notifications | `web/firebase-messaging-sw.js` |
 
-**Still there from before (to be replaced, step 3):** the old one-to-one messages. These are
-`/messages` and `/messages/:otherUid` in `lib/app.dart`, `lib/screens/messaging/messages_inbox_screen.dart`,
+**Still there from before (to be replaced, step 3):** the old one-to-one messages. `/messages` already
+redirects to `/chat`. The rest: `/messages/:otherUid` in `lib/app.dart`, `lib/screens/messaging/messages_inbox_screen.dart`,
 `lib/screens/messaging/chat_screen.dart` and `lib/services/messaging_service.dart`. Their data is in the
 top-level `conversations` collection. The "Messages" button in `lib/screens/account_screen.dart` and the
 `messages` item in the profile menu still open the old page.
@@ -43,9 +45,20 @@ top-level `conversations` collection. The "Messages" button in `lib/screens/acco
 
 ## 2. Stable mode: pin the package versions
 
-Right now CatholicSA follows the packages' `main` branch, so every package change lands in CatholicSA
-on the next `flutter pub upgrade` or `npm update`. Stable mode means CatholicSA uses a fixed, tagged
-version and moves to a newer one only on purpose.
+Stable mode means CatholicSA uses a fixed, tagged version and moves to a newer one only on purpose.
+
+**Today (26 December 2026):**
+
+| Package | Where | Version |
+|---|---|---|
+| `efunda_chat` (Flutter) | `pubspec.yaml` | `ref: v1.3.0` - pinned |
+| `efunda_chat_functions` (server) | `functions/package.json` | `#main` - **not pinned yet**: change it to `#v1.0.0` (step 3) |
+
+Versions of `efunda_chat` so far: v1.0.0 first release; v1.1.0 CatholicSA's own look, an address for every
+page, readable sizes and contrast; v1.2.0 the small panel (`compact`, Full screen); v1.3.0 `ChatHelpView`
+(Get help with the app's own header).
+
+How it was done the first time:
 
 1. Tag the package versions once, after their latest changes are pushed. Tag `efunda_docs` first,
    because `efunda_chat` now asks for `efunda_docs` v1.0.0:
@@ -104,8 +117,23 @@ The aim is one place for conversations: `/chat`. Everything that says "Messages"
 
 ## 4. Make it look like CatholicSA
 
-Chat takes its colours from the app's `Theme`. CatholicSA's look is added in **one place**: the
-`ThemeData` in `lib/app.dart` (`MaterialApp.router(theme: ...)`). Add a `ChatStyle` to its `extensions`:
+**Today:** the look is set once, in `lib/main.dart`, in `EfundaChat.init(ChatConfig(theme: ChatTheme(...)))`:
+stone header with white text, paper background, ink text, Times New Roman headings, brass accent, the other
+person's messages on white, and `maxContentWidth: 1200` so chat pages are as wide as the rest of CatholicSA.
+Change colours there, never in the package. The rest of this section is the older way (a `ChatStyle` in
+the app's `ThemeData`); it still works, and `ChatTheme(style: ...)` takes the same fields.
+
+**Pages with CatholicSA's header.** The Chat page, Get help, Helpdesk, Reports and Legal use `AppPageHeader`
+through `PageHeaderRegistrar`, so the header sits above the side rails. A conversation, Saved replies and
+chat settings keep the package's own header; on those pages HomeShell starts the Help rail below it
+(`chatDrawsOwnHeader` in `lib/screens/home_screen.dart`). A new chat page with CatholicSA's header must be
+added to `chatPagesWithAppHeader` there.
+
+**The chat panel.** The panel on the right shows a small conversation: `ChatThread(compact: true,
+onFullScreen: ...)`. It has no voice note or video buttons; voice notes and videos show "Open full screen
+to play it", and a line above the text box says so. Text, photos and files work there.
+
+The older way:
 
 ```dart
 import 'package:efunda_chat/efunda_chat.dart' show ChatStyle;
@@ -165,6 +193,36 @@ EfundaChat.init(const ChatConfig(
 /// Opens a link from a chat card (a booking, an order) in the app. Must be top-level (the config is const).
 void openChatLink(BuildContext context, String link) => context.push(link);
 ```
+
+---
+
+## 4b. Help on every chat page, and what chat cannot do yet
+
+Every chat page has its text in the Help rail on the left (`PageHelpMenuRegistrar`). The text lives in
+`lib/widgets/page_help_content.dart`; the docs link is `chatHelpDocsUrl`
+(https://docs.catholicsa.co.za/features/chat). Change the help there and keep the docs page saying the same.
+
+| Page | Text | Links in the rail |
+|---|---|---|
+| Chat (`/chat`) | `chatHelpSummary` | Get help, Helpdesk (helpdesk people), Reports (staff), Chat settings |
+| A conversation (`/chat/:id`) | `chatThreadHelpSummary` | My conversations, Chat settings |
+| Get help | `getHelpHelpSummary` | My conversations, Chat settings |
+| Helpdesk | `helpdeskHelpSummary` | My conversations, Saved replies, Chat settings |
+| Saved replies | `savedRepliesHelpSummary` | My conversations, Chat settings |
+| Reports | `reportsHelpSummary` | My conversations, Chat settings |
+| Legal | `legalHelpSummary` | My conversations, Chat settings |
+
+**What people can do in a conversation:** text; photos, videos (up to 90 seconds) and documents with +;
+voice notes up to 5 minutes; reply, copy and report with a long-press (right-click on a computer); mute,
+block, members, leave a group and delete the chat (from their own list only) in the top menu. Messages
+written offline send when the phone is back online. Where a message was sent from is sealed on the server
+and never shown to the other person.
+
+**Not possible yet** (the help says so; update it when one arrives):
+- voice and video calls (phase 7, on hold: how calls are carried is not decided);
+- editing or unsending a message, and forwarding;
+- playing videos in the Windows app (they can be saved);
+- voice notes and videos in the side panel (open full screen).
 
 ---
 

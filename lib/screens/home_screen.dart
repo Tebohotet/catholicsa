@@ -351,6 +351,8 @@ class _HomeShellState extends State<HomeShell> {
     // there's never a good reason to show a shortcut to the very screen
     // that's already open full-width.
     final onChatRoute = path == '/chat' || path.startsWith('/chat/');
+    const chatPagesWithAppHeader = {'/chat', '/chat/help', '/chat/helpdesk', '/chat/reports', '/chat/legal'};
+    final chatDrawsOwnHeader = onChatRoute && !chatPagesWithAppHeader.contains(path);
     final realIndex = _realTabIndexForPath(path);
     // Set synchronously, every build (not deferred) - see activeTabIndex's
     // own doc comment in page_header.dart for why this exists: each of the
@@ -517,7 +519,14 @@ class _HomeShellState extends State<HomeShell> {
                       // position above.
                       Positioned(
                         left: 0,
-                        top: 0,
+                        // 2026-12-26, project owner's own report ("the help
+                        // goes up to the top"): a conversation and the other
+                        // efunda_chat pages draw their own header inside the
+                        // page, so the Help rail starts under it rather than
+                        // beside it, over its back button. Chat pages with
+                        // this app's own header (/chat, Get help, Helpdesk,
+                        // Reports, Legal) put it in the slot above instead.
+                        top: chatDrawsOwnHeader ? (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight) : 0,
                         bottom: 0,
                         child: ValueListenableBuilder<int?>(
                           valueListenable: fullScreenRailsHiddenForTab,

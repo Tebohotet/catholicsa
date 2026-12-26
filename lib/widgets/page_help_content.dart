@@ -125,6 +125,25 @@ List<HelpMenuItem> chatHelpItems(
         ),
     ];
 
+/// 2026-12-26, project owner's own report ("Get help, help is missing...
+/// Helpdesk is fine, just help is missing, Reports also") - the chat pages
+/// under /chat (Get help, Helpdesk, Reports, Legal) had no rail content of
+/// their own, so the rail kept "Nothing to drill into". One short list for
+/// all of them: back to the conversations, and Saved replies on Helpdesk.
+List<HelpMenuItem> chatSubPageHelpItems(BuildContext context, {bool savedReplies = false}) => [
+      HelpMenuItem(label: 'My conversations', icon: Icons.chat_bubble_outline, onTap: () => context.go('/chat')),
+      if (savedReplies)
+        HelpMenuItem(label: 'Saved replies', icon: Icons.quickreply_outlined, onTap: () => context.push('/chat/helpdesk/replies')),
+      HelpMenuItem(
+        label: 'Chat settings',
+        icon: Icons.tune,
+        onTap: () => showModalBottomSheet(
+          context: context,
+          builder: (_) => const SafeArea(child: ChatSettingsSection()),
+        ),
+      ),
+    ];
+
 /// 2026-12-25, "every page should have real documentation on the side"
 /// round (project owner's own voice note) - Map used to be the one
 /// deliberate exception ("help on every page but Map"), but the project
@@ -179,7 +198,41 @@ const hymnsHelpSummary =
 const chatHelpSummary =
     'Your conversations - with other people on the app, and with your '
     'own parish office. Tap the help icon any time to send your parish '
-    'office a support request directly.';
+    'office a support request directly. Chat is for messages, photos, '
+    'voice notes, videos and documents; voice and video calls are not '
+    'available yet.';
+const chatThreadHelpSummary =
+    'Write a message, or tap + to add a photo, video or document, and the '
+    'microphone for a voice note (up to 5 minutes). Videos can be up to '
+    '90 seconds. Long-press a message (right-click on a computer) to reply, '
+    'copy it or report it. The menu at the top mutes notifications, blocks '
+    'someone, shows a group\'s members, or deletes the chat from your list '
+    'only - the others keep it.\n\n'
+    'Messages you write without internet wait on your phone and send when '
+    'you are back online. Where you sent a message from is sealed on our '
+    'server and never shown to the person you chat with.\n\n'
+    'Not possible yet: voice or video calls, editing or unsending a '
+    'message, and forwarding. On Windows, videos can be saved but not '
+    'played in the app.';
+const savedRepliesHelpSummary =
+    'Answers your team gives often. Save one here, then put it in a '
+    'support chat with one tap from the button beside the text box.';
+const getHelpHelpSummary =
+    'Ask for help with anything in the app. Pick what it is about and say '
+    'what happened: your parish office sees it first and passes it on to '
+    'CatholicSA support if needed. The answers come back to you as a chat.';
+const helpdeskHelpSummary =
+    'Support requests sent to the teams you are on. Mine is what you are '
+    'looking after, My teams is everything for your teams. Open a request '
+    'to answer it in chat, assign it, mark it solved or pass it up.';
+const reportsHelpSummary =
+    'Messages people reported, with the messages around them so you can '
+    'see what happened. Hide a message, mute or remove someone, or close '
+    'the chat, then close the report.';
+const legalHelpSummary =
+    'Lawful requests, legal holds and the audit trail. A location is only '
+    'released when two different people approve the same request, and '
+    'every step is written to the audit trail.';
 const accountHelpSummary =
     'Your own home base - sign in, see your profile and progress, manage '
     'your favourite churches, and jump to Chat, Hymns, or (if you help '
