@@ -49,11 +49,18 @@ class AppPageHeader extends StatelessWidget {
   // false only when a screen genuinely needs to override that - e.g. a
   // screen that's sometimes a tab root and sometimes pushed.
   final bool? showBackButton;
-  const AppPageHeader({super.key, required this.title, this.subtitle, this.actions, this.showProfileMenu = true, this.showBackButton});
+  // 2026-12-26 - for a header registered into HomeShell's full-width slot
+  // (PageHeaderRegistrar): that slot sits outside the page's own
+  // Navigator, so Navigator.canPop/pop there would ask the wrong one. The
+  // page passes its own back action instead; set, it always shows the
+  // back button.
+  final VoidCallback? onBack;
+  const AppPageHeader(
+      {super.key, required this.title, this.subtitle, this.actions, this.showProfileMenu = true, this.showBackButton, this.onBack});
 
   @override
   Widget build(BuildContext context) {
-    final showBack = showBackButton ?? Navigator.canPop(context);
+    final showBack = onBack != null || (showBackButton ?? Navigator.canPop(context));
     // 2026-12-24, project owner's own report ("Country and province [list
     // pages] - the centering starts from Dioceses only"): every screen
     // that builds its OWN header inline (Church/Parish/Diocese/Province's
@@ -113,7 +120,7 @@ class AppPageHeader extends StatelessWidget {
               if (showBack)
                 IconButton(
                   icon: const Icon(Icons.arrow_back, color: Colors.white),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: onBack ?? () => Navigator.pop(context),
                 )
               else
                 const SizedBox(width: 16),

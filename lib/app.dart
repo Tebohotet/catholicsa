@@ -18,7 +18,7 @@ import 'screens/pdf_viewer_screen.dart';
 import 'screens/bible_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/messaging/chat_home_screen.dart';
-import 'package:efunda_chat/efunda_chat.dart' show ChatThread, ChatRoutes;
+import 'package:efunda_chat/efunda_chat.dart' show ChatRoutes;
 import 'screens/know_your_stuff_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/search_screen.dart';
@@ -313,7 +313,10 @@ GoRouter _buildAppRouter() {
         // 2026-12-26: Get help gets this app's own header and help rail, like Helpdesk and Reports.
         GoRoute(path: '/chat/help', builder: (context, state) => const ChatGetHelpScreen()),
         GoRoute(path: '/chat/settings', builder: (context, state) => ChatRoutes.page(state.uri)),
-        GoRoute(path: '/chat/helpdesk/replies', builder: (context, state) => ChatRoutes.page(state.uri)),
+        GoRoute(
+          path: '/chat/helpdesk/replies',
+          builder: (context, state) => ChatSavedRepliesScreen(uri: state.uri),
+        ),
         GoRoute(path: '/chat/legal/release', builder: (context, state) => ChatRoutes.page(state.uri)),
         // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
         //
@@ -326,7 +329,7 @@ GoRouter _buildAppRouter() {
         // page it draws, so a per-route workaround is no longer needed.
         GoRoute(
           path: '/chat/:conversationId',
-          builder: (context, state) => ChatThread(conversationId: state.pathParameters['conversationId']!),
+          builder: (context, state) => ChatThreadScreen(conversationId: state.pathParameters['conversationId']!),
         ),
         // The full-screen photo/video viewer inside a conversation - also new in 0.2.0.
         GoRoute(path: '/chat/:conversationId/media/:messageId', builder: (context, state) => ChatRoutes.page(state.uri)),

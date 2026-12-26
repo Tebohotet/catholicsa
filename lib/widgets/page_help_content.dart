@@ -198,7 +198,25 @@ const hymnsHelpSummary =
 const chatHelpSummary =
     'Your conversations - with other people on the app, and with your '
     'own parish office. Tap the help icon any time to send your parish '
-    'office a support request directly.';
+    'office a support request directly. Chat is for messages, photos, '
+    'voice notes, videos and documents; voice and video calls are not '
+    'available yet.';
+const chatThreadHelpSummary =
+    'Write a message, or tap + to add a photo, video or document, and the '
+    'microphone for a voice note (up to 5 minutes). Videos can be up to '
+    '90 seconds. Long-press a message (right-click on a computer) to reply, '
+    'copy it or report it. The menu at the top mutes notifications, blocks '
+    'someone, shows a group\'s members, or deletes the chat from your list '
+    'only - the others keep it.\n\n'
+    'Messages you write without internet wait on your phone and send when '
+    'you are back online. Where you sent a message from is sealed on our '
+    'server and never shown to the person you chat with.\n\n'
+    'Not possible yet: voice or video calls, editing or unsending a '
+    'message, and forwarding. On Windows, videos can be saved but not '
+    'played in the app.';
+const savedRepliesHelpSummary =
+    'Answers your team gives often. Save one here, then put it in a '
+    'support chat with one tap from the button beside the text box.';
 const getHelpHelpSummary =
     'Ask for help with anything in the app. Pick what it is about and say '
     'what happened: your parish office sees it first and passes it on to '
