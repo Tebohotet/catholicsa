@@ -122,6 +122,9 @@ Future<void> main() async {
         header: ChatHeaderStyle(background: AppColors.stone, foreground: Colors.white),
         // Their messages on white: the default (the page's own shade) was almost the same as the paper behind it.
         style: ChatStyle(accent: AppColors.brass, theirBubble: Colors.white, theirText: AppColors.ink),
+        // 2026-12-26, project owner's own report ("does not use the space it has allocated"): the same width as
+        // the rest of CatholicSA (CenteredContent, and the header above), not the package's narrower 720.
+        maxContentWidth: 1200,
       ),
       onNavigate: openChatPage,
     ));
