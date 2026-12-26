@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'page_header.dart' show activeTabIndex;
+import 'page_header.dart' show activeTabIndex, setNotifierSafely;
 
 /// One entry in the help/drill-down rail - a label, an icon, and what
 /// happens when it's tapped (almost always a real navigation, same as
@@ -83,10 +83,11 @@ final currentPageHelpMenu = ValueNotifier<PageHelpMenu?>(null);
 const defaultDocsUrl = 'https://docs.catholicsa.co.za/';
 
 void registerPageHelpMenu(String pageName, List<HelpMenuItem> items, {String docsUrl = defaultDocsUrl, String summary = ''}) {
-  currentPageHelpMenu.value = PageHelpMenu(pageName: pageName, items: items, docsUrl: docsUrl, summary: summary);
+  setNotifierSafely<PageHelpMenu?>(
+      currentPageHelpMenu, PageHelpMenu(pageName: pageName, items: items, docsUrl: docsUrl, summary: summary));
 }
 
-void clearPageHelpMenu() => currentPageHelpMenu.value = null;
+void clearPageHelpMenu() => setNotifierSafely<PageHelpMenu?>(currentPageHelpMenu, null);
 
 /// 2026-12-25 - the non-tab-page half of the same fix described on
 /// currentPageHelpMenu above. Mirrors PageHeaderRegistrar in page_header.dart

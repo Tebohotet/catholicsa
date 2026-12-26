@@ -61,10 +61,15 @@ dependencies:
   # Shared secure chat for all eFundaSA apps (text, photos; voice and video later). Same as
   # efunda_maps: its own public GitHub repo, no keys inside. After changing it: push, then
   # `flutter pub upgrade efunda_chat`.
+  #
+  # 2026-12-25: pinned to the look-0.2 branch for testing (not main yet) - this
+  # is the 0.2.0 redesign (theme, routes, ChatShortcut) this app is now wired
+  # up against. Merge that branch to main (in the efunda_chat repo) and move
+  # this ref back to `main` once it's been run and looked at here.
   efunda_chat:
     git:
       url: https://github.com/TebohoTet/efunda_chat.git
-      ref: main
+      ref: v1.2.0
 
   # UI
   cupertino_icons: ^1.0.8

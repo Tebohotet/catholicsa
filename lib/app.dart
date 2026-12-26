@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/map_screen.dart';
@@ -19,7 +18,7 @@ import 'screens/pdf_viewer_screen.dart';
 import 'screens/bible_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/messaging/chat_home_screen.dart';
-import 'package:efunda_chat/efunda_chat.dart' show ChatThread;
+import 'package:efunda_chat/efunda_chat.dart' show ChatThread, ChatRoutes;
 import 'screens/know_your_stuff_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/search_screen.dart';
@@ -307,35 +306,29 @@ GoRouter _buildAppRouter() {
         GoRoute(path: '/chat/legal', builder: (context, state) => const ChatLegalScreen()),
         // Helpdesk inbox for parish offices and CatholicSA support (phase 4).
         GoRoute(path: '/chat/helpdesk', builder: (context, state) => const ChatHelpdeskScreen()),
+        // 2026-12-25: efunda_chat 0.2.0 (look-0.2) adds the rest of its own addresses - a dedicated
+        // "get help" page, chat settings, saved helpdesk replies, and the legal-release form - that this
+        // app never had a route for before (so e.g. a saved-reply link or a release link had nowhere to
+        // land). These are all genuinely new pages, not replacements for anything above.
+        GoRoute(path: '/chat/help', builder: (context, state) => ChatRoutes.page(state.uri)),
+        GoRoute(path: '/chat/settings', builder: (context, state) => ChatRoutes.page(state.uri)),
+        GoRoute(path: '/chat/helpdesk/replies', builder: (context, state) => ChatRoutes.page(state.uri)),
+        GoRoute(path: '/chat/legal/release', builder: (context, state) => ChatRoutes.page(state.uri)),
         // One conversation - where a tapped chat notification lands (see ChatAlerts in main.dart).
         //
-        // 2026-12-25, project owner's own screenshot ("Chat does not have
-        // a header") - ChatThread (efunda_chat) really does draw its own
-        // AppBar (see rail_panels.dart's own doc comment on ChatRailContent
-        // for confirmation it's "a full Scaffold with its own AppBar"), but
-        // this app has no global AppBarTheme (every other screen builds its
-        // own AppPageHeader instead, see app_page_header.dart) - so that
-        // AppBar was rendering in Flutter's own plain default (white, black
-        // text), which next to every other screen's stone/brass banner
-        // reads as "no header" even though one's genuinely there. This
-        // retheme only covers this one route - nothing in efunda_chat
-        // itself is touched (a different repo, not this one), just how its
-        // widget's AppBar happens to look when CatholicSA is the one
-        // hosting it.
+        // 2026-12-25: the stopgap Theme(...) wrapper that used to live here
+        // (to fix "Chat does not have a header" - ChatThread draws its own
+        // AppBar, but this app has no global AppBarTheme, so it rendered in
+        // Flutter's plain default) has been retired now that main.dart's
+        // EfundaChat.init passes a real `theme:` (stone/paper/brass, this
+        // app's own look) - efunda_chat applies that itself around every
+        // page it draws, so a per-route workaround is no longer needed.
         GoRoute(
           path: '/chat/:conversationId',
-          builder: (context, state) => Theme(
-            data: Theme.of(context).copyWith(
-              appBarTheme: const AppBarTheme(
-                backgroundColor: AppColors.stone,
-                foregroundColor: Colors.white,
-                titleTextStyle: TextStyle(fontFamily: appSerif, fontSize: 18, color: Colors.white),
-                iconTheme: IconThemeData(color: Colors.white),
-              ),
-            ),
-            child: ChatThread(conversationId: state.pathParameters['conversationId']!),
-          ),
+          builder: (context, state) => ChatThread(conversationId: state.pathParameters['conversationId']!),
         ),
+        // The full-screen photo/video viewer inside a conversation - also new in 0.2.0.
+        GoRoute(path: '/chat/:conversationId/media/:messageId', builder: (context, state) => ChatRoutes.page(state.uri)),
         // 2026-12-21, project owner's own ask ("Please fix all of this.. And
         // add what's next") - real links for pages the Page Management
         // registry had flagged as "no route" gaps: a chat thread, a priest's
