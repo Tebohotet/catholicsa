@@ -229,7 +229,19 @@ class _ChatRailContentState extends State<ChatRailContent> {
           // stream) when switching straight from one open conversation to
           // another, rather than Flutter reusing the same State for a
           // different conversationId.
-          Expanded(child: ChatThread(key: ValueKey(_openId), conversationId: _openId!)),
+          //
+          // 2026-12-25, project owner's own ask: a full screen button, and in this narrow rail no voice notes
+          // or videos - just tell the person. compact: the thread shows "Voice note. Open full screen to play
+          // it." instead of a player, drops the record buttons, and says so above the text box. The header's
+          // Full screen button opens the real /chat/:id page (no rails there, see HomeShell).
+          Expanded(
+            child: ChatThread(
+              key: ValueKey(_openId),
+              conversationId: _openId!,
+              compact: true,
+              onFullScreen: () => ChatRoutes.open(context, ChatRoutes.thread(_openId!)),
+            ),
+          ),
         ],
       );
     }
@@ -241,6 +253,11 @@ class _ChatRailContentState extends State<ChatRailContent> {
             children: [
               const Expanded(
                 child: Text('Your conversations', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              ),
+              IconButton(
+                tooltip: 'Full screen',
+                icon: const Icon(Icons.open_in_full, size: 18, color: AppColors.stone),
+                onPressed: () => ChatRoutes.open(context, ChatRoutes.base),
               ),
               IconButton(
                 tooltip: 'New message',
