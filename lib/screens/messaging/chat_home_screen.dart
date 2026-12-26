@@ -256,14 +256,20 @@ class ChatReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppPageHeader(title: 'Chat reports', subtitle: 'Reported messages, with the messages around them'),
-            Expanded(child: ChatReportsView()),
+            const AppPageHeader(title: 'Chat reports', subtitle: 'Reported messages, with the messages around them'),
+            PageHelpMenuRegistrar(
+              pageName: 'Chat reports',
+              items: chatSubPageHelpItems(context),
+              summary: reportsHelpSummary,
+              docsUrl: chatHelpDocsUrl,
+            ),
+            const Expanded(child: ChatReportsView()),
           ],
         ),
       ),
@@ -278,14 +284,49 @@ class ChatLegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppPageHeader(title: 'Legal', subtitle: 'Lawful requests, legal holds and the audit trail'),
-            Expanded(child: ChatLegalView()),
+            const AppPageHeader(title: 'Legal', subtitle: 'Lawful requests, legal holds and the audit trail'),
+            PageHelpMenuRegistrar(
+              pageName: 'Legal',
+              items: chatSubPageHelpItems(context),
+              summary: legalHelpSummary,
+              docsUrl: chatHelpDocsUrl,
+            ),
+            const Expanded(child: ChatLegalView()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// /chat/help - "Get help", with this app's own header and help rail, like Helpdesk and Reports below
+/// (2026-12-26, project owner's own report: it was efunda_chat's plain header, left-aligned, with no
+/// description, no icon and no help). The form itself is efunda_chat's ChatHelpView.
+class ChatGetHelpScreen extends StatelessWidget {
+  const ChatGetHelpScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppPageHeader(title: 'Get help', subtitle: 'Ask your parish office or CatholicSA support'),
+            PageHelpMenuRegistrar(
+              pageName: 'Get help',
+              items: chatSubPageHelpItems(context),
+              summary: getHelpHelpSummary,
+              docsUrl: chatHelpDocsUrl,
+            ),
+            const Expanded(child: ChatHelpView()),
           ],
         ),
       ),
@@ -306,6 +347,12 @@ class ChatHelpdeskScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Helpdesk', subtitle: 'Support requests for your parish and CatholicSA'),
+            PageHelpMenuRegistrar(
+              pageName: 'Helpdesk',
+              items: chatSubPageHelpItems(context, savedReplies: true),
+              summary: helpdeskHelpSummary,
+              docsUrl: chatHelpDocsUrl,
+            ),
             Expanded(child: ChatHelpdeskView(onOpen: (c, id) => c.push('/chat/$id'))),
           ],
         ),

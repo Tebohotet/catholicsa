@@ -310,7 +310,8 @@ GoRouter _buildAppRouter() {
         // "get help" page, chat settings, saved helpdesk replies, and the legal-release form - that this
         // app never had a route for before (so e.g. a saved-reply link or a release link had nowhere to
         // land). These are all genuinely new pages, not replacements for anything above.
-        GoRoute(path: '/chat/help', builder: (context, state) => ChatRoutes.page(state.uri)),
+        // 2026-12-26: Get help gets this app's own header and help rail, like Helpdesk and Reports.
+        GoRoute(path: '/chat/help', builder: (context, state) => const ChatGetHelpScreen()),
         GoRoute(path: '/chat/settings', builder: (context, state) => ChatRoutes.page(state.uri)),
         GoRoute(path: '/chat/helpdesk/replies', builder: (context, state) => ChatRoutes.page(state.uri)),
         GoRoute(path: '/chat/legal/release', builder: (context, state) => ChatRoutes.page(state.uri)),
