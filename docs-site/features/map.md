@@ -1,5 +1,7 @@
 # Find a Church (Map)
 
+[→ Open the Map in the app](https://catholicsa.co.za/#/map)
+
 The Map tab shows real churches near you, using whichever address or GPS point that church's own parish office entered.
 
 ## The buttons

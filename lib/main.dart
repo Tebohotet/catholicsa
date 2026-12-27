@@ -82,15 +82,38 @@ Future<void> main() async {
     // environment in this session, and admin sign-in is off-limits per
     // the project's own rule) - please retest with two tabs open side by
     // side and let me know if admin functions now stay visible in both.
-    if (kIsWeb) {
-      await FirebaseFirestore.instance.enablePersistence(
-        const PersistenceSettings(synchronizeTabs: true),
-      );
-    } else {
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-      );
+    // 2026-12-27, project owner's own report: Chat going to a white screen
+    // on mobile that needed a reload to recover. Root cause this points at:
+    // everything below this comment down to runApp() ran as one unguarded
+    // chain - if ANY single call in it threw (enablePersistence() is a real
+    // candidate: it's well known to reject on some browsers/reload timings,
+    // e.g. when IndexedDB is still finishing tearing down from the page
+    // being reloaded a moment before), the exception unwound straight out
+    // of main() before runApp() ever ran - runZonedGuarded's handler below
+    // would log it, but nothing would be on screen to show for it: a truly
+    // blank page, not even this app's own error UI, because Flutter never
+    // got as far as building a first frame. Each step most likely to fail
+    // now gets its own try/catch instead, so one failing (persistence,
+    // chat, profile sync) degrades that ONE feature instead of taking the
+    // whole app down with it - runApp() below is now reached regardless.
+    // Flagged as the strongest lead found by reading the code, not
+    // something reproduced live from here (no browser in this session) -
+    // please retest the exact repro (reload Chat on mobile) and say
+    // whether it still goes blank.
+    try {
+      if (kIsWeb) {
+        await FirebaseFirestore.instance.enablePersistence(
+          const PersistenceSettings(synchronizeTabs: true),
+        );
+      } else {
+        FirebaseFirestore.instance.settings = const Settings(
+          persistenceEnabled: true,
+          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+        );
+      }
+    } catch (error, stack) {
+      // Degrades to "no offline cache this session" rather than "no app".
+      LogService.error('Firestore persistence setup failed', source: 'main', error: error, stack: stack);
     }
 
     // Shared chat (efunda_chat). Must match functions/chat.js: region, root, location rule, consent version.
@@ -108,31 +131,43 @@ Future<void> main() async {
     // and back button like every other page - see openChatPage below. This
     // doesn't change any of this app's OWN existing `context.push('/chat/$id')`
     // call sites; those still work exactly as before.
-    EfundaChat.init(const ChatConfig(
-      app: 'catholicsa',
-      location: LocationRule.optional,
-      features: ChatFeatures(photos: true, voice: true, video: true, files: true),
-      isStaff: isChatStaff,
-      theme: ChatTheme(
-        primary: AppColors.stone,
-        onPrimary: Colors.white,
-        background: AppColors.paper,
-        text: AppColors.ink,
-        headingFont: appSerif,
-        header: ChatHeaderStyle(background: AppColors.stone, foreground: Colors.white),
-        // Their messages on white: the default (the page's own shade) was almost the same as the paper behind it.
-        style: ChatStyle(accent: AppColors.brass, theirBubble: Colors.white, theirText: AppColors.ink),
-        // 2026-12-26, project owner's own report ("does not use the space it has allocated"): the same width as
-        // the rest of CatholicSA (CenteredContent, and the header above), not the package's narrower 720.
-        maxContentWidth: 1200,
-      ),
-      onNavigate: openChatPage,
-    ));
-    // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
-    // open plays the alert sound and shows a banner with "Open".
-    ChatAlerts.start(messenger: rootScaffoldMessengerKey, open: (id) => appRouter.push('/chat/$id'));
-    // Keeps the signed-in person's public card (publicProfiles/{uid}: name, photo) current.
-    startPublicProfileSync();
+    try {
+      EfundaChat.init(const ChatConfig(
+        app: 'catholicsa',
+        location: LocationRule.optional,
+        features: ChatFeatures(photos: true, voice: true, video: true, files: true),
+        isStaff: isChatStaff,
+        theme: ChatTheme(
+          primary: AppColors.stone,
+          onPrimary: Colors.white,
+          background: AppColors.paper,
+          text: AppColors.ink,
+          headingFont: appSerif,
+          header: ChatHeaderStyle(background: AppColors.stone, foreground: Colors.white),
+          // Their messages on white: the default (the page's own shade) was almost the same as the paper behind it.
+          style: ChatStyle(accent: AppColors.brass, theirBubble: Colors.white, theirText: AppColors.ink),
+          // 2026-12-26, project owner's own report ("does not use the space it has allocated"): the same width as
+          // the rest of CatholicSA (CenteredContent, and the header above), not the package's narrower 720.
+          maxContentWidth: 1200,
+        ),
+        onNavigate: openChatPage,
+      ));
+    } catch (error, stack) {
+      LogService.error('EfundaChat.init failed', source: 'main', error: error, stack: stack);
+    }
+    try {
+      // Chat alerts: a tapped chat notification opens that chat; a message arriving while the app is
+      // open plays the alert sound and shows a banner with "Open".
+      ChatAlerts.start(messenger: rootScaffoldMessengerKey, open: (id) => appRouter.push('/chat/$id'));
+    } catch (error, stack) {
+      LogService.error('ChatAlerts.start failed', source: 'main', error: error, stack: stack);
+    }
+    try {
+      // Keeps the signed-in person's public card (publicProfiles/{uid}: name, photo) current.
+      startPublicProfileSync();
+    } catch (error, stack) {
+      LogService.error('startPublicProfileSync failed', source: 'main', error: error, stack: stack);
+    }
 
     FlutterError.onError = (details) {
       FlutterError.presentError(details); // still prints to the browser/IDE console as before

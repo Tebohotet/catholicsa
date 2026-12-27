@@ -1,5 +1,7 @@
 # Search
 
+[→ Open Search in the app](https://catholicsa.co.za/#/search)
+
 Search is one box that looks across churches, courses, and the marketplace at once, rather than three separate search screens.
 
 ## Narrowing it down

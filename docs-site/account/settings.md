@@ -1,5 +1,7 @@
 # Settings
 
+[→ Open Settings in the app](https://catholicsa.co.za/#/settings)
+
 Settings holds everything about how the app behaves for *you* - language, notifications, text size, and other accessibility options. None of it changes what anyone else sees; it only changes how the app looks and talks to you.
 
 ## What's here

@@ -706,6 +706,14 @@ class _HomeShellState extends State<HomeShell> {
                                       // shortcut to the page you're already
                                       // on" rule as Help gets for Map.
                                       showChat: signedIn && !onChatRoute,
+                                      // 2026-12-27 - see RailQuickButtons'
+                                      // own doc comment on liftForOwnChrome:
+                                      // reusing chatDrawsOwnHeader rather
+                                      // than a new condition, since it's
+                                      // already exactly "a chat page that
+                                      // draws its own chrome instead of
+                                      // this app's usual Scaffold".
+                                      liftForOwnChrome: chatDrawsOwnHeader,
                                     );
                                   },
                                 ),

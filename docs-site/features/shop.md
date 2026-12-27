@@ -1,5 +1,7 @@
 # Shop
 
+[→ Open Shop in the app](https://catholicsa.co.za/#/shop)
+
 Shop is the marketplace across every parish nationwide, not just one church's own page - a national rollup of everything currently for sale.
 
 ## Buying

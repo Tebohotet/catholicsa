@@ -57,6 +57,7 @@ export default defineConfig({
           { text: 'Search', link: '/features/search' },
           { text: 'Shop', link: '/features/shop' },
           { text: 'Priest & member profiles', link: '/features/profiles' },
+          { text: 'Getting paid (eFundaHR)', link: '/features/efundahr' },
         ],
       },
       {

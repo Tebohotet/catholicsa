@@ -1,5 +1,7 @@
 # Account
 
+[→ Open Account in the app](https://catholicsa.co.za/#/account)
+
 Account is your own home base in the app - your profile, your progress, your favourites, and the way into Chat, Settings, and (if you help run a parish) your Admin Panel.
 
 ## Signing in

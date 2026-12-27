@@ -1,5 +1,7 @@
 # Events
 
+[→ Open Events in the app](https://catholicsa.co.za/#/events)
+
 Events lists upcoming happenings from every parish and diocese in the app, nearest first - not just your own parish's.
 
 ## What's here

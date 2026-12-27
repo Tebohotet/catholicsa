@@ -250,6 +250,10 @@ const readingsHelpDocsUrl = 'https://docs.catholicsa.co.za/features/readings';
 const hymnsHelpDocsUrl = 'https://docs.catholicsa.co.za/features/hymns';
 const chatHelpDocsUrl = 'https://docs.catholicsa.co.za/features/chat';
 const accountHelpDocsUrl = 'https://docs.catholicsa.co.za/features/account';
+// 2026-12-27, project owner's own report: "docs are not linked to eFundaHR" -
+// true, there was no article at all until now. See hr_widgets.dart for the
+// real "Who pays?"/"Is this person paid?" flow this documents.
+const efundaHRHelpDocsUrl = 'https://docs.catholicsa.co.za/features/efundahr';
 
 /// 2026-12-25, continuing the same round onto the Browse hierarchy's own
 /// detail pages (Country/Province/Diocese/Parish/Church) and About - all
