@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 import 'admin_panel_screen.dart';
 
 /// The project owner's own ask: "I want to see the parish, church, so
@@ -30,6 +31,7 @@ class SuperAdminParishesScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Parishes & Churches', subtitle: 'Every parish and church in one list.'),
+            const PageHelpMenuRegistrar(pageName: 'Parishes & Churches', items: [], summary: 'Every parish and church in one list.'),
             Expanded(
               child: FutureBuilder<List<Map<String, String>>>(
                 future: FirestoreService().getAllParishesFlat(),

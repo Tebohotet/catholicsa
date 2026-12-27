@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 import 'user_profile_screen.dart';
 
 /// Loads the most recently active users on open - the project owner's
@@ -69,6 +70,7 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Users', subtitle: 'Every signed-up user and their roles.'),
+            const PageHelpMenuRegistrar(pageName: 'Users', items: [], summary: 'Every signed-up user and their roles.'),
             Expanded(
               child: CenteredContent(
                 child: SingleChildScrollView(

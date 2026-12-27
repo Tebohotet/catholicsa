@@ -3,6 +3,7 @@ import 'super_admin_panel_screen.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 class SuperAdminDesignerScreen extends StatelessWidget {
   const SuperAdminDesignerScreen({super.key});
@@ -16,6 +17,7 @@ class SuperAdminDesignerScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Designer', subtitle: 'Branding, colours, and app-wide design tokens.'),
+            const PageHelpMenuRegistrar(pageName: 'Designer', items: [], summary: 'Branding, colours, and app-wide design tokens.'),
             Expanded(
               child: CenteredContent(
               child: ListView(

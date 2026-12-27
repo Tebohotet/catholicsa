@@ -14,7 +14,9 @@ import '../theme/app_theme.dart';
 import '../models/liturgical_day.dart';
 import '../providers/page_diagnostics_provider.dart';
 import '../providers/page_header.dart';
+import '../providers/page_help_menu.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/page_help_content.dart';
 import '../diagnostics/page_registry.dart';
 import '../widgets/first_run_tips.dart';
 import '../widgets/powered_by_badge.dart';
@@ -810,6 +812,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         child: Column(
           children: [
             PageHeaderRegistrar(tabIndex: 0, header: header),
+            // 2026-12-27: content for this (mapHelpItems/mapHelpSummary/
+            // mapHelpDocsUrl, page_help_content.dart) was already written in
+            // the 2026-12-25 "help on every page, Map included" round, but
+            // never actually got wired into this screen - the Help rail has
+            // been showing nothing for Map ever since. Plugging in the
+            // existing content now, not writing new content.
+            PageHelpMenuRegistrar(
+              tabIndex: 0,
+              pageName: 'Map',
+              items: mapHelpItems(context),
+              docsUrl: mapHelpDocsUrl,
+              summary: mapHelpSummary,
+            ),
 
             if (!mapVisible) ...[
               const _DailyVerseCard(),

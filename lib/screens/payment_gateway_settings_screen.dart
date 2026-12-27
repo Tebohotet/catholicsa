@@ -3,6 +3,7 @@ import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/admin_crud_section.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 /// PayFast is now a real, working checkout: pick it below, fill in the
 /// Merchant ID/Key (and, before going live, a passphrase), and buyers pay
@@ -157,6 +158,11 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Payment Settings', subtitle: 'How this parish gets paid for marketplace sales.'),
+            const PageHelpMenuRegistrar(
+              pageName: 'Payment Settings',
+              items: [],
+              summary: 'How this parish gets paid for marketplace sales.',
+            ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())

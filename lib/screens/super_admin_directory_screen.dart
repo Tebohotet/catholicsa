@@ -3,6 +3,7 @@ import 'super_admin_panel_screen.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 /// Countries and Provinces - the top of the whole administrative
 /// hierarchy (every diocese, parish, and church sits under one of
@@ -24,6 +25,7 @@ class SuperAdminDirectoryScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Directory', subtitle: 'Countries, provinces, and the audit log.'),
+            const PageHelpMenuRegistrar(pageName: 'Directory', items: [], summary: 'Countries, provinces, and the audit log.'),
             Expanded(
               child: CenteredContent(
               child: ListView(

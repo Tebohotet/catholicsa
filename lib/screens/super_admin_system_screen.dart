@@ -5,6 +5,7 @@ import '../widgets/super_admin_menu_widgets.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 /// Content/data sections grouped under one "System" menu - each of these
 /// already exists as a real, working widget (built and refined earlier
@@ -32,6 +33,7 @@ class SuperAdminSystemScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'System', subtitle: 'App-wide settings and system tools.'),
+            const PageHelpMenuRegistrar(pageName: 'System', items: [], summary: 'App-wide settings and system tools.'),
             Expanded(
               child: CenteredContent(
               child: ListView.separated(

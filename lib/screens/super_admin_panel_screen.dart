@@ -8,12 +8,13 @@ import 'package:intl/intl.dart';
 import '../services/firestore_service.dart';
 import '../services/audit_log_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/profile_menu_button.dart';
 import '../widgets/async_section.dart';
 import '../widgets/admin_crud_section.dart';
 import '../widgets/manageable_log_list.dart';
 import '../services/auth_service.dart';
 import '../widgets/hr_widgets.dart';
+import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 
 class SuperAdminPanelScreen extends StatefulWidget {
@@ -215,18 +216,18 @@ class _SuperAdminPanelScreenState extends State<SuperAdminPanelScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.stone,
-              padding: const EdgeInsets.fromLTRB(4, 12, 16, 20),
-              child: Row(
-                children: [
-                  IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                  const Text('Super Admin — Roles', style: TextStyle(fontFamily: appSerif, fontSize: 22, color: Colors.white)),
-                  const Spacer(),
-                  const ProfileMenuButton(embedded: true),
-                ],
-              ),
+            // 2026-12-27, bringing this in line with developer-site/design/page-standard.md
+            // (this app's own cross-app page standard): used to hand-roll its own small
+            // stone header ("Super Admin — Roles", no subtitle, no Help content) instead
+            // of the one AppPageHeader every other page uses - a real gap, flagged in that
+            // doc rather than carried forward unfixed. Title kept as "Roles" (the subtitle
+            // now carries the "Super Admin" context, matching this page's own AdminMenuCard
+            // tile on the hub - see super_admin_hub_screen.dart - reused rather than invented).
+            const AppPageHeader(title: 'Roles', subtitle: 'Grant or revoke Super Admin, Developer, Designer, and Auditor access.'),
+            const PageHelpMenuRegistrar(
+              pageName: 'Roles',
+              items: [],
+              summary: 'Grant or revoke Super Admin, Developer, Designer, and Auditor access.',
             ),
             Expanded(
               child: CenteredContent(
