@@ -35,7 +35,7 @@ Concretely, in the CatholicSA codebase today:
 
 Super Admin's own menu screens (Users, Roles, System, Store, Development, Designer, Directory, Parishes, Audit Log, Logs, Security, Developer Hub - see the screenshots this doc was written from) use one shared tile: `AdminMenuCard` (`lib/widgets/super_admin_menu_widgets.dart`) - icon in brass, serif title, one-line grey subtitle, trailing chevron. Reuse this tile for any new admin menu entry rather than hand-rolling another `ListTile` variant.
 
-**Known gap, flagged rather than silently left out**: the top-level Super Admin tiles (Users, Roles, System, Store, Development, Designer, Directory, Parishes) are real `GoRoute`s (`/super-admin/users` etc.) and use `AppPageHeader`, but the four reached through `AdminSectionHost` (Audit Log, Logs, Security, Developer Hub) are not - they're pushed with a plain `Navigator.push(MaterialPageRoute(...))`, have no URL of their own, and `AdminSectionHost` hand-rolls its own small header instead of using `AppPageHeader` or registering Help content. Same app, not yet meeting its own standard. Worth fixing, not fixed as part of today's write-up (today was documentation only, per the project owner's own instruction).
+**Gap closed, 2026-12-27**: the four reached through `AdminSectionHost` (Audit Log, Logs, Security, Developer Hub) used to be pushed with a plain `Navigator.push(MaterialPageRoute(...))`, with no URL of their own, and `AdminSectionHost` hand-rolled its own small header instead of using `AppPageHeader` or registering Help content - flagged here on first write-up as the one gap even in CatholicSA itself. Now real `GoRoute`s (`/super-admin/audit-log`, `/super-admin/logs`, `/super-admin/security`, `/super-admin/developer-hub`), and `AdminSectionHost` uses `AppPageHeader` + registers a Help-rail summary (the same sentence already written for each one's `AdminMenuCard` tile, not new copy) - the same fix pattern as every other page in this document.
 
 ## The theming contract
 
@@ -46,7 +46,7 @@ The proof this is possible without flattening every app into looking the same: `
 | | CatholicSA | iLapha (elapha_app) | eFundaSA (LMS app) |
 |---|---|---|---|
 | Router | `go_router` + `StatefulShellRoute` | Plain `MaterialApp(home: ...)`, `Navigator`/`MaterialPageRoute` | Plain `MaterialApp(home: ...)`, `Navigator`/`MaterialPageRoute` |
-| Pages have real URLs | Mostly (see admin-tile gap above) | No | No |
+| Pages have real URLs | Yes (admin-tile gap above closed 2026-12-27) | No | No |
 | Per-page Help panel | Yes (`HelpRailContent`, summary + items + docs link) | No - one global "?" button opens a single app-wide help sheet (WhatsApp/Call/Chat support/Messages/Emergency/language/text size/terms/privacy), not page-aware | No dedicated help system found at all yet |
 | Chat | `efunda_chat`, inline rail (`ChatRailContent` + `ChatShortcut`) | `efunda_chat`, reached via the global help sheet's "Chat support"/"Messages" items | `efunda_chat`, under `features/chat/` - not yet surveyed in the same depth |
 | Theme tokens | `AppColors` (`lib/theme/app_theme.dart`) | Not yet located in this survey | `Brand` (`lib/brand.dart`) - blue/green/grey, same "one file of constants" shape as `AppColors` |
@@ -75,7 +75,7 @@ The idea: one screen, reachable from each app's own Super Admin hub (or from a d
 
 | App | Branch/ref | Standard version | Pages total | Pages compliant | `efunda_chat` version | Last audited |
 |---|---|---|---|---|---|---|
-| CatholicSA | `main` | v1 (this doc) | ~40 | most (admin-tile gap above) | `look-0.2` (testing) | 2026-12-27 |
+| CatholicSA | `main` | v1 (this doc) | ~40 | most (admin-tile gap closed 2026-12-27) | `look-0.2` (testing) | 2026-12-27 |
 | iLapha | - | not yet | - | - | `main` | not yet |
 | eFundaSA/LMS | - | not yet | - | - | - | not yet |
 

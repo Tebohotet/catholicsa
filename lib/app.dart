@@ -40,6 +40,10 @@ import 'screens/super_admin_development_screen.dart';
 import 'screens/super_admin_designer_screen.dart';
 import 'screens/super_admin_directory_screen.dart';
 import 'screens/super_admin_parishes_screen.dart';
+import 'screens/logs_section.dart';
+import 'screens/security_section.dart';
+import 'screens/developer_hub_screen.dart';
+import 'widgets/super_admin_menu_widgets.dart';
 import 'screens/messaging/open_chat_screen.dart';
 import 'screens/priest_profile_screen.dart';
 import 'screens/user_profile_screen.dart';
@@ -424,6 +428,52 @@ GoRouter _buildAppRouter() {
         GoRoute(path: '/super-admin/designer', builder: (context, state) => const SuperAdminGate(title: 'Designer', child: SuperAdminDesignerScreen())),
         GoRoute(path: '/super-admin/directory', builder: (context, state) => const SuperAdminGate(title: 'Directory', child: SuperAdminDirectoryScreen())),
         GoRoute(path: '/super-admin/parishes', builder: (context, state) => const SuperAdminGate(title: 'Parishes & Churches', child: SuperAdminParishesScreen())),
+        // 2026-12-27: these 4 used to be reached only by Navigator.push from
+        // super_admin_hub_screen.dart, with no URL of their own - see
+        // developer-site/design/page-standard.md's own "known gap" callout
+        // (and AdminSectionHost's updated doc comment, widgets/super_admin_menu_widgets.dart,
+        // for why its header changed too). Real GoRoutes now, same as every
+        // other Super Admin tile above - subtitle text matches each tile's
+        // own AdminMenuCard subtitle exactly, not a reworded copy.
+        GoRoute(
+          path: '/super-admin/audit-log',
+          builder: (context, state) => const SuperAdminGate(
+            title: 'Audit Log',
+            child: AdminSectionHost(
+              title: 'Audit Log',
+              subtitle: 'Read-only record of every Super Admin / Developer / Designer / Auditor role grant and revoke.',
+              child: AuditLogSection(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/super-admin/logs',
+          builder: (context, state) => const SuperAdminGate(
+            title: 'Logs',
+            child: AdminSectionHost(
+              title: 'Logs',
+              subtitle: 'Every crash and error the app itself caught, signed in or not - the project owner\'s own '
+                  '"just go to the logs and see if all went well" ask.',
+              child: LogsSection(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/super-admin/security',
+          builder: (context, state) => const SuperAdminGate(
+            title: 'Security',
+            child: AdminSectionHost(
+              title: 'Security',
+              subtitle: 'Every sign-in, failed sign-in and sign-out, plus who is on the site right now (signed in or not) '
+                  'and on which page - the project owner\'s own "so that I can easy spot brut force" ask.',
+              child: SecuritySection(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/super-admin/developer-hub',
+          builder: (context, state) => const SuperAdminGate(title: 'Developer Hub', child: DeveloperHubScreen()),
+        ),
         // The 4 bottom-nav tabs - nested one level deeper than everything
         // else above, the one place that still needs its own preserved
         // per-branch Navigator/state (so switching Map -> Browse -> Map

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'super_admin_panel_screen.dart';
 import 'super_admin_users_screen.dart';
 import 'super_admin_system_screen.dart';
@@ -7,9 +8,6 @@ import 'super_admin_development_screen.dart';
 import 'super_admin_designer_screen.dart';
 import 'super_admin_directory_screen.dart';
 import 'super_admin_parishes_screen.dart';
-import 'logs_section.dart';
-import 'security_section.dart';
-import 'developer_hub_screen.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
@@ -96,41 +94,37 @@ class SuperAdminHubScreen extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SuperAdminParishesScreen())),
                   ),
                   const SizedBox(height: 8),
+                  // 2026-12-27: these 4 used to be Navigator.push(MaterialPageRoute(...))
+                  // with no URL of their own - see developer-site/design/page-standard.md's
+                  // own "known gap" callout. Real GoRoutes now (app.dart), same as every
+                  // other tile on this hub - context.push so the address bar/back button/
+                  // deep link all work the same way the rest of the app already does.
                   AdminMenuCard(
                     icon: Icons.history,
                     title: 'Audit Log',
                     subtitle: 'Read-only record of every Super Admin / Developer / Designer / Auditor role grant and revoke.',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(
-                      title: 'Audit Log',
-                      child: AuditLogSection(),
-                    ))),
+                    onTap: () => context.push('/super-admin/audit-log'),
                   ),
                   const SizedBox(height: 8),
                   AdminMenuCard(
                     icon: Icons.bug_report_outlined,
                     title: 'Logs',
                     subtitle: 'Every crash and error the app itself caught, signed in or not - the project owner\'s own "just go to the logs and see if all went well" ask.',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(
-                      title: 'Logs',
-                      child: LogsSection(),
-                    ))),
+                    onTap: () => context.push('/super-admin/logs'),
                   ),
                   const SizedBox(height: 8),
                   AdminMenuCard(
                     icon: Icons.security,
                     title: 'Security',
                     subtitle: 'Every sign-in, failed sign-in and sign-out, plus who is on the site right now (signed in or not) and on which page - the project owner\'s own "so that I can easy spot brut force" ask.',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionHost(
-                      title: 'Security',
-                      child: SecuritySection(),
-                    ))),
+                    onTap: () => context.push('/super-admin/security'),
                   ),
                   const SizedBox(height: 8),
                   AdminMenuCard(
                     icon: Icons.dashboard_customize_outlined,
                     title: 'Developer Hub',
                     subtitle: 'The progress log, live GitHub build/PR status, and your own notes and priority flags - the project owner\'s own "something like ClickUp, but for the app" ask.',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperHubScreen())),
+                    onTap: () => context.push('/super-admin/developer-hub'),
                   ),
                 ],
               ),
