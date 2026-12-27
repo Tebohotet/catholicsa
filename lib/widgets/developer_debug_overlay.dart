@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/view_as_role_provider.dart';
+import '../providers/page_header.dart' show chatOwnChromeActive;
 import '../theme/app_theme.dart';
 import '../app.dart';
 import '../screens/our_item_page.dart';
@@ -45,13 +46,33 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
     final isDev = isDevAsync.maybeWhen(data: (v) => v, orElse: () => false);
     final viewAs = ref.watch(viewAsRoleProvider);
 
-    return Stack(
+    // 2026-12-27, project owner's own report ("only dev tools please put up
+    // also") - same root cause _collapsed was already added for on
+    // 2026-12-23 (this overlay's fixed bottom:90 landing on top of Chat's
+    // own compose bar, which has no bottom nav reserving space for it the
+    // way every other page does - see RailQuickButtons.liftForOwnChrome's
+    // own doc comment, side_rails.dart, for the matching fix on the Help/
+    // Chat quick buttons on the opposite corner), still not actually fixed
+    // by that toggle - it just gave a way to get it out of the way by hand
+    // each time, rather than it never being in the way to begin with.
+    // chatOwnChromeActive (providers/page_header.dart) republishes
+    // HomeShell's own chatDrawsOwnHeader bool from outside the Router tree
+    // this overlay sits above (see that notifier's own doc comment for
+    // why a BuildContext-based read can't work here the way it does in
+    // home_screen.dart). 68 is the same lift RailQuickButtons uses, same
+    // estimate, same caveat: please check this clears the composer on an
+    // actual phone and say if it needs adjusting.
+    return ValueListenableBuilder<bool>(
+      valueListenable: chatOwnChromeActive,
+      builder: (context, liftForChatComposer, _) {
+        final bottomOffset = liftForChatComposer ? 158.0 : 90.0;
+        return Stack(
       children: [
         widget.child,
         if (isDev && _collapsed)
           Positioned(
             right: 12,
-            bottom: 90,
+            bottom: bottomOffset,
             child: GestureDetector(
               onTap: () => setState(() => _collapsed = false),
               child: Opacity(
@@ -68,7 +89,7 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
         if (isDev && !_collapsed)
           Positioned(
             right: 12,
-            bottom: 90,
+            bottom: bottomOffset,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -152,6 +173,8 @@ class _DeveloperDebugOverlayState extends ConsumerState<DeveloperDebugOverlay> {
             ),
           ),
       ],
+        );
+      },
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_header.dart' show closeOpenRailQuickSheet;
 
 /// Screens at least this wide get the persistent side rails (help on the
 /// left, chat on the right - see HomeShell). Narrower than this (most
@@ -224,6 +225,18 @@ class RailQuickButtons extends StatelessWidget {
   });
 
   void _open(BuildContext context, String title, Widget content) {
+    // 2026-12-27, project owner's own report ("This help doesn't close
+    // even if the screen changes. Auto close for it") - see
+    // closeOpenRailQuickSheet's own doc comment (providers/page_header.dart)
+    // for the full shape: register a closer the moment this sheet opens,
+    // clear it again the moment it closes by ANY means (including
+    // HomeShell's own forced pop below), so a stale closer never fires
+    // against a sheet that isn't showing anymore.
+    final navigator = Navigator.of(context);
+    void closeThis() {
+      if (navigator.mounted) navigator.maybePop();
+    }
+    closeOpenRailQuickSheet.value = closeThis;
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.paperDark,
@@ -249,7 +262,9 @@ class RailQuickButtons extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (identical(closeOpenRailQuickSheet.value, closeThis)) closeOpenRailQuickSheet.value = null;
+    });
   }
 
   @override

@@ -193,13 +193,24 @@ class _ChatRailContentState extends State<ChatRailContent> {
   void _openConversation(String id) {
     if (!mounted) return;
     if (widget.closesOnOpen) {
-      // Same "capture the Navigator before popping, use its own .context
-      // afterwards" pattern _RailNewChatSheetState uses just below for its
-      // own nested sheet - a BuildContext already mid-pop isn't safe to
-      // push through.
+      // 2026-12-27, project owner's own report ("the app becomes just
+      // white after I select a person on mobile" - specifically through
+      // this on-screen Chat icon; "the other chat works", confirmed
+      // against the full /chat inbox, which never runs this branch at
+      // all): this used to pop this sheet's own route and immediately
+      // push '/chat/$id' on the very same Navigator - racing the sheet's
+      // own reverse (closing) transition against go_router rebuilding
+      // that Navigator's page list for the new route, landing on a blank
+      // frame on mobile web. Pushing first instead builds the real page
+      // in UNDERNEATH this still-open sheet - invisible, since the sheet
+      // is opaque - then popping just reveals it with the sheet's own
+      // ordinary dismiss animation; nothing left to race. ChatRoutes.thread
+      // (not a hand-written '/chat/$id') matches every other call site in
+      // this file after 2026-12-25's full-screen buttons added it.
       final navigator = Navigator.of(context);
+      final chatContext = navigator.context;
+      ChatRoutes.open(chatContext, ChatRoutes.thread(id));
       navigator.pop();
-      navigator.context.push('/chat/$id');
     } else {
       setState(() => _openId = id);
     }

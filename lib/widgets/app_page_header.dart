@@ -3,6 +3,26 @@ import '../theme/app_theme.dart';
 import 'profile_menu_button.dart';
 import 'app_logo.dart';
 
+/// 2026-12-27, project owner's own report ("Fix the side panels to match
+/// other pages not to go to the top, check that in all the pages") - every
+/// screen that renders this header INLINE (not through PageHeaderRegistrar's
+/// own above-the-Stack slot - see that file's own doc comment) left
+/// HomeShell's Help/Chat rail starting at the very top of the Stack, which
+/// visually covers this header's own back button and logo once the rail is
+/// expanded, confirmed by grepping for every file that constructs
+/// AppPageHeader without also using PageHeaderRegistrar (roughly two dozen
+/// screens: every Super Admin screen, Events, Shop, the My Sales/Donations/
+/// Listings/Orders/Bible notes & bookmarks screens, Know Your Stuff, the PDF
+/// viewer, Messages inbox, Payment Gateway Settings, the server-driven page
+/// screen...). This is a best-effort estimate of this header's own rendered
+/// height, read from the fixed padding/row sizes below (12 + 20 Container
+/// padding, ~21 logo row, ~48 back-button row, ~19 for a one-line subtitle),
+/// not measured on a real build - generous enough to clear a one-line
+/// subtitle; a wrapped two-line subtitle may still leave a little overlap.
+/// Please say if any specific page still looks wrong once this is live -
+/// see home_screen.dart's own use of this for the actual fix.
+const kInlineAppPageHeaderOffset = 124.0;
+
 /// The one shared header every non-tab-root screen should use from here
 /// on - 2026-12-14, the project owner's own ask: "if the page is missing
 /// the header and the footer, or even changing that should be at one
