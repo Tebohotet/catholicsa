@@ -96,6 +96,42 @@ final activeTabIndex = ValueNotifier<int?>(null);
 /// on - the exact "full screen then move to another page" bug report.
 final fullScreenRailsHiddenForTab = ValueNotifier<int?>(null);
 
+/// 2026-12-27, project owner's own report ("only dev tools please put up
+/// also" - i.e. the diagnostics/page-management/role-switcher icons from
+/// DeveloperDebugOverlay need the same fix RailQuickButtons just got).
+/// DeveloperDebugOverlay wraps the whole app's navigator content from
+/// app.dart's own MaterialApp.router builder, OUTSIDE the Router/
+/// GoRouterState tree entirely, so it has no BuildContext-based way to
+/// read the current route the way HomeShell itself does. Same plain
+/// global ValueNotifier shape as activeTabIndex just above, for the same
+/// reason: HomeShell already computes chatDrawsOwnHeader correctly on
+/// every build (see home_screen.dart), this just republishes that one
+/// bool somewhere DeveloperDebugOverlay can actually listen to it from.
+/// Set via setNotifierSafely, not a raw assignment, unlike activeTabIndex
+/// above - its own listener (PageHeaderRegistrar) already defers its own
+/// reaction with its own addPostFrameCallback, but DeveloperDebugOverlay
+/// is a plain ValueListenableBuilder with no such guard of its own, and it
+/// sits ABOVE HomeShell in the tree (an already-built ancestor, not a
+/// not-yet-built descendant) - the exact direction setNotifierSafely's own
+/// doc comment above warns is unsafe to notify synchronously mid-build.
+final chatOwnChromeActive = ValueNotifier<bool>(false);
+
+/// 2026-12-27, project owner's own report ("This help doesn't close even
+/// if the screen changes. Auto close for it" - with a screenshot of the
+/// Help bottom sheet still open over the Readings tab, its own content
+/// having already updated to match wherever the person actually navigated
+/// to next, see HelpRailContent's own ValueListenableBuilder on
+/// currentPageHelpMenu - so the CONTENT was never stale, only the sheet
+/// itself stayed open uninvited). RailQuickButtons (side_rails.dart) sets
+/// this to a closure that pops its own currently-open sheet the moment
+/// [_open] shows one, and clears it again once that sheet closes on its
+/// own (swipe-down, tapping outside, or a conversation being opened - see
+/// rail_panels.dart). HomeShell calls and clears whatever's here the
+/// moment the real path changes (see its own _lastTrackedPath block) -
+/// same "one real navigation = one hook" reasoning PresenceService.touch
+/// and SecurityLogService.recordPageView already use right there.
+final closeOpenRailQuickSheet = ValueNotifier<VoidCallback?>(null);
+
 void registerPageHeader(Widget header) {
   // TEMP diagnostic 2026-12-24 - tracing the "header stuck on the previous
   // page" bug live, to be removed the moment this confirms (or rules out)

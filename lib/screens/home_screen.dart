@@ -17,6 +17,7 @@ import '../diagnostics/page_registry.dart';
 import '../widgets/side_rails.dart';
 import '../widgets/rail_panels.dart';
 import '../widgets/page_help_content.dart';
+import '../widgets/app_page_header.dart' show kInlineAppPageHeaderOffset;
 import 'map_screen.dart' show mapIsShowingMapNotifier;
 import '../app.dart';
 
@@ -353,6 +354,17 @@ class _HomeShellState extends State<HomeShell> {
     final onChatRoute = path == '/chat' || path.startsWith('/chat/');
     const chatPagesWithAppHeader = {'/chat', '/chat/help', '/chat/helpdesk', '/chat/reports', '/chat/legal'};
     final chatDrawsOwnHeader = onChatRoute && !chatPagesWithAppHeader.contains(path);
+    // 2026-12-27 - see chatOwnChromeActive's own doc comment
+    // (providers/page_header.dart): republishes this same bool somewhere
+    // DeveloperDebugOverlay (which sits outside this whole Router tree) can
+    // actually read it from. setNotifierSafely, not a raw assignment like
+    // activeTabIndex just below - DeveloperDebugOverlay sits ABOVE this
+    // whole shell (an already-built ancestor by the time this build runs),
+    // not a not-yet-built descendant, so notifying it synchronously here
+    // would be the exact "setState()/markNeedsBuild() called during build"
+    // trap setNotifierSafely's own doc comment (page_header.dart) exists to
+    // avoid.
+    setNotifierSafely(chatOwnChromeActive, chatDrawsOwnHeader);
     final realIndex = _realTabIndexForPath(path);
     // Set synchronously, every build (not deferred) - see activeTabIndex's
     // own doc comment in page_header.dart for why this exists: each of the
@@ -397,6 +409,18 @@ class _HomeShellState extends State<HomeShell> {
       // only ever tracks signed-in accounts, so this is the one place that
       // also sees an unidentified visitor and which page they're on.
       WidgetsBinding.instance.addPostFrameCallback((_) => SecurityLogService.recordPageView(path));
+      // 2026-12-27, project owner's own report ("This help doesn't close
+      // even if the screen changes. Auto close for it") - same hook again:
+      // a real navigation happened, so if RailQuickButtons' phone-mode
+      // Help/Chat sheet (side_rails.dart) is currently open, close it
+      // rather than leave it floating over whatever page the person
+      // actually meant to go look at. See closeOpenRailQuickSheet's own
+      // doc comment (providers/page_header.dart) for the full shape.
+      final closeQuickSheet = closeOpenRailQuickSheet.value;
+      if (closeQuickSheet != null) {
+        closeOpenRailQuickSheet.value = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => closeQuickSheet());
+      }
     }
 
     // A Column, not just the NavigationBar directly - the mini
@@ -517,7 +541,34 @@ class _HomeShellState extends State<HomeShell> {
                       // going back" fix, same reasoning: swap for
                       // SizedBox.shrink(), never touch widget.child's own
                       // position above.
-                      Positioned(
+                      // 2026-12-27, project owner's own report ("Fix the side
+                      // panels to match other pages not to go to the top,
+                      // check that in all the pages") - 2026-12-26's fix
+                      // right below only ever covered efunda_chat's own
+                      // bare-chrome pages. Every other screen that draws
+                      // AppPageHeader inline rather than through
+                      // PageHeaderRegistrar's own above-the-Stack slot (see
+                      // kInlineAppPageHeaderOffset's own doc comment,
+                      // app_page_header.dart, for the full confirmed list)
+                      // left this rail starting at the very top of the Stack
+                      // too - which, since this Positioned paints AFTER
+                      // widget.child, visually covers that page's own back
+                      // button and logo whenever the rail is expanded.
+                      // currentPageHeader is null on exactly those pages
+                      // (they never call PageHeaderRegistrar - see that
+                      // notifier's own doc comment, providers/page_header.dart),
+                      // so it doubles as "does this page already have a
+                      // header rendered above me" without a second,
+                      // separate registration just for this. Listening here
+                      // (not just reading .value once) matters: that
+                      // notifier is set a frame after the new page's own
+                      // build, same timing currentPageHelpMenu below already
+                      // needs its own ValueListenableBuilder for - reading
+                      // it once here would show the previous page's stale
+                      // value for that one frame.
+                      ValueListenableBuilder<Widget?>(
+                        valueListenable: currentPageHeader,
+                        builder: (context, registeredHeader, _) => Positioned(
                         left: 0,
                         // 2026-12-26, project owner's own report ("the help
                         // goes up to the top"): a conversation and the other
@@ -526,7 +577,9 @@ class _HomeShellState extends State<HomeShell> {
                         // beside it, over its back button. Chat pages with
                         // this app's own header (/chat, Get help, Helpdesk,
                         // Reports, Legal) put it in the slot above instead.
-                        top: chatDrawsOwnHeader ? (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight) : 0,
+                        top: chatDrawsOwnHeader
+                            ? (Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight)
+                            : (registeredHeader == null ? kInlineAppPageHeaderOffset : 0.0),
                         bottom: 0,
                         child: ValueListenableBuilder<int?>(
                           valueListenable: fullScreenRailsHiddenForTab,
@@ -570,7 +623,7 @@ class _HomeShellState extends State<HomeShell> {
                             );
                           },
                         ),
-                      ),
+                      )),
                       // Same ask, the sign-in half of it ("hide it, when
                       // the user clicks on it prompt them to sign in"): a
                       // signed-out visitor can't use the conversation list
