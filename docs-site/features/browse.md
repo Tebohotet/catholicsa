@@ -1,5 +1,7 @@
 # Browse (Province → Diocese → Parish → Church)
 
+[→ Open Browse in the app](https://catholicsa.co.za/#/browse)
+
 Browse is the app's full directory - tap down through Province, then Diocese, then Parish, then Church, like folders inside folders. If a level only has one option (a province with a single diocese, say), the app skips straight past it instead of making you tap through an empty choice.
 
 ## Anyone can look around

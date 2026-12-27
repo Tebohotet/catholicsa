@@ -199,12 +199,28 @@ class RailQuickButtons extends StatelessWidget {
   // same way Help already was, rather than shown then immediately refused).
   final bool showHelp;
   final bool showChat;
+  // 2026-12-27, project owner's own report: on a conversation thread
+  // (efunda_chat's own ChatThread, which draws its own message composer
+  // fixed to the bottom of this same slot - see chatDrawsOwnHeader in
+  // home_screen.dart, the same flag already used to make room for its own
+  // header above), these two buttons used to sit at the same fixed
+  // left:12/bottom:12 corner as everywhere else and ended up floating
+  // right over the composer's own text field and mic button - "it hides
+  // other buttons," in the project owner's own words. Not moved all the
+  // way to the top (their own next line: "does not have to go to the
+  // top") - just lifted clear of whatever's already anchored to this
+  // slot's bottom edge. 80 is a best-effort estimate of the composer's
+  // own height from reading the code, not something seen rendered live -
+  // please check this looks right on an actual phone and say if it needs
+  // adjusting either way.
+  final bool liftForOwnChrome;
   const RailQuickButtons({
     super.key,
     required this.helpContent,
     required this.chatContent,
     this.showHelp = true,
     this.showChat = true,
+    this.liftForOwnChrome = false,
   });
 
   void _open(BuildContext context, String title, Widget content) {
@@ -240,7 +256,7 @@ class RailQuickButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned(
       left: 12,
-      bottom: 12,
+      bottom: liftForOwnChrome ? 80 : 12,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

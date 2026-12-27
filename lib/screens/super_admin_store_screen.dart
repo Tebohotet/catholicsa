@@ -4,6 +4,7 @@ import '../widgets/admin_crud_section.dart';
 import '../widgets/super_admin_menu_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_page_header.dart';
+import '../providers/page_help_menu.dart';
 
 class SuperAdminStoreScreen extends StatelessWidget {
   const SuperAdminStoreScreen({super.key});
@@ -17,6 +18,7 @@ class SuperAdminStoreScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const AppPageHeader(title: 'Store', subtitle: 'National marketplace fee and settings.'),
+            const PageHelpMenuRegistrar(pageName: 'Store', items: [], summary: 'National marketplace fee and settings.'),
             Expanded(
               child: CenteredContent(
               child: ListView(

@@ -1,5 +1,7 @@
 # About this app
 
+[→ Open About in the app](https://catholicsa.co.za/#/about)
+
 CatholicSA started as a simple question: on a Sunday, if you've missed Mass at your usual church, can you find the nearest one and actually make it in time? From there it grew into a fuller directory and toolkit for parishes, aiming to do for every parish in the country - and eventually beyond - what a few dioceses already do well on their own.
 
 ## What it covers today

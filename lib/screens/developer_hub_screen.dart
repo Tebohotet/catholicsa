@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../services/dev_log_service.dart';
 import '../theme/app_theme.dart';
+import '../providers/page_help_menu.dart';
+import '../widgets/app_page_header.dart';
 
 /// The project owner's own ask, 2026-12-22, verbatim: "I want to view the
 /// Current on app as a developer, to see the progress... what we did, for
@@ -302,24 +304,49 @@ class _DeveloperHubScreenState extends State<DeveloperHubScreen> {
     );
   }
 
+  // 2026-12-27, bringing this in line with developer-site/design/page-standard.md
+  // (this app's own cross-app page standard): used to be a bare
+  // Scaffold(appBar: AppBar(title: Text('Developer Hub'))) - Flutter's
+  // plain default app bar, no stone theme, no subtitle, no profile
+  // menu, and nothing registered for the Help rail - a real gap,
+  // flagged in that doc rather than carried forward unfixed. Same
+  // AppPageHeader + PageHelpMenuRegistrar pattern every other page
+  // uses now; the subtitle/summary text is the same one line already
+  // written for this page's own AdminMenuCard tile on the Super Admin
+  // hub (see super_admin_hub_screen.dart), reused rather than invented.
+  static const _subtitle =
+      'The progress log, live GitHub build/PR status, and your own notes and priority flags - '
+      'the project owner\'s own "something like ClickUp, but for the app" ask.';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Developer Hub')),
-      body: _loadingLog
-          ? const Center(child: CircularProgressIndicator())
-          : CenteredContent(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _buildLiveStatusCard(),
-                  const SizedBox(height: 16),
-                  const Text('Progress log', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 8),
-                  ..._entries.map(_buildEntryCard),
-                ],
-              ),
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppPageHeader(title: 'Developer Hub', subtitle: _subtitle),
+            const PageHelpMenuRegistrar(pageName: 'Developer Hub', items: [], summary: _subtitle),
+            Expanded(
+              child: _loadingLog
+                  ? const Center(child: CircularProgressIndicator())
+                  : CenteredContent(
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          _buildLiveStatusCard(),
+                          const SizedBox(height: 16),
+                          const Text('Progress log', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const SizedBox(height: 8),
+                          ..._entries.map(_buildEntryCard),
+                        ],
+                      ),
+                    ),
             ),
+          ],
+        ),
+      ),
     );
   }
 }

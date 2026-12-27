@@ -1,5 +1,7 @@
 # Privacy & sharing
 
+[→ Open the privacy policy in the app](https://catholicsa.co.za/#/privacy-policy)
+
 A short, honest summary of who can see what.
 
 ## Browsing

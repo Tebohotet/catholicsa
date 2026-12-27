@@ -1,5 +1,7 @@
 # Know Your Stuff
 
+[→ Open Know Your Stuff in the app](https://catholicsa.co.za/#/know-your-stuff)
+
 Know Your Stuff is a set of short, bite-sized lessons on the faith - prayers worth knowing by heart, what the things you see in a church actually mean, and how to carry yourself at Mass. It's aimed at anyone new to the Church, or anyone who'd like a refresher, and it's reached from a banner on the Readings tab.
 
 ## How it works

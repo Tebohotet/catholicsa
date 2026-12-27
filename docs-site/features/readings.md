@@ -1,5 +1,7 @@
 # Readings
 
+[→ Open Readings in the app](https://catholicsa.co.za/#/readings)
+
 Readings shows that day's Mass readings - First Reading, Responsorial Psalm, a Second Reading on days that have one, and the Gospel - plus a short reflection and the prayers of the faithful. The readings are the same for the whole country; they don't change parish to parish.
 
 ## Finding a different day

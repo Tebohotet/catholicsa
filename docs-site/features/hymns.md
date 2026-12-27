@@ -1,5 +1,7 @@
 # Hymns
 
+[→ Open Hymns in the app](https://catholicsa.co.za/#/hymns)
+
 Hymns is a searchable hymn book - over 200 Catholic hymns, each with its real sheet music, and audio or lyrics where we have them. Tap a hymn to open it; the sheet music opens right there in the app, so nothing downloads to your device.
 
 ## This isn't the same as a church's Song Book

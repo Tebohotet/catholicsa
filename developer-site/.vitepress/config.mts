@@ -52,6 +52,7 @@ export default defineConfig({
         items: [
           { text: 'Brand & logo', link: '/design/brand-and-logo' },
           { text: 'Colors & type', link: '/design/colors-and-type' },
+          { text: 'Page standard (cross-app)', link: '/design/page-standard' },
         ],
       },
       {

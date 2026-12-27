@@ -1,5 +1,7 @@
 # Bible
 
+[→ Open the Bible in the app](https://catholicsa.co.za/#/bible)
+
 Bible gives you the full text, in the **Douay-Rheims** translation - the Catholic translation this app uses throughout, including for the daily Mass readings. You can open it two ways: by tapping a reading's citation elsewhere in the app (Readings, a reading's cross-references), or by browsing it directly - pick a book, then a chapter.
 
 ## Reading
