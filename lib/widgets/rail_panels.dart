@@ -6,6 +6,7 @@ import 'package:efunda_chat/efunda_chat.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 import '../providers/page_help_menu.dart';
+import '../providers/page_header.dart' show closeOpenRailQuickSheet;
 
 /// Content shown inside the help/drill-down rail (left) - reads whatever
 /// HomeShell last registered via registerPageHelpMenu for the current
@@ -83,7 +84,28 @@ class HelpRailContent extends StatelessWidget {
             // "About this page" underneath - reads centered, matching the
             // summary paragraph above it.
             ...menu.items.map((item) => InkWell(
-                  onTap: item.onTap,
+                  // 2026-12-28, project owner's own report ("chat settings
+                  // screen not hiding when chat settings is selected") -
+                  // several of these items (Chat settings, Get help) open
+                  // their OWN separate dialog/bottom sheet rather than
+                  // navigating to a real page (see page_help_content.dart) -
+                  // nothing go_router sees as "a real navigation", so
+                  // HomeShell's own path-change auto-close (home_screen.dart's
+                  // _lastTrackedPath block) never has a reason to fire, and
+                  // this rail's own sheet (phone/narrow screens, see
+                  // RailQuickButtons) just sat there, stacked underneath
+                  // whatever just opened on top of it. Closing it here first,
+                  // for every item uniformly rather than patching each one
+                  // that happens to open something of its own, matches
+                  // closeOpenRailQuickSheet's whole point (providers/
+                  // page_header.dart) - a safe no-op on the permanent
+                  // wide-screen rail (nothing ever sets it there) and for an
+                  // item that pushes a real page too (home_screen.dart's own
+                  // hook finds it already cleared and does nothing).
+                  onTap: () {
+                    closeOpenRailQuickSheet.value?.call();
+                    item.onTap();
+                  },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                     child: Row(

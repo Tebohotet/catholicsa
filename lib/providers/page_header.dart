@@ -205,7 +205,35 @@ class PageHeaderRegistrar extends StatelessWidget {
         // this builder was called with) in case it changed again before
         // this callback actually runs.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (activeTabIndex.value == tabIndex) registerPageHeader(header);
+          // 2026-12-28, project owner's own screenshot (Hymns' own header
+          // still showing, with a hymn's own PDF-viewer header stacked
+          // right underneath it, both on screen at once after opening a
+          // hymn's sheet music): _realTabIndexForPath (home_screen.dart)
+          // matches by PATH PREFIX ('/hymns/pdf' is still tab 3, same as
+          // '/hymns' itself), on purpose - the bottom nav should stay on
+          // Hymns while looking at one of its own hymns. But that also
+          // means activeTabIndex never actually CHANGES when a page like
+          // that gets pushed on top within this same tab, so this
+          // ValueListenableBuilder never re-fires from that alone - the
+          // only way this stale re-registration was still happening was
+          // this tab's OWN root screen (Hymns, Map, Browse, Readings)
+          // rebuilding for some unrelated reason (a Firestore stream, its
+          // own setState) while sitting mounted-but-buried underneath that
+          // pushed page, which reruns this very callback and, finding
+          // activeTabIndex still equal to its own tabIndex, happily put
+          // its own stale header right back - clobbering whatever the page
+          // actually on screen had put there instead (if anything).
+          // Exactly the bug the tabIndex == null branch above was already
+          // guarded against (see its own 2026-12-24 fix note) - this
+          // branch just never got the same guard, since it hadn't come up
+          // yet for a tab root specifically. ModalRoute.of(context) here
+          // is this tab's own root route (whichever Navigator actually
+          // owns it); isCurrent is only true while nothing's been pushed
+          // on top of it within that same Navigator.
+          if (!context.mounted) return;
+          if (activeTabIndex.value == tabIndex && (ModalRoute.of(context)?.isCurrent ?? true)) {
+            registerPageHeader(header);
+          }
         });
         return const SizedBox.shrink();
       },
