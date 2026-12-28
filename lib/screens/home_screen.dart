@@ -742,15 +742,45 @@ class _HomeShellState extends State<HomeShell> {
                                       // while this sheet happens to be open
                                       // (e.g. a chat notification tapped
                                       // behind it), onFullPage closes the
-                                      // sheet the same way closesOnOpen does
-                                      // - Navigator.of(context) here is the
-                                      // HomeShell's own long-lived context,
-                                      // not the sheet's, which is fine: this
-                                      // app has one Navigator, and .pop()
-                                      // always closes whatever is currently
-                                      // on top of it (the sheet, if showing).
+                                      // sheet the same way closesOnOpen does.
+                                      //
+                                      // 2026-12-28, project owner's own
+                                      // report, still reproducing after the
+                                      // closesOnOpen push-before-pop fix
+                                      // ("I select a person on mobile ...
+                                      // the app becomes just white") - this
+                                      // used to be a raw Navigator.of(context)
+                                      // .pop(), which always closes whatever
+                                      // is CURRENTLY ON TOP of this app's one
+                                      // Navigator. ChatShortcut only calls
+                                      // onFullPage once ChatPresence sees a
+                                      // full chat page on screen - which,
+                                      // for this exact sheet, is the very
+                                      // page closesOnOpen just pushed and
+                                      // already popped the sheet for. By the
+                                      // time that notification arrives (a
+                                      // frame or more later - see
+                                      // ChatPresence._set's own
+                                      // addPostFrameCallback), the sheet is
+                                      // long gone and the new /chat/:id page
+                                      // is the only thing left on top - so
+                                      // this was popping the page it had
+                                      // just opened, not the sheet, right as
+                                      // it tried to appear. closeOpenRailQuickSheet
+                                      // (providers/page_header.dart) already
+                                      // tracks exactly one still-open sheet's
+                                      // own closer and clears itself the
+                                      // moment that sheet closes by ANY means
+                                      // (including closesOnOpen's own pop,
+                                      // see side_rails.dart's _open) - reusing
+                                      // it here instead of a blind pop means
+                                      // this is a no-op whenever closesOnOpen
+                                      // already did the job, and still closes
+                                      // the sheet itself (not whatever's on
+                                      // top) for the genuine "something else
+                                      // opened a full page behind it" case.
                                       chatContent: ChatShortcut(
-                                        onFullPage: () => Navigator.of(context).pop(),
+                                        onFullPage: () => closeOpenRailQuickSheet.value?.call(),
                                         child: const ChatRailContent(closesOnOpen: true),
                                       ),
                                       showHelp: helpAllowed && menu != null && menu.hasContent,
