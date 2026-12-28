@@ -56,6 +56,21 @@ const kInlineAppPageHeaderOffset = 124.0;
 class AppPageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+  // 2026-12-28, project owner's own report + screenshot (a hymn's own
+  // name - "All People That On Earth Do Dwell" - used as this header's
+  // [title], wrapped across 4 lines, pushing [actions] down with it since
+  // they share the title's own Row): a specific item's own, possibly long
+  // name was never what this header's [title] was meant to hold - every
+  // OTHER screen using this widget passes a short, fixed page name
+  // (Account, Browse, a church's "About" page...) that never wraps. The
+  // fix the project owner asked for isn't a smarter title - it's not
+  // putting the long name there at all: [title] stays the page's own
+  // short name ("Hymns"), [subtitle] its usual one-line description, and
+  // the long, specific name goes here instead, its own third line, well
+  // below [actions] so it can wrap as much as it needs to without ever
+  // touching them. Null (the default) renders nothing extra - every
+  // existing call site is unaffected.
+  final String? detail;
   // Extra icon buttons, shown between the title and the profile menu -
   // e.g. Shop's own search icon. Rendered in the order given.
   final List<Widget>? actions;
@@ -76,7 +91,14 @@ class AppPageHeader extends StatelessWidget {
   // back button.
   final VoidCallback? onBack;
   const AppPageHeader(
-      {super.key, required this.title, this.subtitle, this.actions, this.showProfileMenu = true, this.showBackButton, this.onBack});
+      {super.key,
+      required this.title,
+      this.subtitle,
+      this.detail,
+      this.actions,
+      this.showProfileMenu = true,
+      this.showBackButton,
+      this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +212,17 @@ class AppPageHeader extends StatelessWidget {
               child: Text(
                 subtitle!,
                 style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
+              ),
+            ),
+          // See [detail]'s own doc comment above - its own row, below the
+          // title/actions row AND the subtitle, so a long name can wrap as
+          // far as it needs to without pushing anything else around.
+          if (detail != null)
+            Padding(
+              padding: EdgeInsets.only(left: showBack ? 48 : 16, top: 6),
+              child: Text(
+                detail!,
+                style: const TextStyle(fontFamily: appSerif, fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
         ],

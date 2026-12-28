@@ -103,7 +103,11 @@ class _HymnsScreenState extends ConsumerState<HymnsScreen> with RouteAware {
     // 2026-11-28 so refreshing while viewing a hymn's PDF keeps you
     // right here instead of resetting to About Us. See app.dart's router
     // config for where this path is actually built.
-    context.push(Uri(path: '/hymns/pdf', queryParameters: {'url': pdfUrl, 'title': title}).toString());
+    //
+    // 2026-12-28 - 'context' is new: see PdfViewerScreen's own
+    // contextTitle doc comment for why (a hymn's own name, however long,
+    // used to BE this page's whole header title).
+    context.push(Uri(path: '/hymns/pdf', queryParameters: {'url': pdfUrl, 'title': title, 'context': 'Hymns'}).toString());
   }
 
   void _showLyrics(String title, String lyrics) {
@@ -599,7 +603,7 @@ class _HymnAudioPlayerDialogState extends State<_HymnAudioPlayerDialog> {
             icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
             label: const Text('View PDF'),
             onPressed: () {
-              context.push(Uri(path: '/hymns/pdf', queryParameters: {'url': widget.pdfUrl!, 'title': widget.title}).toString());
+              context.push(Uri(path: '/hymns/pdf', queryParameters: {'url': widget.pdfUrl!, 'title': widget.title, 'context': 'Hymns'}).toString());
             },
           ),
         TextButton(

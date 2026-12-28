@@ -21,7 +21,22 @@ import '../widgets/app_page_header.dart';
 class PdfViewerScreen extends StatefulWidget {
   final String url;
   final String title;
-  const PdfViewerScreen({super.key, required this.url, required this.title});
+  // 2026-12-28, project owner's own report + screenshot (a hymn's own
+  // name used as this screen's whole header title, wrapping across 4
+  // lines and pushing the header's own icons down with it) - this screen
+  // is shared by several different callers (hymn sheet music, the Hymns
+  // admin "View original PDF" button, donation/marketplace proof-of-
+  // payment scans - see this file's own class doc comment), each handing
+  // it whatever that ONE file is actually called, which is exactly the
+  // long/unpredictable text a header title shouldn't be. Null (the
+  // default) keeps every existing caller's look exactly as it was -
+  // [title] alone, as this header's own title. Set (currently just
+  // Hymns, see hymns_screen.dart) instead puts the CALLER's own short,
+  // fixed page name here, with [title] moved down to AppPageHeader's own
+  // [detail] line instead, free to wrap as far as it needs to.
+  final String? contextTitle;
+  final String? contextSubtitle;
+  const PdfViewerScreen({super.key, required this.url, required this.title, this.contextTitle, this.contextSubtitle});
 
   @override
   State<PdfViewerScreen> createState() => _PdfViewerScreenState();
@@ -144,8 +159,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               children: [
                 if (!_fullScreen)
                   AppPageHeader(
-                    title: widget.title,
-                    subtitle: 'Hymn sheet music.',
+                    title: widget.contextTitle ?? widget.title,
+                    subtitle: widget.contextTitle != null ? (widget.contextSubtitle ?? 'Hymn sheet music.') : 'Hymn sheet music.',
+                    detail: widget.contextTitle != null ? widget.title : null,
                     actions: [
                       if (_ready) ...[
                         IconButton(
