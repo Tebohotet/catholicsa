@@ -595,9 +595,17 @@ GoRouter _buildAppRouter() {
                     // cleanly.
                     GoRoute(
                       path: 'pdf',
+                      // 2026-12-28 - 'context' is new: see PdfViewerScreen's
+                      // own contextTitle doc comment for why. Optional and
+                      // additive - the other caller of this exact screen
+                      // (donation/marketplace proof-of-payment, reached by a
+                      // plain Navigator.push rather than this route, see
+                      // admin_panel_screen.dart) never sets it, so nothing
+                      // changes there.
                       builder: (context, state) => PdfViewerScreen(
                         url: state.uri.queryParameters['url'] ?? '',
                         title: state.uri.queryParameters['title'] ?? '',
+                        contextTitle: state.uri.queryParameters['context'],
                       ),
                     ),
                   ],

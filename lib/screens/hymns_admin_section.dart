@@ -536,7 +536,12 @@ class _HymnsAdminSectionState extends State<HymnsAdminSection> {
                                   tooltip: 'View original PDF - open it alongside Play to check the audio against the actual sheet music',
                                   icon: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.stone),
                                   onPressed: () => Navigator.push(context, MaterialPageRoute(
-                                    builder: (_) => PdfViewerScreen(url: pdfUrl, title: h['title'] ?? ''),
+                                    // contextTitle: 'Hymns' - see
+                                    // PdfViewerScreen's own doc comment;
+                                    // same long-hymn-name-breaks-the-header
+                                    // fix as the project owner's own regular
+                                    // (non-admin) "Preview" button got.
+                                    builder: (_) => PdfViewerScreen(url: pdfUrl, title: h['title'] ?? '', contextTitle: 'Hymns'),
                                   )),
                                 ),
                                 const SizedBox(width: 4),

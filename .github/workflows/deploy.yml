@@ -21,6 +21,13 @@ name: Build and Deploy
 # the app keeps working exactly as it does today (free OSRM demo server,
 # with the "(estimated)" fallback for walk/cycle times). Nothing breaks
 # either way; this just wires the pipe through in advance.
+#
+# docs.catholicsa.co.za and developer.catholicsa.co.za (docs-site/,
+# developer-site/ - see their own "Build docs sites" step below) are
+# built and deployed only on a push to main - they're one shared site
+# each, not a per-environment thing like the app itself, and
+# catholicsa-dev's own hosting targets (.firebaserc) don't even have a
+# "docs"/"developer" entry to deploy to.
 on:
   push:
     branches: [main, develop]
@@ -102,6 +109,24 @@ jobs:
         working-directory: functions
         run: npm ci
 
+      # 2026-12-28 - found via a live 404 (docs.catholicsa.co.za/features/
+      # hymns): that whole features/ folder, hymns.md included, has been
+      # sitting committed in docs-site for a while, but this workflow never
+      # builds OR deploys docs-site or developer-site at all - "hosting:app"
+      # above is the only hosting target the Deploy step ever named, so
+      # both doc sites have stayed frozen at whatever was deployed by hand
+      # that one time (see .vitepress/dist's own, much older, timestamps),
+      # no matter what's been added to either site's content since. Both
+      # only have a production hosting target configured at all (see
+      # .firebaserc - catholicsa-dev has no "docs"/"developer" entry under
+      # its own hosting targets), so this only runs for an actual push to
+      # main, same condition the staging-config check above already uses.
+      - name: Build docs sites
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          cd docs-site && npm ci && npm run build && cd ..
+          cd developer-site && npm ci && npm run build && cd ..
+
       # Current recommended auth method - FIREBASE_TOKEN (firebase
       # login:ci) is deprecated. This uses a service account key stored
       # as a GitHub secret instead. See the setup note below for how to
@@ -118,6 +143,11 @@ jobs:
           credentials_json: ${{ github.ref == 'refs/heads/main' && secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
 
       - name: Deploy to Firebase
-        run: npx firebase-tools deploy --only hosting:app,functions,firestore:rules,firestore:indexes,storage --project "$FIREBASE_PROJECT" --non-interactive --force
+        run: |
+          TARGETS="hosting:app,functions,firestore:rules,firestore:indexes,storage"
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
+            TARGETS="hosting:app,hosting:docs,hosting:developer,functions,firestore:rules,firestore:indexes,storage"
+          fi
+          npx firebase-tools deploy --only "$TARGETS" --project "$FIREBASE_PROJECT" --non-interactive --force
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
