@@ -54,10 +54,15 @@ dependencies:
   # search. Loaded from its own public GitHub repo (it holds no keys - those
   # come from --dart-define at build time), so CI can download it too.
   # After changing efunda_maps: push it, then run `flutter pub upgrade efunda_maps`.
+  # Pinned to 1.1.0 (2027-01-02, commit 901b1ee) instead of tracking `main` directly -
+  # that release adds GeoPickerMap, the "you are here" dot, GeoMapControls, light/dark
+  # map tiles, clustered pins, GeoSearchField, and GeoLiveMap's ETA label, all backward
+  # compatible with the API this app already uses. See that repo's CHANGELOG.md for
+  # the full list. Move this ref to a newer commit the same way once there is one.
   efunda_maps:
     git:
       url: https://github.com/TebohoTet/efunda_maps.git
-      ref: main
+      ref: 901b1ee8b0b1ff51fba9d6d7a9fd8c8acea6ea8f
   # Shared secure chat for all eFundaSA apps (text, photos; voice and video later). Same as
   # efunda_maps: its own public GitHub repo, no keys inside. After changing it: push, then
   # `flutter pub upgrade efunda_chat`.
