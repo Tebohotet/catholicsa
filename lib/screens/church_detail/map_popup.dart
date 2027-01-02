@@ -158,16 +158,6 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
     if (mounted) setState(() => _locating = false);
   }
 
-  void _zoomIn() {
-    final camera = _mapController.camera;
-    _mapController.move(camera.center, camera.zoom + 1);
-  }
-
-  void _zoomOut() {
-    final camera = _mapController.camera;
-    _mapController.move(camera.center, camera.zoom - 1);
-  }
-
   Future<void> _openDirections() async {
     final travelmode = switch (_mode) {
       GeoTravelMode.drive => 'driving',
@@ -291,15 +281,11 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
                       ]),
                     ],
                   ),
-                  Positioned(
-                    top: 8, left: 8,
-                    child: Column(
-                      children: [
-                        _zoomButton(Icons.add, _zoomIn),
-                        const SizedBox(height: 4),
-                        _zoomButton(Icons.remove, _zoomOut),
-                      ],
-                    ),
+                  GeoMapControls(
+                    controller: _mapController,
+                    zoom: true,
+                    alignment: Alignment.topLeft,
+                    padding: const EdgeInsets.all(8),
                   ),
                 ],
               ),
@@ -341,22 +327,6 @@ class _MapPopupDialogState extends State<MapPopupDialog> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _zoomButton(IconData icon, VoidCallback onTap) {
-    return Material(
-      elevation: 2,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          width: 30, height: 30,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-          child: Icon(icon, size: 16),
         ),
       ),
     );
